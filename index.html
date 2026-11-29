@@ -62,6 +62,17 @@
     color:var(--muted);
   }
   .toggle-pill:hover{border-color:var(--accent,#4f8cff);}
+  /* Compress buttons in column headers: same look as chart toggle-pills */
+  .compress-btn{
+    font-size:11px;
+    padding:4px 10px;
+  }
+  .compress-btn.active{
+    background:rgba(79,140,255,.22);
+    border-color:var(--accent,#4f8cff);
+    color:#fff;
+    box-shadow:inset 0 0 0 1px var(--accent,#4f8cff);
+  }
   /* Pulsante "Salva in cloud": usa la classe .btn.success del Design System
      (definita in css/style.css). Nessun override inline necessario. */
 </style>
@@ -167,6 +178,8 @@
           <span class="scad-front-label">Scad. Front</span>
           <input type="date" id="scadenzaFront" class="scad-front-input">
         </div>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiuseNES" data-col="NES" data-kind="chiuse" title="Nasconde le righe completamente chiuse (P&amp;L realizzato resta nei totali)">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiAperteNES" data-col="NES" data-kind="aperte" title="Riduce le posizioni aperte a una sola riga con prezzo medio di carico (come in testata)">Comprimi aperte</button>
       </div>
     </div>
     <div class="movimenti">
@@ -254,6 +267,8 @@
           <span class="sback-label">S back</span>
           <span class="sback-value" id="sBackValue">—</span>
         </div>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiuseMES" data-col="MES" data-kind="chiuse" title="Nasconde le righe completamente chiuse (P&amp;L realizzato resta nei totali)">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiAperteMES" data-col="MES" data-kind="aperte" title="Riduce le posizioni aperte a una sola riga con prezzo medio di carico (come in testata)">Comprimi aperte</button>
       </div>
     </div>
     <div class="movimenti">
