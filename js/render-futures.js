@@ -211,6 +211,12 @@
     tbody.innerHTML = '';
 
     if (typeof syncFrontBackUI === 'function') syncFrontBackUI();
+    if (typeof syncCompressUI === 'function') syncCompressUI(col);
+
+    // Flag di compressione visuale (solo UI, non alterano i calcoli)
+    const comprimiChiuse = !!(scheda['comprimiChiuse' + col]);
+    const comprimiAperte = !!(scheda['comprimiAperte' + col]);
+    let hasOpenForSummary = false;
 
     scheda[col].forEach((mov, idx) => {
       const info = res.righe[idx] || { tipo: 'vuota', qAperta: 0, qChiusa: 0, pnlRealizzato: 0, pnlTotale: 0 };
@@ -219,13 +225,24 @@
       const isOn = mov.attivo !== false;
       const qAp = mov.quantita || 0;
       const qCh = Math.min(mov.quantitaChiusa || 0, qAp);
+      const isFullyClosed = (qCh >= qAp && qCh > 0);
+      const hasOpenQty = (qAp - qCh) > 0;
+
+      // Comprimi chiuse: salta le righe completamente chiuse
+      if (comprimiChiuse && isFullyClosed) return;
+
+      // Comprimi aperte: salta le righe con qty ancora aperta (verranno riassunte)
+      if (comprimiAperte && hasOpenQty) {
+        hasOpenForSummary = true;
+        return;
+      }
 
       if (qCh > 0 && qCh < qAp) tr.classList.add('row-mista');
-      else if (qCh >= qAp && qCh > 0) tr.classList.add('row-chiusa');
+      else if (isFullyClosed) tr.classList.add('row-chiusa');
       if (!isOn) tr.classList.add('row-off');
 
       // Riga chiusa (anche parzialmente): più grigia
-      if (qCh >= qAp && qCh > 0) tr.style.opacity = '0.45';
+      if (isFullyClosed) tr.style.opacity = '0.45';
       else if (qCh > 0) tr.style.opacity = '0.75';
 
       // DEL
@@ -436,4 +453,72 @@
 
       tbody.appendChild(tr);
     });
+
+    // Riga unica di riepilogo aperte (prezzo medio = quello in testata)
+    if (comprimiAperte && hasOpenForSummary && res.qtaNetta) {
+      const trSum = document.createElement('tr');
+      trSum.classList.add('row-summary-aperte');
+      trSum.style.fontWeight = '700';
+      trSum.style.background = 'rgba(79,140,255,0.08)';
+
+      // DEL vuoto
+      const tdDel = document.createElement('td');
+      tdDel.className = 'td-del';
+      trSum.appendChild(tdDel);
+
+      // Nascondi vuoto
+      const tdAtt = document.createElement('td');
+      trSum.appendChild(tdAtt);
+
+      // Tipo
+      const tdTipo = document.createElement('td');
+      tdTipo.dataset.label = 'Tipo';
+      tdTipo.textContent = 'PMC';
+      tdTipo.title = 'Riga di sintesi: prezzo medio di carico delle posizioni aperte';
+      trSum.appendChild(tdTipo);
+
+      // Q.tà netta aperta
+      const tdQta = document.createElement('td');
+      tdQta.dataset.label = 'Q.tà';
+      const dir = res.qtaNetta > 0 ? 'LONG' : 'SHORT';
+      tdQta.textContent = Math.abs(res.qtaNetta) + ' ' + dir;
+      tdQta.className = res.qtaNetta > 0 ? 'green' : 'red';
+      trSum.appendChild(tdQta);
+
+      // Prezzo medio (stesso della testata)
+      const tdPrezzo = document.createElement('td');
+      tdPrezzo.dataset.label = 'Prezzo Open';
+      const media = (col === 'MES') ? prezzoVistaMES(res.mediaPulita, scheda0) : res.mediaPulita;
+      tdPrezzo.textContent = isFinite(media) ? formatPrezzo(media) : '—';
+      tdPrezzo.title = 'Prezzo medio di carico (identico a quello in testata)';
+      trSum.appendChild(tdPrezzo);
+
+      // Fee Op. —
+      const tdFeeOp = document.createElement('td');
+      tdFeeOp.textContent = '—';
+      trSum.appendChild(tdFeeOp);
+
+      // Q.tà chiusa —
+      const tdQtaC = document.createElement('td');
+      tdQtaC.textContent = '—';
+      trSum.appendChild(tdQtaC);
+
+      // Prezzo Close —
+      const tdPrezzoC = document.createElement('td');
+      tdPrezzoC.textContent = '—';
+      trSum.appendChild(tdPrezzoC);
+
+      // Fee —
+      const tdFee = document.createElement('td');
+      tdFee.textContent = '—';
+      trSum.appendChild(tdFee);
+
+      // RLZD —
+      const tdRlzd = document.createElement('td');
+      tdRlzd.className = 'pnl-riga muted';
+      tdRlzd.textContent = '—';
+      trSum.appendChild(tdRlzd);
+
+      tbody.appendChild(trSum);
+    }
   }

@@ -306,6 +306,9 @@ function syncFrontBackUI() {
   if (colMES) {
     colMES.classList.toggle('back-locked', !onBack);
   }
+
+  // Aggiorna etichette/stato dei pulsanti Comprimi/Espandi
+  if (typeof syncCompressUI === 'function') syncCompressUI();
 }
 
 if (el('basisInput')) {
@@ -340,6 +343,44 @@ if (el('soloAperteToggle')) {
     calcolaTutto();
   });
 }
+
+// ============================================================
+// COMPRIMI / ESPANDI CHIUSE e APERTE (per colonna Front/Back)
+// ============================================================
+function syncCompressUI(col) {
+  const scheda = schedaAttiva();
+  if (!scheda) return;
+  const cols = col ? [col] : ['NES', 'MES'];
+  cols.forEach(c => {
+    const btnC = el('btnComprimiChiuse' + c);
+    const btnA = el('btnComprimiAperte' + c);
+    const chiuseOn = !!(scheda['comprimiChiuse' + c]);
+    const aperteOn = !!(scheda['comprimiAperte' + c]);
+    if (btnC) {
+      btnC.textContent = chiuseOn ? 'Espandi chiuse' : 'Comprimi chiuse';
+      btnC.classList.toggle('active', chiuseOn);
+      btnC.setAttribute('aria-pressed', chiuseOn ? 'true' : 'false');
+    }
+    if (btnA) {
+      btnA.textContent = aperteOn ? 'Espandi aperte' : 'Comprimi aperte';
+      btnA.classList.toggle('active', aperteOn);
+      btnA.setAttribute('aria-pressed', aperteOn ? 'true' : 'false');
+    }
+  });
+}
+
+document.querySelectorAll('.compress-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const scheda = schedaAttiva();
+    if (!scheda) return;
+    const col = btn.dataset.col;
+    const kind = btn.dataset.kind; // 'chiuse' | 'aperte'
+    const key = (kind === 'chiuse' ? 'comprimiChiuse' : 'comprimiAperte') + col;
+    scheda[key] = !scheda[key];
+    renderMovimenti(col);
+    // Nessun ricalcolo necessario: è solo visuale
+  });
+});
 
 // ============================================================
 // ALTRI EVENTI
