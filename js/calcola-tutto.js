@@ -1,5 +1,6 @@
 // calcola-tutto.js — ricalcolo globale e header di riepilogo
 // Parte di Mastering (già app.js): l ordine di caricamento è definito in index.html.
+// v30 — 4 colonne: front_1, front_2, back_1, back_2
 
 // ============================================================
 // CALCOLA TUTTO
@@ -8,18 +9,23 @@ function calcolaTutto() {
   const scheda = schedaAttiva();
 
   // v26 — Modello transazionale: ricalcola gli stati (APERTA/CHIUSA)
-  // di NES e MES in base alla direzione rispetto alla posizione netta.
   // Il campo `stato` resta nel dato per compatibilità salvataggi, ma
   // non è più editabile dall'utente (niente pulsante sulla riga).
   if (typeof ricalcolaStatiSchedaAttiva === 'function') {
     ricalcolaStatiSchedaAttiva();
   }
 
-  const resNES = calcolaColonna(scheda, 'NES');
-  const resMES = calcolaColonna(scheda, 'MES');
+  // Calcola e renderizza tutte le 4 colonne
+  const resByCol = {};
+  COLONNE.forEach(col => {
+    resByCol[col] = calcolaColonna(scheda, col);
+    renderRigaTotale(col, resByCol[col]);
+  });
 
-  renderRigaTotale('NES', resNES);
-  renderRigaTotale('MES', resMES);
+  // Compatibilità: resNES / resMES = prima colonna Front / Back
+  // (usati da chiamate legacy; pnlCombinatoAt ora usa resByCol)
+  const resNES = resByCol['front_1'] || resByCol['NES'];
+  const resMES = resByCol['back_1']  || resByCol['MES'];
 
   // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
   // il totale P&L NOW delle opzioni vive solo nel footer della tabella.
@@ -31,8 +37,8 @@ function calcolaTutto() {
   // A SCADENZA = intrinseco alle scadenze + teorico residuale (calendar)
   // Entrambi includono futures + opzioni + cash
   const spotVal = parseFloat(el('prezzoSpot').value) || 0;
-  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', resNES, resMES) : NaN;
-  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', resNES, resMES) : NaN;
+  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', resByCol) : NaN;
+  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', resByCol) : NaN;
   const pnlNowEl = el('pnlNowTot');
   pnlNowEl.textContent = formatEuro(pnlNowVal);
   pnlNowEl.className = 'rg-val big ' + (!isFinite(pnlNowVal) ? 'muted' : (pnlNowVal >= 0 ? 'green' : 'red'));
@@ -44,14 +50,7 @@ function calcolaTutto() {
   // Va chiamato qui, dopo che pnlScad è stato definito.
   aggiornaROI(pnlScad);
 
-  // v29 — PmG (Profitto medio giornaliero): esteso a TUTTE le modalità
-  // (azioni, futures su indici, futures su commodities). Visibile ogni
-  // volta che la Matrice ha almeno un'opzione attiva con scadenza.
-  // Riferimento SEMPRE la Matrice (stato.schede[0]): sia i giorni totali
-  // (data analisi iniziale → prima scadenza opzioni attive) sia il PL a
-  // scadenza di TUTTI i totali combinati (azioni/futures + opzioni + cash),
-  // con come tempo di riferimento la scadenza delle opzioni. In qualunque
-  // scheda ti trovi il PmG resta quello dell'operazione della Matrice.
+  // v29 — PmG (Profitto medio giornaliero)
   aggiornaPmG();
 
   function aggiornaROI(pnlScad) {
@@ -73,7 +72,7 @@ function calcolaTutto() {
 
   // Aggiorna anteprima payoff (tutte le schede), breakeven,
   // delta totale nel riepilogo e legenda colori
-  aggiornaPayoffPreview(scheda, resNES, resMES);
+  aggiornaPayoffPreview(scheda, resByCol);
   aggiornaLegendaGrafico();
 
   // S back = spot Front ± Basis
@@ -86,16 +85,10 @@ function calcolaTutto() {
 // ============================================================
 // PmG — PROFITTO MEDIO GIORNALIERO
 // ============================================================
-// I parametri sono per-scheda (parametri-scheda.js li salva in scheda.par).
-// Quando sei in una comparazione gli input della pagina contengono i parametri
-// di QUELLA scheda: per la Matrice si legge sempre da matrice.par.
 function parMatrice(matrice) {
   return (matrice && matrice.par) ? matrice.par : null;
 }
 
-// Data analisi INIZIALE della Matrice (immutabile): è il punto di partenza
-// dell'operazione e determina la durata completa per il PmG.
-// Se non viene passata la matrice, usa automaticamente la Matrice (stato.schede[0]).
 function dataAnalisiInizialeMatrice(matrice) {
   const m = matrice || (typeof stato !== 'undefined' ? stato.schede[0] : null);
   if (!m) return dataOggiIso();
@@ -105,10 +98,6 @@ function dataAnalisiInizialeMatrice(matrice) {
   return el('dataAnalisi') ? el('dataAnalisi').value : dataOggiIso();
 }
 
-// Giorni totali dell'operazione: dalla data analisi INIZIALE della MATRICE
-// alla PRIMA scadenza tra le opzioni attive della Matrice.
-// Il risultato è la durata COMPLETA originaria (es. 180 gg), a prescindere
-// dal tempo trascorso, dalla data attuale e dalla scheda in cui ti trovi.
 function giorniTotaliMatrice() {
   const matrice = stato.schede[0];
   if (!matrice || !Array.isArray(matrice.opzioni)) return 0;
@@ -122,11 +111,6 @@ function giorniTotaliMatrice() {
   return Math.max(0, Math.round((prima - iniziale) / 86400000));
 }
 
-// v29 — La Matrice ha almeno un'opzione attiva (non nascosta, non chiusa)
-// con una scadenza valida? È la condizione di visibilità del PmG in
-// QUALSIASI modalità (azioni, futures indici, futures commodities):
-// il PmG si innesca solo quando esiste almeno un'opzione, perché è la
-// scadenza delle opzioni a fare da riferimento temporale.
 function matriceHaOpzioniAttive() {
   const matrice = stato.schede[0];
   if (!matrice || !Array.isArray(matrice.opzioni)) return false;
@@ -135,16 +119,6 @@ function matriceHaOpzioniAttive() {
   );
 }
 
-// PmG = PL a scadenza della MATRICE
-//        / giorni totali dell'operazione della MATRICE.
-// Tutto è calcolato sulla Matrice (stato.schede[0]): in qualunque
-// scheda ti trovi il valore resta quello dell'operazione della Matrice.
-// Il PL a scadenza combina TUTTI i totali della scheda: colonne
-// azioni/futures (P&L realizzato + aperto al prezzo medio), opzioni
-// (intrinseco alla prima scadenza + teorico residuo per le calendar)
-// e cash. Mostra «—» se la Matrice non ha opzioni attive con scadenza.
-// v30 — PmG per scheda: visibile solo con opzioni attive con scadenza;
-// giorni e PL a scadenza calcolati sulla scheda attiva (non sulla Matrice).
 function schedaHaOpzioniAttive(scheda) {
   if (!scheda || !Array.isArray(scheda.opzioni)) return false;
   return scheda.opzioni.some(o =>
@@ -163,7 +137,7 @@ function giorniTotaliScheda(scheda) {
   const scadenze = (scheda.opzioni || [])
     .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && o.scadenza)
     .map(o => new Date(o.scadenza + 'T00:00:00'))
-    .filter(d => !isNaN(d.getTime()));
+    .filter(d => !isNaNd.getTime()));
   if (!scadenze.length) return 0;
   const prima = new Date(Math.min(...scadenze));
   const iniziale = new Date(dataAnalisiInizialeScheda(scheda) + 'T00:00:00');
@@ -185,9 +159,9 @@ function aggiornaPmG() {
   const spot = parseFloat(el('prezzoSpot').value) || 0;
   let pnlScad = NaN;
   if (spot > 0) {
-    const resNES = calcolaColonna(scheda, 'NES');
-    const resMES = calcolaColonna(scheda, 'MES');
-    pnlScad = pnlCombinatoAt(scheda, spot, 'expiry', resNES, resMES);
+    const resByCol = {};
+    COLONNE.forEach(col => { resByCol[col] = calcolaColonna(scheda, col); });
+    pnlScad = pnlCombinatoAt(scheda, spot, 'expiry', resByCol);
   }
 
   const pmg = (giorni > 0 && isFinite(pnlScad)) ? pnlScad / giorni : NaN;
@@ -197,7 +171,6 @@ function aggiornaPmG() {
 
 // ============================================================
 // S BACK = spot Front ± Basis (sola lettura)
-// Basis positivo: sommato. Basis negativo: sottratto (già nel segno).
 // ============================================================
 function aggiornaSBack() {
   const out = el('sBackValue');
