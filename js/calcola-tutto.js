@@ -23,19 +23,11 @@ function calcolaTutto() {
   });
 
   // Compatibilità: resNES / resMES = prima colonna Front / Back
-  // (usati da chiamate legacy; pnlCombinatoAt ora usa resByCol)
   const resNES = resByCol['front_1'] || resByCol['NES'];
   const resMES = resByCol['back_1']  || resByCol['MES'];
 
-  // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
-  // il totale P&L NOW delle opzioni vive solo nel footer della tabella.
-  // Aggiorna greche e P&L di ogni riga opzione (popola anche il footer).
   aggiornaPnlOpzioni();
 
-  // Riepilogo minimale: PL AT NOW e PL A SCADENZA
-  // AT NOW  = teorico Black-76 allo spot attuale (profitto se chiudessi ora)
-  // A SCADENZA = intrinseco alle scadenze + teorico residuale (calendar)
-  // Entrambi includono futures + opzioni + cash
   const spotVal = parseFloat(el('prezzoSpot').value) || 0;
   const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', resByCol) : NaN;
   const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', resByCol) : NaN;
@@ -46,45 +38,30 @@ function calcolaTutto() {
   pnlScadEl.textContent = formatEuro(pnlScad);
   pnlScadEl.className = 'rg-val big ' + (!isFinite(pnlScad) ? 'muted' : (pnlScad >= 0 ? 'green' : 'red'));
 
-  // --- ROI = PL a scadenza / Margine ---
-  // Va chiamato qui, dopo che pnlScad è stato definito.
   aggiornaROI(pnlScad);
-
-  // v29 — PmG (Profitto medio giornaliero)
   aggiornaPmG();
 
   function aggiornaROI(pnlScad) {
     const input = el('margineInput');
     const out = el('roiValue');
     if (!input || !out) return;
-
     const margine = parseFloat(input.value);
     if (!isFinite(margine) || margine <= 0 || !isFinite(pnlScad)) {
       out.textContent = '—';
       out.className = 'rg-val muted';
       return;
     }
-
     const roi = (pnlScad / margine) * 100;
     out.textContent = (roi >= 0 ? '+' : '') + roi.toFixed(1) + ' %';
     out.className = 'rg-val ' + (roi >= 0 ? 'green' : 'red');
   }
 
-  // Aggiorna anteprima payoff (tutte le schede), breakeven,
-  // delta totale nel riepilogo e legenda colori
   aggiornaPayoffPreview(scheda, resByCol);
   aggiornaLegendaGrafico();
-
-  // S back = spot Front ± Basis
   aggiornaSBack();
-
-  // Autosave (debounce): ogni modifica viene comunque persistita
   autosalva();
 }
 
-// ============================================================
-// PmG — PROFITTO MEDIO GIORNALIERO
-// ============================================================
 function parMatrice(matrice) {
   return (matrice && matrice.par) ? matrice.par : null;
 }
@@ -137,7 +114,7 @@ function giorniTotaliScheda(scheda) {
   const scadenze = (scheda.opzioni || [])
     .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && o.scadenza)
     .map(o => new Date(o.scadenza + 'T00:00:00'))
-    .filter(d => !isNaNd.getTime()));
+    .filter(d => !isNaN(d.getTime()));
   if (!scadenze.length) return 0;
   const prima = new Date(Math.min(...scadenze));
   const iniziale = new Date(dataAnalisiInizialeScheda(scheda) + 'T00:00:00');
@@ -169,9 +146,6 @@ function aggiornaPmG() {
   val.className = 'rg-val ' + (!isFinite(pmg) ? 'muted' : (pmg >= 0 ? 'green' : 'red'));
 }
 
-// ============================================================
-// S BACK = spot Front ± Basis (sola lettura)
-// ============================================================
 function aggiornaSBack() {
   const out = el('sBackValue');
   if (!out) return;
@@ -188,11 +162,9 @@ function aggiornaSBack() {
   });
 }
 
-// Si aggiorna da sola quando cambiano spot o basis
 ['prezzoSpot', 'basisInput'].forEach(id => {
   const e = el(id);
   if (e) e.addEventListener('input', aggiornaSBack);
 });
 
-// Valore iniziale al caricamento
 aggiornaSBack();
