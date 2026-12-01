@@ -1,5 +1,6 @@
 // eventi.js — binding degli eventi interfaccia
 // Parte di Mastering (già app.js): l ordine di caricamento è definito in index.html.
+// v30 — 4 colonne: front_1, front_2, back_1, back_2
 
 // ============================================================
 // CATALOGO COMMODITIES (moltiplicatori inclusi)
@@ -34,8 +35,6 @@ const COMMODITIES = {
   SB: { nome: 'Sugar', molt: 1120 }
 };
 
-// Popola MOLTIPLICATORI (definito in config.js) con i ticker commodities
-// per compatibilità con futures.js e opzioni.js
 if (typeof MOLTIPLICATORI !== 'undefined') {
   Object.entries(COMMODITIES).forEach(([k, v]) => {
     MOLTIPLICATORI[k] = v.molt;
@@ -46,8 +45,7 @@ if (typeof MOLTIPLICATORI !== 'undefined') {
 // EVENTI BASE
 // ============================================================
 el('prezzoSpot').addEventListener('input', () => {
-  aggiornaCalcolati('NES');
-  aggiornaCalcolati('MES');
+  COLONNE.forEach(col => aggiornaCalcolati(col));
   calcolaTutto();
 });
 el('riskFree').addEventListener('input', () => {
@@ -87,33 +85,28 @@ function descriviCommodity(ticker) {
 
 function propagaTickerCommodity(ticker, sourceCol) {
   const scheda = schedaAttiva();
-  scheda.tipoNES = ticker;
-  scheda.tipoMES = ticker;
+  COLONNE.forEach(col => { scheda['tipo' + col] = ticker; });
   scheda.strumentoOpzioni = ticker;
 
-  // Aggiorna visivamente i select
-  if (sourceCol !== 'NES' && el('tipoNES')) el('tipoNES').value = ticker;
-  if (sourceCol !== 'MES' && el('tipoMES')) el('tipoMES').value = ticker;
+  COLONNE.forEach(col => {
+    if (sourceCol !== col && el('tipo' + col)) el('tipo' + col).value = ticker;
+  });
   if (sourceCol !== 'OPZ' && el('strumentoOpzioni')) el('strumentoOpzioni').value = ticker;
 
   const sub = el('subtitle');
   if (sub) sub.textContent = descriviCommodity(ticker);
 }
 
-el('tipoNES').addEventListener('change', e => {
-  schedaAttiva().tipoNES = e.target.value;
-  if (stato.modalita === 'futures-commodities') {
-    propagaTickerCommodity(e.target.value, 'NES');
-  }
-  renderMovimenti('NES'); calcolaTutto();
-});
-
-el('tipoMES').addEventListener('change', e => {
-  schedaAttiva().tipoMES = e.target.value;
-  if (stato.modalita === 'futures-commodities') {
-    propagaTickerCommodity(e.target.value, 'MES');
-  }
-  renderMovimenti('MES'); calcolaTutto();
+COLONNE.forEach(col => {
+  const sel = el('tipo' + col);
+  if (!sel) return;
+  sel.addEventListener('change', e => {
+    schedaAttiva()['tipo' + col] = e.target.value;
+    if (stato.modalita === 'futures-commodities') {
+      propagaTickerCommodity(e.target.value, col);
+    }
+    renderMovimenti(col); calcolaTutto();
+  });
 });
 
 el('strumentoOpzioni').addEventListener('change', e => {
@@ -140,15 +133,13 @@ function _riempiSelectTipo(sel, opzioni, valore) {
   const esiste = opzioni.some(o => o.value === valore);
   sel.value = esiste ? valore : (opzioni[0] ? opzioni[0].value : '');
 }
-// Blocca/sblocca l'area di lavoro finché non è scelto un asset (modalità globale).
-// Restano usabili: selettore asset, Reset, Carica/Importa da cloud o file.
+
 function setUIBloccata(locked) {
   document.body.classList.toggle('modalita-locked', !!locked);
   const sub = el('subtitle');
   if (locked && sub) {
     sub.textContent = 'Seleziona un asset per iniziare — Azioni, Futures su indici o Commodities';
   }
-  // Con «Scegli asset» non si può salvare/esportare un foglio vuoto
   const salvaIds = ['nomeStrategia', 'btnSalvaCome', 'btnEsporta'];
   salvaIds.forEach(id => {
     const n = el(id);
@@ -161,7 +152,6 @@ function applicaModalita(mod) {
   const valore = (mod == null ? '' : String(mod)).trim();
   stato.modalita = valore;
 
-  // Nessuna modalità: blocca l'UI e non toccare tipi/righe
   if (!valore) {
     setUIBloccata(true);
     if (el('modalitaGlobale') && el('modalitaGlobale').value !== '') {
@@ -171,28 +161,25 @@ function applicaModalita(mod) {
   }
 
   setUIBloccata(false);
-  const selNES = el('tipoNES');
-  const selMES = el('tipoMES');
   const selOpz = el('strumentoOpzioni');
   const sub = el('subtitle');
   const scheda = schedaAttiva();
 
   if (stato.modalita === 'azioni') {
-    _riempiSelectTipo(selNES, [{ value: 'X', label: 'AZIONI' }], 'X');
-    _riempiSelectTipo(selMES, [{ value: 'X', label: 'AZIONI' }], 'X');
-    if (selNES) selNES.disabled = true;
-    if (selMES) selMES.disabled = true;
+    COLONNE.forEach(col => {
+      const sel = el('tipo' + col);
+      _riempiSelectTipo(sel, [{ value: 'X', label: 'AZIONI' }], 'X');
+      if (sel) sel.disabled = true;
+      scheda['tipo' + col] = 'X';
+    });
     if (selOpz) {
       selOpz.innerHTML = '<option value="AZIONI">AZIONI</option>';
       selOpz.value = 'AZIONI';
       selOpz.disabled = true;
     }
-    scheda.tipoNES = 'X';
-    scheda.tipoMES = 'X';
     scheda.strumentoOpzioni = 'AZIONI';
     stato.schede.forEach(s => {
-      s.tipoNES = 'X';
-      s.tipoMES = 'X';
+      COLONNE.forEach(col => { s['tipo' + col] = 'X'; });
       s.strumentoOpzioni = 'AZIONI';
     });
     if (sub) sub.textContent = 'Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)';
@@ -204,20 +191,20 @@ function applicaModalita(mod) {
       { value: 'MES', label: 'MES' },
       { value: 'ES', label: 'ES' }
     ];
-    const curNES = (scheda.tipoNES === 'X' || COMMODITIES[scheda.tipoNES]) ? 'NES' : (scheda.tipoNES || 'NES');
-    const curMES = (scheda.tipoMES === 'X' || COMMODITIES[scheda.tipoMES]) ? 'MES' : (scheda.tipoMES || 'MES');
-    _riempiSelectTipo(selNES, optsIndici, curNES);
-    _riempiSelectTipo(selMES, optsIndici, curMES);
-    if (selNES) selNES.disabled = false;
-    if (selMES) selMES.disabled = false;
+    COLONNE.forEach(col => {
+      const sel = el('tipo' + col);
+      const curTipo = scheda['tipo' + col];
+      const cur = (curTipo === 'X' || COMMODITIES[curTipo]) ? (isColonnaBack(col) ? 'MES' : 'NES') : (curTipo || (isColonnaBack(col) ? 'MES' : 'NES'));
+      _riempiSelectTipo(sel, optsIndici, cur);
+      if (sel) sel.disabled = false;
+      scheda['tipo' + col] = sel ? sel.value : cur;
+    });
     if (selOpz) {
       selOpz.innerHTML = '<option value="MES">MES</option><option value="ES">ES</option>';
       const curOpz = (scheda.strumentoOpzioni === 'AZIONI') ? 'MES' : (scheda.strumentoOpzioni || 'MES');
       selOpz.value = (curOpz === 'ES') ? 'ES' : 'MES';
       selOpz.disabled = false;
     }
-    scheda.tipoNES = selNES ? selNES.value : 'NES';
-    scheda.tipoMES = selMES ? selMES.value : 'MES';
     scheda.strumentoOpzioni = selOpz ? selOpz.value : 'MES';
     if (sub) sub.textContent = 'NES / MES / ES — Nano, Micro & E-mini futures ES500 — metodo prezzo medio (IBKR)';
 
@@ -226,33 +213,30 @@ function applicaModalita(mod) {
       value: k, label: k + ' (×' + COMMODITIES[k].molt + ')'
     }));
 
-    // Se il ticker corrente non è una commodity valida, fallback a ZW
-    const curTicker = (COMMODITIES[scheda.tipoNES] && scheda.tipoNES !== 'X') ? scheda.tipoNES : 'ZW';
+    const tipo0 = scheda.tipofront_1 || scheda.tipoNES;
+    const curTicker = (COMMODITIES[tipo0] && tipo0 !== 'X') ? tipo0 : 'ZW';
 
-    _riempiSelectTipo(selNES, optsComm, curTicker);
-    _riempiSelectTipo(selMES, optsComm, curTicker);
+    COLONNE.forEach(col => {
+      const sel = el('tipo' + col);
+      _riempiSelectTipo(sel, optsComm, curTicker);
+      if (sel) sel.disabled = false;
+      scheda['tipo' + col] = curTicker;
+    });
     _riempiSelectTipo(selOpz, optsComm, curTicker);
-
-    if (selNES) selNES.disabled = false;
-    if (selMES) selMES.disabled = false;
     if (selOpz) selOpz.disabled = false;
-
-    scheda.tipoNES = curTicker;
-    scheda.tipoMES = curTicker;
     scheda.strumentoOpzioni = curTicker;
 
-    // Aggiorna tutte le schede per evitare mix
     stato.schede.forEach(s => {
-      if (!COMMODITIES[s.tipoNES]) s.tipoNES = curTicker;
-      if (!COMMODITIES[s.tipoMES]) s.tipoMES = curTicker;
+      COLONNE.forEach(col => {
+        if (!COMMODITIES[s['tipo' + col]]) s['tipo' + col] = curTicker;
+      });
       if (!COMMODITIES[s.strumentoOpzioni]) s.strumentoOpzioni = curTicker;
     });
 
     if (sub) sub.textContent = descriviCommodity(curTicker);
   }
 
-  renderMovimenti('NES');
-  renderMovimenti('MES');
+  COLONNE.forEach(col => renderMovimenti(col));
   renderOpzioni();
   calcolaTutto();
 }
@@ -261,9 +245,9 @@ if (el('modalitaGlobale')) {
   el('modalitaGlobale').addEventListener('change', e => {
     applicaModalita(e.target.value);
   });
-  // Non forzare un default qui: main.js / carica() decidono il valore iniziale
   applicaModalita(el('modalitaGlobale').value || stato.modalita || '');
 }
+
 // ============================================================
 // FRONT / BACK — basis + toggle visuale
 // ============================================================
@@ -271,18 +255,15 @@ function syncFrontBackUI() {
   const scheda = schedaAttiva();
   if (!scheda) return;
 
-  // Filtro "solo aperte": rispecchia lo stato della scheda attiva
   const soloAp = el('soloAperteToggle');
   if (soloAp) soloAp.checked = !!scheda.soloAperte;
 
-  // Basis
   const basisEl = el('basisInput');
   if (basisEl && document.activeElement !== basisEl) {
     basisEl.value = (scheda.basis != null && scheda.basis !== '') ? scheda.basis : 0;
   }
 
-  // Toggle stato
-  const onBack = scheda.toggleBackView !== false; // default true
+  const onBack = scheda.toggleBackView !== false;
   const btn = el('toggleFrontBack');
   if (btn) {
     btn.setAttribute('aria-pressed', onBack ? 'true' : 'false');
@@ -294,20 +275,18 @@ function syncFrontBackUI() {
   if (tfbFront) tfbFront.classList.toggle('active', !onBack);
   if (tfbBack) tfbBack.classList.toggle('active', onBack);
 
-  // Blocca inserimento/modifica sul Back se toggle su Front
-  const btnAddMES = document.querySelector('.btn-add[data-col="MES"]');
-  if (btnAddMES) {
-    btnAddMES.disabled = !onBack;
-    btnAddMES.title = onBack
-      ? 'Aggiungi movimento sul Back'
-      : 'Imposta il toggle su Back per inserire posizioni sul Back';
-  }
-  const colMES = el('colMES');
-  if (colMES) {
-    colMES.classList.toggle('back-locked', !onBack);
-  }
+  COLONNE_BACK.forEach(col => {
+    const btnAdd = document.querySelector('.btn-add[data-col="' + col + '"]');
+    if (btnAdd) {
+      btnAdd.disabled = !onBack;
+      btnAdd.title = onBack
+        ? 'Aggiungi movimento sul Back'
+        : 'Imposta il toggle su Back per inserire posizioni sul Back';
+    }
+    const colEl = el('col' + col);
+    if (colEl) colEl.classList.toggle('back-locked', !onBack);
+  });
 
-  // Aggiorna etichette/stato dei pulsanti Comprimi/Espandi
   if (typeof syncCompressUI === 'function') syncCompressUI();
 }
 
@@ -316,8 +295,7 @@ if (el('basisInput')) {
     const scheda = schedaAttiva();
     if (!scheda) return;
     scheda.basis = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
-    // Il basis entra nello spot del Back: cambia P&L, prezzi Front e grafico
-    renderMovimenti('MES');
+    COLONNE_BACK.forEach(col => renderMovimenti(col));
     calcolaTutto();
   });
 }
@@ -328,13 +306,10 @@ if (el('toggleFrontBack')) {
     if (!scheda) return;
     scheda.toggleBackView = !(scheda.toggleBackView !== false);
     syncFrontBackUI();
-    renderMovimenti('MES');
+    COLONNE_BACK.forEach(col => renderMovimenti(col));
   });
 }
 
-// ============================================================
-// FILTRO SOLO OPZIONI APERTE
-// ============================================================
 if (el('soloAperteToggle')) {
   el('soloAperteToggle').addEventListener('change', e => {
     const scheda = schedaAttiva();
@@ -344,13 +319,10 @@ if (el('soloAperteToggle')) {
   });
 }
 
-// ============================================================
-// COMPRIMI / ESPANDI CHIUSE e APERTE (per colonna Front/Back)
-// ============================================================
 function syncCompressUI(col) {
   const scheda = schedaAttiva();
   if (!scheda) return;
-  const cols = col ? [col] : ['NES', 'MES'];
+  const cols = col ? [col] : COLONNE;
   cols.forEach(c => {
     const btnC = el('btnComprimiChiuse' + c);
     const btnA = el('btnComprimiAperte' + c);
@@ -374,22 +346,17 @@ document.querySelectorAll('.compress-btn').forEach(btn => {
     const scheda = schedaAttiva();
     if (!scheda) return;
     const col = btn.dataset.col;
-    const kind = btn.dataset.kind; // 'chiuse' | 'aperte'
+    const kind = btn.dataset.kind;
     const key = (kind === 'chiuse' ? 'comprimiChiuse' : 'comprimiAperte') + col;
     scheda[key] = !scheda[key];
     renderMovimenti(col);
-    // Nessun ricalcolo necessario: è solo visuale
   });
 });
 
-// ============================================================
-// ALTRI EVENTI
-// ============================================================
 document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
   btn.addEventListener('click', () => {
     const col = btn.dataset.col;
-    // Blocco: non permettere inserimento sul Back se toggle è su Front
-    if (col === 'MES') {
+    if (isColonnaBack(col)) {
       const scheda = schedaAttiva();
       if (scheda && scheda.toggleBackView === false) {
         alert('Imposta il toggle su Back per inserire posizioni sul Back (prezzi reali).');
@@ -401,15 +368,13 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
   });
 });
 
-// Crea una nuova opzione con il lato scelto dal pulsante (Front o Back).
-// Il lato è fissato alla creazione e non è modificabile dalla riga.
 function creaOpzione(lato) {
   schedaAttiva().opzioni.push({
     attivo: true, strumento: strumentoOpzSelezionato(),
     lato: lato,
-pos: 'SELL', tipo: 'PUT', qta: '', assgn: false,
-strike: '', rlzd: '', premio: '', vol: '',
-scadenza: '',
+    pos: 'SELL', tipo: 'PUT', qta: '', assgn: false,
+    strike: '', rlzd: '', premio: '', vol: '',
+    scadenza: '',
     stato: 'APERTA'
   });
   renderOpzioni(); calcolaTutto();
@@ -434,9 +399,6 @@ if (el('nomeStrategia')) el('nomeStrategia').addEventListener('input', e => {
 // ============================================================
 // MODALE SCELTA STRATEGIA (carica / elimina)
 // ============================================================
-// Il menu a tendina è stato rimosso: il pulsante «Carica da cloud»
-// apre una finestra di scelta; la conferma carica la strategia
-// selezionata. Anche «Elimina» usa la stessa finestra (conferma: Elimina).
 let _modaleStrategieModo = 'carica';
 let _modaleStrategieSelezione = null;
 
@@ -492,184 +454,115 @@ function _modaleEvidenziaSelezione() {
     box.querySelectorAll('.strategia-row').forEach(r => {
       const sel = r.dataset.nome === _modaleStrategieSelezione;
       r.classList.toggle('selected', sel);
-      // Feedback visivo diretto (inline style, immune a conflitti CSS)
-      r.style.background = sel ? 'rgba(79,140,255,.22)' : '';
-      r.style.borderLeft = sel ? '4px solid var(--accent, #4f8cff)' : '4px solid transparent';
-      r.style.color = sel ? 'var(--text, #e6e8ee)' : '';
-      r.style.fontWeight = sel ? '700' : '';
-      // Aggiorna solo il nome (la sparkline nella riga non viene toccata)
-      const nm = r.querySelector('.strategia-nome');
-      if (nm) nm.textContent = (sel ? '✓ ' : '') + r.dataset.nome;
+      r.setAttribute('aria-selected', sel ? 'true' : 'false');
     });
   }
   const conferma = el('modalStrategieConferma');
   if (conferma) conferma.disabled = !_modaleStrategieSelezione;
 }
 
-async function _modaleConfermaAzione() {
+function _modaleConfermaAzione() {
   const nome = _modaleStrategieSelezione;
   if (!nome) return;
-  if (_modaleStrategieModo === 'elimina') {
-    await eliminaSalvato(nome);
-    chiudiModaleStrategie();
-    // azzera la pagina di lavoro come «Reset», senza una seconda conferma
-    reset(true);
-  } else {
-    chiudiModaleStrategie();
-    await caricaSalvato(nome);
-  }
+  chiudiModaleStrategie();
+  if (_modaleStrategieModo === 'elimina') eliminaSalvato(nome);
+  else caricaSalvato(nome);
 }
 
-if (el('btnCaricaSalvato')) el('btnCaricaSalvato').addEventListener('click', () => apriModaleStrategie('carica'));
-if (el('btnEliminaSalvato')) el('btnEliminaSalvato').addEventListener('click', () => apriModaleStrategie('elimina'));
+if (el('btnCaricaCloud')) el('btnCaricaCloud').addEventListener('click', () => apriModaleStrategie('carica'));
+if (el('btnElimina')) el('btnElimina').addEventListener('click', () => apriModaleStrategie('elimina'));
+if (el('modalStrategieChiudi')) el('modalStrategieChiudi').addEventListener('click', chiudiModaleStrategie);
 if (el('modalStrategieAnnulla')) el('modalStrategieAnnulla').addEventListener('click', chiudiModaleStrategie);
-if (el('modalStrategieOverlay')) el('modalStrategieOverlay').addEventListener('click', e => {
-  if (e.target === e.currentTarget) chiudiModaleStrategie();
-});
 if (el('modalStrategieConferma')) el('modalStrategieConferma').addEventListener('click', _modaleConfermaAzione);
-let _ricercaSeq = 0;
-if (el('modalStrategieCerca')) el('modalStrategieCerca').addEventListener('input', e => {
-  const seq = ++_ricercaSeq;
-  renderListaSalvate(e.target.value).then(() => {
-    if (seq === _ricercaSeq) _modaleEvidenziaSelezione();
+if (el('modalStrategieOverlay')) {
+  el('modalStrategieOverlay').addEventListener('click', e => {
+    if (e.target === el('modalStrategieOverlay')) chiudiModaleStrategie();
   });
-});
-const _boxModaleStrategie = el('modalListaStrategie');
-if (_boxModaleStrategie) {
-  _boxModaleStrategie.addEventListener('click', e => {
-    const r = e.target.closest('.strategia-row');
-    if (!r) return;
-    _modaleStrategieSelezione = r.dataset.nome;
+}
+if (el('modalStrategieCerca')) {
+  el('modalStrategieCerca').addEventListener('input', e => {
+    renderListaSalvate(e.target.value).then(_modaleEvidenziaSelezione);
+  });
+}
+if (el('modalListaStrategie')) {
+  el('modalListaStrategie').addEventListener('click', e => {
+    const row = e.target.closest('.strategia-row');
+    if (!row) return;
+    _modaleStrategieSelezione = row.dataset.nome;
     _modaleEvidenziaSelezione();
   });
-  _boxModaleStrategie.addEventListener('dblclick', e => {
-    const r = e.target.closest('.strategia-row');
-    if (!r) return;
-    _modaleStrategieSelezione = r.dataset.nome;
+  el('modalListaStrategie').addEventListener('dblclick', e => {
+    const row = e.target.closest('.strategia-row');
+    if (!row) return;
+    _modaleStrategieSelezione = row.dataset.nome;
     _modaleConfermaAzione();
   });
 }
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') chiudiModaleStrategie();
-});
-
-// Legge il file scelto dall'input e lo passa a importaDaJson
-function importaDaInputFile(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      importaDaJson(e.target.result);
-    } catch (err) {
-      mostraStatus('File JSON non valido o corrotto', true);
-    }
-  };
-  reader.onerror = () => mostraStatus('Errore durante la lettura del file', true);
-  reader.readAsText(file);
-}
 
 if (el('btnEsporta')) el('btnEsporta').addEventListener('click', esportaFile);
-if (el('btnImporta')) el('btnImporta').addEventListener('click', () => el('fileImporta').click());
-if (el('fileImporta')) el('fileImporta').addEventListener('change', e => {
-  const f = e.target.files && e.target.files[0];
-  if (f) importaDaInputFile(f);
-  e.target.value = '';
+if (el('btnImporta')) el('btnImporta').addEventListener('click', () => {
+  const inp = el('inputImporta');
+  if (inp) inp.click();
 });
-
-const btnModalitaZoom = el('btnModalitaZoom');
-if (btnModalitaZoom) btnModalitaZoom.addEventListener('click', () => {
-  rotellaZoomAttiva = !rotellaZoomAttiva;
-  btnModalitaZoom.textContent = rotellaZoomAttiva ? 'Rotella: zoom' : 'Rotella: pagina';
-  btnModalitaZoom.classList.toggle('primary', rotellaZoomAttiva);
-});
-
-// NOTA (fix avvio): qui c'era `renderListaSalvate('')`, che a OGNI apertura
-// di pagina scaricava da Supabase tutte le strategie salvate e calcolava
-// le anteprime sparkline della modale. La lista ora viene scaricata e
-// costruita SOLO quando la modale viene aperta (vedi apriModaleStrategie).
-
-// Margine digitabile → ricalcola ROI
-if (el('margineInput')) {
-  el('margineInput').addEventListener('input', () => {
-    // salva nella scheda attiva
-    const s = schedaAttiva();
-    if (s) {
-      if (!s.par) s.par = {};
-      s.par.margine = el('margineInput').value;
-    }
-    calcolaTutto();
-  });
-}
+if (el('inputImporta')) el('inputImporta').addEventListener('change', importaDaInputFile);
 
 // ============================================================
-// SCADENZA FRONT — terzo venerdì della prossima scadenza trimestrale
-// (mesi di scadenza: marzo, giugno, settembre, dicembre)
+// SCADENZE OPZIONI HELPERS
 // ============================================================
-function terzoVenerdi(anno, meseIdx) {
-  const primo = new Date(anno, meseIdx, 1);
-  const offset = (5 - primo.getDay() + 7) % 7; // 5 = venerdì
-  return new Date(anno, meseIdx, 1 + offset + 14);
-}
-
-function prossimaScadenzaFront(oggi = new Date()) {
-  const oggiGiorno = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
-  const mesiTrimestrali = [2, 5, 8, 11];
-  for (let anno = oggi.getFullYear(); anno <= oggi.getFullYear() + 1; anno++) {
-    for (const m of mesiTrimestrali) {
-      const tv = terzoVenerdi(anno, m);
-      if (tv >= oggiGiorno) return tv;
-    }
-  }
-  return null;
-}
-
 function dateToIso(d) {
-  if (!d) return '';
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
 }
 
-if (el('scadenzaFront')) {
-  el('scadenzaFront').value = dateToIso(prossimaScadenzaFront());
-  el('scadenzaFront').addEventListener('change', () => {
-    calcolaTutto();
-  });
-}
-
-// ============================================================
-// REGOLE SCADENZA OPZIONE vs SCADENZA FRONT
-// Front: scadenza <= scadenza Front. Back: scadenza > scadenza Front.
-// Confronto su stringhe ISO (YYYY-MM-DD), già ordinabili.
-// ============================================================
-function scadenzaFrontIso() {
-  const f = el('scadenzaFront');
-  return (f && f.value) ? f.value : '';
-}
-
-// Restituisce il messaggio di errore, oppure null se la scadenza è coerente
-function erroreScadenzaLato(lato, scadenzaIso) {
-  const front = scadenzaFrontIso();
-  if (!scadenzaIso || !front) return null;
-  if (lato === 'FRONT' && scadenzaIso > front) {
-    return 'La scadenza è successiva alla scadenza Front: usa Aggiungi opzione Back';
-  }
-  if (lato === 'BACK' && scadenzaIso <= front) {
-    return 'La scadenza è uguale o precedente alla scadenza Front: usa Aggiungi opzione Front';
+function terzoVenerdi(year, month0) {
+  const d = new Date(year, month0, 1);
+  let count = 0;
+  while (d.getMonth() === month0) {
+    if (d.getDay() === 5) {
+      count++;
+      if (count === 3) return new Date(d);
+    }
+    d.setDate(d.getDate() + 1);
   }
   return null;
 }
 
-// Data di partenza coerente con il lato (per il nuovo inserimento)
-function scadenzaDefaultPerLato(lato) {
-  const d = dataAnalisiDate();
-  d.setDate(d.getDate() + 30);
-  let iso = dateToIso(d);
-  const front = scadenzaFrontIso();
-  if (front) {
-    if (lato === 'FRONT' && iso > front) iso = front;
-    if (lato === 'BACK' && iso <= front) {
+function prossimaScadenzaFront(fromDate) {
+  const d = fromDate ? new Date(fromDate + 'T00:00:00') : new Date();
+  let y = d.getFullYear();
+  let m = d.getMonth();
+  for (let i = 0; i < 24; i++) {
+    const tv = terzoVenerdi(y, m);
+    if (tv && tv >= d) return dateToIso(tv);
+    m++;
+    if (m > 11) { m = 0; y++; }
+  }
+  return dateToIso(d);
+}
+
+function scadenzaFrontIso(scheda) {
+  const ops = (scheda && scheda.opzioni) || [];
+  const fronts = ops.filter(o => o && o.attivo !== false && o.lato !== 'BACK' && o.scadenza)
+    .map(o => o.scadenza).sort();
+  return fronts[0] || null;
+}
+
+function erroreScadenzaLato(lato, scadenza, scheda) {
+  if (!scadenza) return null;
+  const front = scadenzaFrontIso(scheda);
+  if (lato === 'BACK' && front && scadenza <= front) {
+    return 'La scadenza Back deve essere successiva alla scadenza Front (' + front + ').';
+  }
+  return null;
+}
+
+function scadenzaDefaultPerLato(lato, scheda) {
+  let iso = prossimaScadenzaFront();
+  if (lato === 'BACK') {
+    const front = scadenzaFrontIso(scheda);
+    if (front && iso <= front) {
       const f = new Date(front + 'T00:00:00');
       f.setDate(f.getDate() + 1);
       iso = dateToIso(f);
