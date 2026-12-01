@@ -5,10 +5,518 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mastering</title>
 <link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/fix-riepilogo.css">
+  <link rel="stylesheet" href="css/fix-riepilogo.css">
+<style>
+  .riepilogo-grid{
+    display:grid;
+    grid-template-columns:170px minmax(120px,auto) minmax(110px,auto) minmax(90px,auto) minmax(100px,auto) 0fr;
+    column-gap:12px;
+    row-gap:8px;
+    align-items:center;
+  }
+  .riepilogo-grid .rg-head{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-bottom:2px;border-bottom:1px solid var(--border);}
+  .riepilogo-grid .rg-label{font-size:13px;color:var(--text);font-weight:700;white-space:nowrap;}
+  .riepilogo-grid .rg-sep{grid-column:1/-1;height:1px;background:var(--border);opacity:.6;margin:2px 0;}
+  .rg-val{font-size:14px;font-weight:700;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;padding:4px 10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .rg-val.big{font-size:20px;padding:4px 14px;}
+  .rg-val.sigma{color:var(--yellow);border-color:rgba(241,196,15,.35);}
+  .rg-val.pop{color:var(--purple);border-color:rgba(155,89,182,.35);}
+  .rg-wide{grid-column:2/-1;justify-self:start;font-size:13px;color:var(--muted);}
+  .rg-empty{color:transparent;}
+  #cmpHeader{grid-column:1/-1;}
+  @media (max-width:640px){
+    .riepilogo-grid{grid-template-columns:120px repeat(5,minmax(70px,auto));column-gap:8px;}
+    .riepilogo-grid .rg-label{font-size:12px;}
+    .rg-val{font-size:12px;padding:4px 6px;}
+    .rg-val.big{font-size:16px;}
+  }
+    .riepilogo-grid .rg-label.wrap{white-space:normal;line-height:1.25;}
+    .riepilogo-grid .rg-inline{display:inline-flex;align-items:center;gap:6px;min-width:0;}
+    .riepilogo-grid .rg-mini{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;white-space:nowrap;}
+    .riepilogo-grid .rg-inline .rg-val{flex:1;min-width:0;}
+  .toggle-pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 12px;border-radius:999px;cursor:pointer;user-select:none;
+    font-size:12px;font-weight:600;white-space:nowrap;
+    border:1px solid var(--border);
+    background:rgba(255,255,255,.04);
+    color:var(--muted);
+    transition:background .15s,color .15s,border-color .15s,box-shadow .15s;
+  }
+  .toggle-pill input[type="checkbox"]{display:none;}
+  .toggle-pill:has(input:checked){
+    background:rgba(79,140,255,.22);
+    border-color:var(--accent,#4f8cff);
+    color:#fff;
+    box-shadow:inset 0 0 0 1px var(--accent,#4f8cff);
+  }
+  .toggle-pill:has(input:not(:checked)){
+    background:rgba(255,255,255,.03);
+    border-color:var(--border);
+    color:var(--muted);
+  }
+  .toggle-pill:hover{border-color:var(--accent,#4f8cff);}
+  .compress-btn{
+    font-size:11px;
+    padding:4px 10px;
+  }
+  .compress-btn.active{
+    background:rgba(79,140,255,.22);
+    border-color:var(--accent,#4f8cff);
+    color:#fff;
+    box-shadow:inset 0 0 0 1px var(--accent,#4f8cff);
+  }
+</style>
 </head>
 <body>
-<p>Ripristino in corso — usare la versione locale in artifacts/index.html per il layout a 4 colonne.</p>
-<script>console.error('index.html needs full restore from local artifacts');</script>
+<div class="top-bar">
+  <div>
+    <select id="modalitaGlobale" title="Scegli l'asset su cui lavorare prima di inserire dati">
+      <option value="" selected>Scegli asset</option>
+      <option value="azioni">Azioni</option>
+      <option value="futures-indici">Futures su indici</option>
+      <option value="futures-commodities">Futures su commodities</option>
+    </select>
+    <h1>Mastering</h1>
+    <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
+  </div>
+  <div class="actions">
+    <button class="btn" id="btnCreaComp" title="Clona la scheda attuale in una nuova scheda di comparazione">+ Crea comparazione</button>
+    <button class="btn danger" id="btnReset">Reset</button>
+    <span class="save-status" id="saveStatus">✓ Salvato</span>
+  </div>
+</div>
+<div class="schede-bar">
+  <div class="schede-tabs" id="schedeTabs"></div>
+</div>
+<div class="salvati-bar">
+  <input type="text" id="nomeStrategia" placeholder="Nome (es. AMZN, AAPL)" title="Nome con cui salvare la strategia corrente">
+  <button class="btn success" id="btnSalvaCome" title="Salva la strategia corrente con il nome indicato">Salva in cloud</button>
+  <button class="btn" id="btnCaricaSalvato" title="Apre la finestra di scelta delle strategie salvate">Carica da cloud</button>
+  <button class="btn danger" id="btnEliminaSalvato" title="Elimina una strategia salvata">Elimina</button>
+  <span style="width:1px;height:24px;background:var(--border);"></span>
+  <button class="btn" id="btnEsporta" title="Scarica la strategia corrente come file JSON">Esporta file</button>
+  <button class="btn" id="btnImporta" title="Carica una strategia da file JSON">Importa file</button>
+  <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
+</div>
+<div class="modal-overlay" id="modalStrategieOverlay" style="display:none;" aria-hidden="true">
+  <div class="modal-strategie" role="dialog" aria-modal="true" aria-labelledby="modalStrategieTitolo">
+    <div class="modal-header">
+      <h3 id="modalStrategieTitolo">Carica strategia da cloud</h3>
+      <p class="modal-sub" id="modalStrategieSub">Seleziona una strategia, poi conferma</p>
+    </div>
+    <input type="text" id="modalStrategieCerca" class="modal-search" placeholder="Cerca per nome…" autocomplete="off">
+    <div class="modal-lista" id="modalListaStrategie"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="modalStrategieAnnulla">Annulla</button>
+      <button type="button" class="btn primary" id="modalStrategieConferma" disabled>Carica</button>
+    </div>
+  </div>
+</div>
+<div class="price-bar">
+  <span class="label">Prezzo Spot</span>
+  <input type="number" id="prezzoSpot" value="7700" step="0.25">
+  <div class="param-group">
+    <span class="label">Vol. storica %</span>
+    <input type="number" id="volStorica" class="small" value="" step="0.1" placeholder="—">
+  </div>
+  <div class="param-group">
+    <span class="label">Vol ATM %</span>
+    <input type="number" id="volAtm" class="small" value="" step="0.1">
+  </div>
+  <div class="param-group">
+    <span class="label">Risk-free %</span>
+    <input type="number" id="riskFree" class="small" value="" step="0.1">
+  </div>
+  <div class="param-group">
+    <span class="label">Cash €</span>
+    <input type="number" id="cash" class="small" value="0" step="0.01" style="width:110px;">
+  </div>
+  <div class="param-group">
+    <span class="label">Div %</span>
+    <input type="number" id="divYield" class="small" value="0" step="0.1">
+  </div>
+  <div class="param-group dates-pair" style="display:flex; align-items:center; gap:16px; flex-wrap:nowrap;">
+    <div class="param-group">
+      <span class="label">Data analisi iniziale</span>
+      <input type="date" id="dataAnalisiIniziale" class="small" style="width:140px;" disabled>
+    </div>
+    <div class="param-group">
+      <span class="label">Data analisi attuale</span>
+      <input type="date" id="dataAnalisi" class="small" style="width:140px;">
+    </div>
+  </div>
+</div>
+
+<!-- ========== COLONNE FUTURES: 2 righe × 2 colonne ========== -->
+<div class="columns">
+
+  <!-- RIGA 1: Front 1 | Back 1 -->
+  <div class="columns-row">
+  <div class="column" id="colfront_1">
+    <div class="col-header">
+      <div class="col-header-row col-header-row-main">
+        <span class="col-role" id="rolefront_1">Front 1</span>
+        <select id="tipofront_1" data-col="front_1" disabled>
+          <option value="-">-</option>
+          <option value="NES">NES</option>
+          <option value="MES">MES</option>
+          <option value="ES">ES</option>
+          <option value="X" selected>AZIONI</option>
+        </select>
+        <div class="col-summary" id="summaryfront_1">
+          <span class="cs-prezzo">@ <strong id="csPrezzofront_1">—</strong></span>
+        </div>
+      </div>
+      <div class="col-header-row col-header-row-controls">
+        <div class="scad-front-wrap" title="Scadenza del futures Front">
+          <span class="scad-front-label">Scad. Front</span>
+          <input type="date" id="scadenzaFront" class="scad-front-input">
+        </div>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiusefront_1" data-col="front_1" data-kind="chiuse">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiApertefront_1" data-col="front_1" data-kind="aperte">Comprimi aperte</button>
+      </div>
+    </div>
+    <div class="movimenti">
+      <table>
+        <thead>
+          <tr>
+            <th class="th-icon">🗑</th>
+            <th class="th-icon">👁</th>
+            <th>Tipo</th>
+            <th>Q.tà</th>
+            <th>Prezzo Open</th>
+            <th>Fee Op.</th>
+            <th>Q.tà</th>
+            <th>Prezzo Close</th>
+            <th>Fee</th>
+            <th>RLZD</th>
+          </tr>
+        </thead>
+        <tbody id="bodyfront_1"></tbody>
+      </table>
+      <div class="col-footer" style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 12px;">
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item cf-qta">
+            <span class="label">Q.tà netta</span>
+            <span class="value muted" id="qtaNettafront_1">—</span>
+          </div>
+          <div class="cf-item cf-delta">
+            <span class="label" id="deltaLabelfront_1">Delta</span>
+            <span class="value muted" id="deltaAzColfront_1">—</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
+            <span class="value" id="plPosizionefront_1" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
+            <span class="value" id="plNonRlzdfront_1" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item cf-pnl">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
+            <span class="value muted" id="csPnlfront_1">0,00</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-add" data-col="front_1">+ Aggiungi movimento</button>
+    </div>
+  </div>
+
+  <div class="column" id="colback_1">
+    <div class="col-header col-header-back">
+      <div class="col-header-row col-header-row-main">
+        <span class="col-role" id="roleback_1">Back 1</span>
+        <select id="tipoback_1" data-col="back_1" disabled>
+          <option value="-">-</option>
+          <option value="NES">NES</option>
+          <option value="MES">MES</option>
+          <option value="ES">ES</option>
+          <option value="X" selected>AZIONI</option>
+        </select>
+        <div class="col-summary" id="summaryback_1">
+          <span class="cs-prezzo">@ <strong id="csPrezzoback_1">—</strong></span>
+        </div>
+      </div>
+      <div class="col-header-row col-header-row-controls">
+        <div class="basis-wrap" title="Basis = Back − Front">
+          <span class="basis-label">Basis</span>
+          <input type="number" id="basisInput" class="basis-input" value="0" step="0.25" placeholder="0">
+        </div>
+        <div class="basis-wrap" title="Vol ATM Back">
+          <span class="basis-label">Vol ATM %</span>
+          <input type="number" id="volAtmBack" class="basis-input" value="" step="0.1" min="0" placeholder="—">
+        </div>
+        <div class="toggle-front-back" id="toggleFrontBackWrap" title="Toggle visuale Front/Back">
+          <span class="tfb-side" id="tfbFront">Front</span>
+          <button type="button" class="tfb-toggle" id="toggleFrontBack" aria-pressed="true">
+            <span class="tfb-knob"></span>
+          </button>
+          <span class="tfb-side active" id="tfbBack">Back</span>
+        </div>
+        <div class="sback-wrap" title="S back = spot Front + Basis">
+          <span class="sback-label">S back</span>
+          <span class="sback-value" id="sBackValue">—</span>
+        </div>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiuseback_1" data-col="back_1" data-kind="chiuse">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiAperteback_1" data-col="back_1" data-kind="aperte">Comprimi aperte</button>
+      </div>
+    </div>
+    <div class="movimenti">
+      <table>
+        <thead>
+          <tr>
+            <th class="th-icon">🗑</th>
+            <th class="th-icon">👁</th>
+            <th>Tipo</th>
+            <th>Q.tà</th>
+            <th>Prezzo Open</th>
+            <th>Fee Op.</th>
+            <th>Q.tà</th>
+            <th>Prezzo Close</th>
+            <th>Fee</th>
+            <th>RLZD</th>
+          </tr>
+        </thead>
+        <tbody id="bodyback_1"></tbody>
+      </table>
+      <div class="col-footer" style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 12px;">
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item cf-qta">
+            <span class="label">Q.tà netta</span>
+            <span class="value muted" id="qtaNettaback_1">—</span>
+          </div>
+          <div class="cf-item cf-delta">
+            <span class="label" id="deltaLabelback_1">Delta</span>
+            <span class="value muted" id="deltaAzColback_1">—</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
+            <span class="value" id="plPosizioneback_1" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
+            <span class="value" id="plNonRlzdback_1" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item cf-pnl">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
+            <span class="value muted" id="csPnlback_1">0,00</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-add" data-col="back_1">+ Aggiungi movimento</button>
+    </div>
+  </div>
+  </div><!-- /columns-row 1 -->
+
+  <!-- RIGA 2: Front 2 | Back 2 -->
+  <div class="columns-row">
+  <div class="column" id="colfront_2">
+    <div class="col-header">
+      <div class="col-header-row col-header-row-main">
+        <span class="col-role" id="rolefront_2">Front 2</span>
+        <select id="tipofront_2" data-col="front_2" disabled>
+          <option value="-">-</option>
+          <option value="NES">NES</option>
+          <option value="MES">MES</option>
+          <option value="ES">ES</option>
+          <option value="X" selected>AZIONI</option>
+        </select>
+        <div class="col-summary" id="summaryfront_2">
+          <span class="cs-prezzo">@ <strong id="csPrezzofront_2">—</strong></span>
+        </div>
+      </div>
+      <div class="col-header-row col-header-row-controls">
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiusefront_2" data-col="front_2" data-kind="chiuse">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiApertefront_2" data-col="front_2" data-kind="aperte">Comprimi aperte</button>
+      </div>
+    </div>
+    <div class="movimenti">
+      <table>
+        <thead>
+          <tr>
+            <th class="th-icon">🗑</th>
+            <th class="th-icon">👁</th>
+            <th>Tipo</th>
+            <th>Q.tà</th>
+            <th>Prezzo Open</th>
+            <th>Fee Op.</th>
+            <th>Q.tà</th>
+            <th>Prezzo Close</th>
+            <th>Fee</th>
+            <th>RLZD</th>
+          </tr>
+        </thead>
+        <tbody id="bodyfront_2"></tbody>
+      </table>
+      <div class="col-footer" style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 12px;">
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item cf-qta">
+            <span class="label">Q.tà netta</span>
+            <span class="value muted" id="qtaNettafront_2">—</span>
+          </div>
+          <div class="cf-item cf-delta">
+            <span class="label" id="deltaLabelfront_2">Delta</span>
+            <span class="value muted" id="deltaAzColfront_2">—</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
+            <span class="value" id="plPosizionefront_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
+            <span class="value" id="plNonRlzdfront_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item cf-pnl">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
+            <span class="value muted" id="csPnlfront_2">0,00</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-add" data-col="front_2">+ Aggiungi movimento</button>
+    </div>
+  </div>
+
+  <div class="column" id="colback_2">
+    <div class="col-header col-header-back">
+      <div class="col-header-row col-header-row-main">
+        <span class="col-role" id="roleback_2">Back 2</span>
+        <select id="tipoback_2" data-col="back_2" disabled>
+          <option value="-">-</option>
+          <option value="NES">NES</option>
+          <option value="MES">MES</option>
+          <option value="ES">ES</option>
+          <option value="X" selected>AZIONI</option>
+        </select>
+        <div class="col-summary" id="summaryback_2">
+          <span class="cs-prezzo">@ <strong id="csPrezzoback_2">—</strong></span>
+        </div>
+      </div>
+      <div class="col-header-row col-header-row-controls">
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiuseback_2" data-col="back_2" data-kind="chiuse">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiAperteback_2" data-col="back_2" data-kind="aperte">Comprimi aperte</button>
+      </div>
+    </div>
+    <div class="movimenti">
+      <table>
+        <thead>
+          <tr>
+            <th class="th-icon">🗑</th>
+            <th class="th-icon">👁</th>
+            <th>Tipo</th>
+            <th>Q.tà</th>
+            <th>Prezzo Open</th>
+            <th>Fee Op.</th>
+            <th>Q.tà</th>
+            <th>Prezzo Close</th>
+            <th>Fee</th>
+            <th>RLZD</th>
+          </tr>
+        </thead>
+        <tbody id="bodyback_2"></tbody>
+      </table>
+      <div class="col-footer" style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 12px;">
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item cf-qta">
+            <span class="label">Q.tà netta</span>
+            <span class="value muted" id="qtaNettaback_2">—</span>
+          </div>
+          <div class="cf-item cf-delta">
+            <span class="label" id="deltaLabelback_2">Delta</span>
+            <span class="value muted" id="deltaAzColback_2">—</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
+            <span class="value" id="plPosizioneback_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
+            <span class="value" id="plNonRlzdback_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item cf-pnl">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
+            <span class="value muted" id="csPnlback_2">0,00</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-add" data-col="back_2">+ Aggiungi movimento</button>
+    </div>
+  </div>
+  </div><!-- /columns-row 2 -->
+
+</div><!-- /columns -->
+
+<!-- Options + chart sections retained from original - scripts loaded below -->
+<div class="options-card" id="optionsCard">
+  <div class="options-header">
+    <div class="title-wrap">
+      <h2>Opzioni</h2>
+      <select id="strumentoOpzioni" disabled>
+        <option value="MES">MES</option>
+        <option value="ES">ES</option>
+        <option value="AZIONI">AZIONI</option>
+      </select>
+    </div>
+    <div class="options-actions">
+      <button class="btn-add" id="btnAddOpzione">+ Opzione Front</button>
+      <button class="btn-add" id="btnAddOpzioneBack">+ Opzione Back</button>
+    </div>
+  </div>
+  <div id="opzioniContainer"></div>
+</div>
+
+<div class="riepilogo-card">
+  <div class="riepilogo-grid">
+    <span class="rg-label">PL NOW</span>
+    <span class="rg-val big muted" id="pnlNowTot">—</span>
+    <span class="rg-label">PL A SCADENZA</span>
+    <span class="rg-val big muted" id="pnlScadenzaTot">—</span>
+    <span class="rg-label" id="pmgLabel" style="display:none">PmG</span>
+    <span class="rg-val muted" id="pmgValue" style="display:none">—</span>
+    <span class="rg-label">Margine</span>
+    <input type="number" id="margineInput" class="rg-val" value="" step="1" placeholder="—">
+    <span class="rg-label">ROI</span>
+    <span class="rg-val muted" id="roiValue">—</span>
+  </div>
+</div>
+
+<div class="chart-card">
+  <canvas id="payoffChart"></canvas>
+  <div id="legendSchede" class="legend-schede"></div>
+  <div class="chart-toggles">
+    <label class="toggle-pill"><input type="checkbox" id="showExpiryCorrente" checked> Expiry</label>
+    <label class="toggle-pill"><input type="checkbox" id="showNowCorrente" checked> Now</label>
+    <label class="toggle-pill"><input type="checkbox" id="showExpiryPrecedente" checked> Expiry prec.</label>
+    <label class="toggle-pill"><input type="checkbox" id="showNowPrecedente" checked> Now prec.</label>
+    <label class="toggle-pill"><input type="checkbox" id="showBE" checked> BE</label>
+    <label class="toggle-pill"><input type="checkbox" id="showSigma" checked> σ</label>
+    <select id="nSD"><option value="1">±1σ</option><option value="2" selected>±2σ</option></select>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/black76.js"></script>
+<script src="js/futures.js"></script>
+<script src="js/render-futures.js"></script>
+<script src="js/opzioni.js"></script>
+<script src="js/render-opzioni.js"></script>
+<script src="js/calcola-tutto.js"></script>
+<script src="js/grafico.js"></script>
+<script src="js/schede.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/parametri-scheda.js"></script>
+<script src="js/eventi.js"></script>
+<script src="js/scarico-posizione.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
