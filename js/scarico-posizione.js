@@ -1,9 +1,7 @@
 // scarico-posizione.js — Bottone «Scarica posizione» + modale di chiusura
-// Metodo: Average Cost (prezzo medio di carico, IBKR) — NON FIFO.
-// Al momento dello scarico il prezzo medio di carico corrente viene salvato
-// sulla riga chiusa (prezzoMedioChiusura): il P&L realizzato resta fisso e
-// non cambia quando si scaricano altre posizioni. Il prezzo di carico
-// originale (prezzoPulito) non viene mai modificato dallo scarico.
+// Metodo: FIFO (come Interactive Brokers). Lo scarico registra una chiusura
+// sulla colonna: la quantità viene assegnata alle righe aperte più vecchie.
+// Il prezzo di carico originale (prezzoPulito) non viene mai modificato.
 //
 // v-edit: Spot e Prezzo di carico sono editabili direttamente nel modale.
 //         Se «Prezzo di carico» è vuoto → usa la media automatica.
@@ -93,7 +91,7 @@
     (scheda[col] || []).forEach((m, idx) => {
       if (m.attivo === false) return;
       const qAp = m.quantita || 0;
-      const qCh = Math.min(m.quantitaChiusa || 0, qAp);
+      const qCh = Math.min(((calcolaColonna(scheda, col).righe[idx]) || {}).qChiusa || 0, qAp);
       const residuo = qAp - qCh;
       if (residuo > 0) aperte.push({ m, idx, residuo, segno: m.direzione === 'LONG' ? 1 : -1 });
     });
@@ -315,7 +313,8 @@
           const idx = parseInt(chk.dataset.idx, 10);
           const inQ = overlay.querySelector('.scarico-qta[data-idx="' + chk.dataset.idx + '"]');
           const m = scheda[col][idx];
-          const residuo = (m.quantita || 0) - Math.min(m.quantitaChiusa || 0, m.quantita || 0);
+          const qChRiga = ((calcolaColonna(scheda, col).righe[idx]) || {}).qChiusa || 0;
+          const residuo = (m.quantita || 0) - Math.min(qChRiga, m.quantita || 0);
           const qty = Math.max(0, Math.min(parseFloat(inQ.value) || 0, residuo));
           if (qty > 0) selezione.push({ idx, qty });
         });
@@ -381,33 +380,16 @@
     if (e.key === 'Escape') chiudiModaleScarico();
   });
 
-  /* ============ ESECUZIONE SCARICO (Average Cost) ============ */
+  /* ============ ESECUZIONE SCARICO (FIFO) ============ */
   function eseguiScarico(col, selezione, media, spot) {
     const scheda = schedaAttiva();
     if (!isFinite(media) || !(spot > 0)) return;
 
-    selezione.forEach(s => {
-      const m = scheda[col][s.idx];
-      if (!m) return;
-      const qAp = m.quantita || 0;
-      const giaChiusa = Math.min(m.quantitaChiusa || 0, qAp);
-      const nuovaChiusa = Math.min(giaChiusa + s.qty, qAp);
-      const qDaChiudere = nuovaChiusa - giaChiusa;
-
-      // Salva il prezzo medio di carico usato per questa chiusura
-      if (qDaChiudere > 0) {
-        const pm = m.prezzoMedioChiusura || { q: 0, prezzo: 0 };
-        const qTot = pm.q + qDaChiudere;
-        m.prezzoMedioChiusura = {
-          q: qTot,
-          prezzo: (pm.prezzo * pm.q + media * qDaChiudere) / qTot
-        };
-      }
-
-      m.quantitaChiusa = nuovaChiusa;
-      m.direzioneClose = direzioneInversa(m.direzione);
-      m.prezzoClose = spot;   // usa lo spot del modale
-    });
+    const qTot = selezione.reduce((acc, s) => acc + (s.qty || 0), 0);
+    if (qTot > 0) {
+      if (!Array.isArray(scheda['chiusure' + col])) scheda['chiusure' + col] = [];
+      scheda['chiusure' + col].push({ qta: qTot, prezzo: spot, fee: 0 });   // FIFO sulla colonna
+    }
 
     chiudiModaleScarico();
     renderMovimenti(col);

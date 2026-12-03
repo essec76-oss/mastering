@@ -18,3 +18,10 @@
     grid-template-columns: 120px repeat(4, minmax(70px, auto)) 0fr !important;
   }
 }
+
+/* v30 — blocco chiusure FIFO sotto ogni colonna */
+.chiusure-box { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.chiusure-titolo { color: var(--muted); font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+.chiusura-riga { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.chiusura-form { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.chiusura-form input { width: 90px; }

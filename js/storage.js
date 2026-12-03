@@ -500,18 +500,39 @@ function importaDaJson(testo) {
 //  `if (!file) return`, gestisce `reader.onerror` e usa un messaggio d'errore più chiaro.]
 
 // Migrazione di una scheda (dati vecchi/corrotti non rompono nulla)
+// v30 — chiusure FIFO: le chiusure legacy (una per riga) diventano eventi a riga fissa
+// e le vecchie quantità sulle righe vengono azzerate, così non si contano due volte.
+function migraChiusureColonna(s, col, rows) {
+  if (Array.isArray(s['chiusure' + col])) return s['chiusure' + col];
+  const eventi = chiusureLegacy(rows);
+  rows.forEach(m => {
+    m.quantitaChiusa = 0;
+    m.prezzoClose = 0;
+    delete m.prezzoMedioChiusura;
+  });
+  return eventi;
+}
+
 function migraScheda(s) {
+  const NES = Array.isArray(s.NES) ? s.NES.map(migraMov) : [];
+  const MES = Array.isArray(s.MES) ? s.MES.map(migraMov) : [];
+  const front_2 = Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [];
+  const back_2 = Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [];
   return {
     nome: s.nome || 'Matrice',
     tipoNES: s.tipoNES || 'NES',
     tipoMES: s.tipoMES || 'MES',
-    NES: Array.isArray(s.NES) ? s.NES.map(migraMov) : [],
-    MES: Array.isArray(s.MES) ? s.MES.map(migraMov) : [],
+    NES: NES,
+    MES: MES,
     // v30 — seconda Front e seconda Back (assenti nei salvataggi precedenti: tipo '-' = non attive)
     tipofront_2: s.tipofront_2 || '-',
     tipoback_2: s.tipoback_2 || '-',
-    front_2: Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [],
-    back_2: Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [],
+    front_2: front_2,
+    back_2: back_2,
+    chiusureNES: migraChiusureColonna(s, 'NES', NES),
+    chiusureMES: migraChiusureColonna(s, 'MES', MES),
+    chiusurefront_2: migraChiusureColonna(s, 'front_2', front_2),
+    chiusureback_2: migraChiusureColonna(s, 'back_2', back_2),
     opzioni: Array.isArray(s.opzioni) ? s.opzioni.map(migraOpz) : [],
     strumentoOpzioni: s.strumentoOpzioni || 'MES',
     // v29 — override commodities
@@ -584,6 +605,7 @@ function reset(senzaConferma) {
     tipoNES: '-', tipoMES: '-',
     NES: [], MES: [],
     tipofront_2: '-', tipoback_2: '-', front_2: [], back_2: [],
+    chiusureNES: [], chiusureMES: [], chiusurefront_2: [], chiusureback_2: [],
     opzioni: [],
     strumentoOpzioni: '',
     tickerCommodity: '',
