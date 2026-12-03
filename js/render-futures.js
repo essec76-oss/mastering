@@ -387,7 +387,10 @@
       // e farebbe perdere il focus mentre l'utente digita.
       inQtaC.addEventListener('change', e => {
         let q = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
-        q = Math.max(0, Math.min(q, qAp));   // non superare la quantità aperta
+        // Usa la quantità corrente della riga, non quella del momento del render:
+        // la Q.tà può essere cambiata senza ridisegnare la tabella.
+        const qMax = Math.max(0, parseFloat(scheda[col][idx].quantita) || 0);
+        q = Math.max(0, Math.min(q, qMax));   // non superare la quantità aperta
         scheda[col][idx].quantitaChiusa = q;
         if (q === 0) {
           scheda[col][idx].prezzoClose = 0;
