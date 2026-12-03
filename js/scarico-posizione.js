@@ -86,6 +86,9 @@
     const tipoLabel = (typeof _tipoLabelCol === 'function')
       ? _tipoLabelCol(scheda['tipo' + col], col) : col;
 
+    // Prezzo di carico sporco di ogni riga (base FIFO per l'anteprima)
+    const sporcoRighe = prezzoSporcoRighe(scheda[col] || [], molt);
+
     // Posizioni aperte in ordine di ANZIANITÀ
     const aperte = [];
     (scheda[col] || []).forEach((m, idx) => {
@@ -133,15 +136,28 @@
 
       // Prezzo di carico (inizialmente vuoto)
       const labCarico = document.createElement('label');
-      labCarico.innerHTML = 'Prezzo di carico <span class="scarico-hint">(vuoto = media automatica)</span>';
+      labCarico.innerHTML = 'Prezzo di carico <span class="scarico-hint">(vuoto = prezzo di ogni posizione)</span>';
       const inCarico = document.createElement('input');
       inCarico.type = 'number';
       inCarico.step = '0.25';
       inCarico.id = 'scaricoCarico';
       inCarico.value = '';                 // ← inizialmente vuoto
-      inCarico.placeholder = formatPrezzo(mediaAuto);
+      inCarico.placeholder = '—';
       labCarico.appendChild(inCarico);
       editRow.appendChild(labCarico);
+
+      // Quantità totale da chiudere: ripartita FIFO sulle righe spuntate
+      const labTot = document.createElement('label');
+      labTot.innerHTML = 'Q.tà da chiudere <span class="scarico-hint">(FIFO sulle righe spuntate)</span>';
+      const inTot = document.createElement('input');
+      inTot.type = 'number';
+      inTot.step = '1';
+      inTot.min = '0';
+      inTot.id = 'scaricoQtaTot';
+      inTot.value = '';
+      inTot.placeholder = '0';
+      labTot.appendChild(inTot);
+      editRow.appendChild(labTot);
 
       box.appendChild(editRow);
 
@@ -149,7 +165,7 @@
       const nota = document.createElement('div');
       nota.className = 'scarico-nota';
       nota.style.marginBottom = '8px';
-      nota.textContent = 'P&L = Spot (modale) − Prezzo di carico. Se il campo Prezzo di carico è vuoto viene usata la media automatica (' + formatPrezzo(mediaAuto) + ').';
+      nota.textContent = 'P&L FIFO = Spot (modale) − prezzo di carico di ciascuna posizione, dalla più anziana. Se il campo Prezzo di carico è compilato, vale per tutte le posizioni.';
       box.appendChild(nota);
 
       // Helper: valori effettivi in questo momento
@@ -161,6 +177,13 @@
         const v = parseFloat(inCarico.value);
         // se il campo è pieno e valido → usa quello, altrimenti media automatica
         return (isFinite(v) && v > 0) ? v : mediaAuto;
+      }
+      // Prezzo di carico effettivo di una riga: campo compilato, altrimenti il suo prezzo sporco (FIFO)
+      function getCostoRiga(idx) {
+        const v = parseFloat(inCarico.value);
+        if (isFinite(v) && v > 0) return v;
+        const s = sporcoRighe[idx];
+        return isFinite(s) ? s : NaN;
       }
 
       // Tabella posizioni
@@ -238,9 +261,9 @@
         const upd = () => {
           const q = Math.max(0, Math.min(parseFloat(inQ.value) || 0, p.residuo));
           const spotEff = getSpotEff();
-          const mediaEff = getMediaEff();
-          const pnl = (spotEff > 0 && isFinite(mediaEff))
-            ? (spotEff - mediaEff) * q * p.segno * (molt || 1)
+          const costo = getCostoRiga(p.idx);
+          const pnl = (spotEff > 0 && isFinite(costo))
+            ? (spotEff - costo) * q * p.segno * (molt || 1)
             : 0;
           tdPnl.textContent = (q > 0 && spotEff > 0) ? formatEuro(pnl) : '—';
           tdPnl.className = 'scarico-pnl ' + ((q > 0 && spotEff > 0)
@@ -248,8 +271,6 @@
             : 'muted');
           aggiornaTotale();
         };
-        chk.addEventListener('change', upd);
-        inQ.addEventListener('input', upd);
         updaters.push(upd);
       });
       tbl.appendChild(tb);
@@ -274,17 +295,39 @@
             else tr.classList.remove('tr-bloccata');
           }
 
-          inQ.disabled = !chk.checked;
-          if (!chk.checked) inQ.value = inQ.max;
+          inQ.disabled = true;               // la quantità per riga è calcolata, non digitata
         }
+      }
+
+      // Somma delle quantità residue delle righe spuntate
+      function sommaSpuntate() {
+        let s = 0;
+        aperte.forEach((p, i) => { if (checkboxes[i].checked) s += p.residuo; });
+        return s;
+      }
+      // Ripartizione FIFO del totale sulle righe spuntate, dalla più anziana
+      function ricalcolaAllocazione() {
+        let rem = Math.max(0, Math.min(parseFloat(inTot.value) || 0, sommaSpuntate()));
+        aperte.forEach((p, i) => {
+          const inQ = overlay.querySelector('.scarico-qta[data-idx="' + p.idx + '"]');
+          const q = checkboxes[i].checked ? Math.min(p.residuo, rem) : 0;
+          rem -= q;
+          inQ.value = q;
+        });
+      }
+      function aggiornaTutto() {
+        aggiornaStatoCheckbox();
+        ricalcolaAllocazione();
+        updaters.forEach(u => u());
       }
 
       checkboxes.forEach(chk => {
         chk.addEventListener('change', () => {
-          aggiornaStatoCheckbox();
-          updaters.forEach(u => u());
+          inTot.value = sommaSpuntate();     // totale di default = somma delle righe spuntate
+          aggiornaTutto();
         });
       });
+      inTot.addEventListener('input', aggiornaTutto);
 
       // Totale
       const tot = document.createElement('div');
@@ -334,7 +377,6 @@
       function aggiornaTotale() {
         let totPnl = 0, nessuna = true;
         const spotEff = getSpotEff();
-        const mediaEff = getMediaEff();
 
         overlay.querySelectorAll('.scarico-chk').forEach(chk => {
           if (!chk.checked) return;
@@ -343,9 +385,10 @@
           const p = aperte.find(a => a.idx === idx);
           if (!p) return;
           const q = Math.max(0, Math.min(parseFloat(inQ.value) || 0, p.residuo));
-          if (q > 0 && spotEff > 0 && isFinite(mediaEff)) {
+          const costo = getCostoRiga(idx);
+          if (q > 0 && spotEff > 0 && isFinite(costo)) {
             nessuna = false;
-            totPnl += (spotEff - mediaEff) * q * p.segno * (molt || 1);
+            totPnl += (spotEff - costo) * q * p.segno * (molt || 1);
           }
         });
         totPnlEl.textContent = nessuna ? '—' : formatEuro(totPnl);
@@ -361,13 +404,12 @@
       const selTutte = tbl.querySelector('#scaricoSelTutte');
       selTutte.addEventListener('change', () => {
         checkboxes.forEach(chk => { chk.checked = selTutte.checked; });
-        aggiornaStatoCheckbox();
-        updaters.forEach(u => u());
+        inTot.value = sommaSpuntate();
+        aggiornaTutto();
       });
 
       // Inizializza
-      aggiornaStatoCheckbox();
-      updaters.forEach(u => u());
+      aggiornaTutto();
     }
 
     overlay.addEventListener('click', e => {

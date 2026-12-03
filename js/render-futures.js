@@ -156,6 +156,14 @@
       pnlPosEl.textContent = formatEuro(pnlPosizioneComplessivo);
       pnlPosEl.className = 'value ' + (pnlPosizioneComplessivo === 0 ? 'muted' : (pnlPosizioneComplessivo >= 0 ? 'green' : 'red'));
     }
+
+    // 6. FEE TOTALI della colonna (apertura + chiusura)
+    const feeTotEl = el('feeTot' + col);
+    if (feeTotEl) {
+      const feeTot = res.feeTotali || 0;
+      feeTotEl.textContent = feeTot === 0 ? '—' : formatEuro(feeTot);
+      feeTotEl.className = 'value ' + (feeTot === 0 ? 'muted' : 'red');
+    }
   }
 
   function _valoreRlzdRiga(info, isOff) {
@@ -283,7 +291,6 @@
         btnRiapri.title = 'Riapri posizione: annulla la chiusura e ripristina la riga aperta';
         btnRiapri.setAttribute('aria-label', 'Riapri posizione');
         btnRiapri.addEventListener('click', () => {
-          if (!confirm('Annullare l\'ultima chiusura che ha coinvolto questa riga? Il P&L realizzato di quella chiusura verrà tolto.')) return;
           annullaUltimaChiusuraRiga(col, idx);
           renderMovimenti(col);
           calcolaTutto();
@@ -465,8 +472,17 @@
       trSum.appendChild(tdPrezzo);
 
       // Fee Op. —
+      // Totali delle fee sulle righe ancora aperte (apertura) e delle relative chiusure
+      let feeOpSum = 0, feeClSum = 0;
+      (scheda0[col] || []).forEach((m, idx) => {
+        const r = res.righe[idx];
+        if (!r || m.attivo === false || !(r.qAperta > 0)) return;
+        feeOpSum += (typeof m.feeOpen === 'number') ? m.feeOpen : (m.fee || 0);
+        feeClSum += r.feeClose || 0;
+      });
       const tdFeeOp = document.createElement('td');
-      tdFeeOp.textContent = '—';
+      tdFeeOp.textContent = feeOpSum ? formatEuro(feeOpSum) : '—';
+      tdFeeOp.title = 'Somma delle fee di apertura sulle righe aperte';
       trSum.appendChild(tdFeeOp);
 
       // Q.tà chiusa —
@@ -481,7 +497,8 @@
 
       // Fee —
       const tdFee = document.createElement('td');
-      tdFee.textContent = '—';
+      tdFee.textContent = feeClSum ? formatEuro(feeClSum) : '—';
+      tdFee.title = 'Somma delle fee di chiusura sulle righe aperte';
       trSum.appendChild(tdFee);
 
       // RLZD —
@@ -604,6 +621,19 @@ function annullaUltimaChiusuraRiga(col, idx) {
   for (let k = lista.length - 1; k >= 0; k--) {
     const senza = lista.filter((_, j) => j !== k);
     if (qDi(senza) !== qAttuale) {
+      // Righe la cui quantità chiusa cambierebbe con l'annullamento
+      const prima = calcolaColonna(scheda, col).righe;
+      const dopo = calcolaColonna({ ...scheda, ['chiusure' + col]: senza }, col).righe;
+      const toccate = [];
+      prima.forEach((r, j) => {
+        const a = (r && r.qChiusa) || 0;
+        const b = (dopo[j] && dopo[j].qChiusa) || 0;
+        if (a !== b) toccate.push(j + 1);
+      });
+      const testo = toccate.length > 1
+        ? 'Questa chiusura ha coinvolto le righe ' + toccate.join(', ') + '. Annullandola tornano aperte tutte queste righe. Continuare?'
+        : 'Annullare l\'ultima chiusura che ha coinvolto questa riga? Il P&L realizzato di quella chiusura verrà tolto.';
+      if (!confirm(testo)) return;
       lista.splice(k, 1);
       renderMovimenti(col); calcolaTutto();
       return;
