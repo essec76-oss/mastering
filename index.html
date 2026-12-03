@@ -321,6 +321,145 @@
       <button class="btn-add" data-col="MES">+ Aggiungi movimento</button>
     </div>
   </div>
+
+  <div class="column" id="colfront_2">
+    <div class="col-header">
+      <div class="col-header-row col-header-row-main">
+        <span class="col-role" id="rolefront_2">Front 2</span>
+        <select id="tipofront_2" data-col="front_2" disabled>
+          <option value="-">-</option>
+          <option value="NES">NES</option>
+          <option value="MES">MES</option>
+          <option value="ES">ES</option>
+          <option value="X" selected>AZIONI</option>
+        </select>
+        <div class="col-summary" id="summaryfront_2">
+          <span class="cs-prezzo">@ <strong id="csPrezzofront_2">—</strong></span>
+        </div>
+      </div>
+      <div class="col-header-row col-header-row-controls">        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiusefront_2" data-col="front_2" data-kind="chiuse" title="Nasconde le righe completamente chiuse (P&amp;L realizzato resta nei totali)">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiApertefront_2" data-col="front_2" data-kind="aperte" title="Riduce le posizioni aperte a una sola riga con prezzo medio di carico (come in testata)">Comprimi aperte</button>
+      </div>
+    </div>
+    <div class="movimenti">
+      <table>
+        <thead>
+          <tr>
+            <th title="Elimina riga" class="th-icon">🗑</th>
+            <th title="Nascondi la riga dai conteggi" class="th-icon">👁</th>
+            <th title="Tipo di operazione: BUY (acquisto) o SELL (vendita)">Tipo</th>
+            <th>Q.tà</th>
+            <th>Prezzo Open</th>
+            <th title="Fee di apertura">Fee Op.</th>
+            <th title="Quantità chiusa (chiusura parziale consentita)">Q.tà</th>
+            <th>Prezzo Close</th>
+            <th title="Fee totali della riga (sottratte dal P&L)">Fee</th>
+            <th title="P&L realizzato della chiusura, fee incluse">RLZD</th>
+          </tr>
+        </thead>
+        <tbody id="bodyfront_2"></tbody>
+      </table>
+      <div class="col-footer" style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 12px;">
+        <!-- Lato Sinistro: Qta e Delta -->
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item cf-qta">
+            <span class="label">Q.tà netta</span>
+            <span class="value muted" id="qtaNettafront_2">—</span>
+          </div>
+          <div class="cf-item cf-delta">
+            <span class="label" id="deltaLabelfront_2">Delta</span>
+            <span class="value muted" id="deltaAzColfront_2">—</span>
+          </div>
+        </div>
+        
+        <!-- Lato Destro: P&L -->
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
+            <span class="value" id="plPosizionefront_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
+            <span class="value" id="plNonRlzdfront_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item cf-pnl">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
+            <span class="value muted" id="csPnlfront_2">0,00</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-add" data-col="front_2">+ Aggiungi movimento</button>
+    </div>
+  </div>
+  <div class="column" id="colback_2">
+    <div class="col-header col-header-back">
+      <div class="col-header-row col-header-row-main">
+        <span class="col-role" id="roleback_2">Back 2</span>
+        <select id="tipoback_2" data-col="back_2" disabled>
+          <option value="-">-</option>
+          <option value="NES">NES</option>
+          <option value="MES">MES</option>
+          <option value="ES">ES</option>
+          <option value="X" selected>AZIONI</option>
+        </select>
+        <div class="col-summary" id="summaryback_2">
+          <span class="cs-prezzo">@ <strong id="csPrezzoback_2">—</strong></span>
+        </div>
+      </div>
+      <div class="col-header-row col-header-row-controls">        <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiuseback_2" data-col="back_2" data-kind="chiuse" title="Nasconde le righe completamente chiuse (P&amp;L realizzato resta nei totali)">Comprimi chiuse</button>
+        <button type="button" class="toggle-pill compress-btn" id="btnComprimiAperteback_2" data-col="back_2" data-kind="aperte" title="Riduce le posizioni aperte a una sola riga con prezzo medio di carico (come in testata)">Comprimi aperte</button>
+      </div>
+    </div>
+    <div class="movimenti">
+      <table>
+        <thead>
+          <tr>
+            <th title="Elimina riga" class="th-icon">🗑</th>
+            <th title="Nascondi la riga dai conteggi" class="th-icon">👁</th>
+            <th title="Tipo di operazione: BUY (acquisto) o SELL (vendita)">Tipo</th>
+            <th>Q.tà</th>
+            <th>Prezzo Open</th>
+            <th title="Fee di apertura">Fee Op.</th>
+            <th title="Quantità chiusa (chiusura parziale consentita)">Q.tà</th>
+            <th>Prezzo Close</th>
+            <th title="Fee totali della riga (sottratte dal P&L)">Fee</th>
+            <th title="P&L realizzato della chiusura, fee incluse">RLZD</th>
+          </tr>
+        </thead>
+        <tbody id="bodyback_2"></tbody>
+      </table>
+      <div class="col-footer" style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 12px;">
+        <!-- Lato Sinistro: Qta e Delta -->
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item cf-qta">
+            <span class="label">Q.tà netta</span>
+            <span class="value muted" id="qtaNettaback_2">—</span>
+          </div>
+          <div class="cf-item cf-delta">
+            <span class="label" id="deltaLabelback_2">Delta</span>
+            <span class="value muted" id="deltaAzColback_2">—</span>
+          </div>
+        </div>
+        
+        <!-- Lato Destro: P&L -->
+        <div style="display: flex; gap: 16px; align-items: center;">
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
+            <span class="value" id="plPosizioneback_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
+            <span class="value" id="plNonRlzdback_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+          </div>
+          <div class="cf-item cf-pnl">
+            <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
+            <span class="value muted" id="csPnlback_2">0,00</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-add" data-col="back_2">+ Aggiungi movimento</button>
+    </div>
+  </div>
 </div>
 <div class="options-card" id="optionsCard">
   <div class="options-header">

@@ -62,8 +62,7 @@ function renderScheda() {
     el('tipoNES').value = scheda.tipoNES || 'NES';
     el('tipoMES').value = scheda.tipoMES || 'MES';
     if (el('strumentoOpzioni')) el('strumentoOpzioni').value = scheda.strumentoOpzioni || 'MES';
-    renderMovimenti('NES');
-    renderMovimenti('MES');
+    COLONNE_FUT.forEach(c => renderMovimenti(c));
     renderOpzioni();
     calcolaTutto();
   }

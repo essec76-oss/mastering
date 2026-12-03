@@ -238,18 +238,17 @@ function sparklineSvg(dati) {
     // principale: si aggancia a breakeven e struttura (strike/medie) della
     // strategia, così l'anteprima è sempre centrata su ciò che conta.
     const scheda = s0;
-    const resNES = calcolaColonna(scheda, 'NES');
-    const resMES = calcolaColonna(scheda, 'MES');
+    const rc = calcolaTutteLeColonne(scheda);
     const spot = (dati.prezzoSpot > 0) ? dati.prezzoSpot : 100;
     const scan = scanRangeForBE(spot);
-    const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, resNES, resMES);
+    const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, rc);
     const rng = centeredChartRange(spot, bes);
     const lo = rng.minS, hi = rng.maxS;
     const n = 60;
     const pnl = [];
     for (let i = 0; i <= n; i++) {
       const S = lo + (hi - lo) * i / n;
-      pnl.push(pnlCombinatoAt(scheda, S, 'expiry', resNES, resMES));
+      pnl.push(pnlCombinatoAt(scheda, S, 'expiry', rc));
     }
 
     // Costruisce l'anteprima: mini grafico payoff con aree verde/rosso,
@@ -508,6 +507,11 @@ function migraScheda(s) {
     tipoMES: s.tipoMES || 'MES',
     NES: Array.isArray(s.NES) ? s.NES.map(migraMov) : [],
     MES: Array.isArray(s.MES) ? s.MES.map(migraMov) : [],
+    // v30 — seconda Front e seconda Back (assenti nei salvataggi precedenti: tipo '-' = non attive)
+    tipofront_2: s.tipofront_2 || '-',
+    tipoback_2: s.tipoback_2 || '-',
+    front_2: Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [],
+    back_2: Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [],
     opzioni: Array.isArray(s.opzioni) ? s.opzioni.map(migraOpz) : [],
     strumentoOpzioni: s.strumentoOpzioni || 'MES',
     // v29 — override commodities
@@ -578,7 +582,9 @@ function reset(senzaConferma) {
   stato.schede = [{
     nome: 'Matrice',
     tipoNES: '-', tipoMES: '-',
-    NES: [], MES: [], opzioni: [],
+    NES: [], MES: [],
+    tipofront_2: '-', tipoback_2: '-', front_2: [], back_2: [],
+    opzioni: [],
     strumentoOpzioni: '',
     tickerCommodity: '',
     moltiplicatoreCommodity: null

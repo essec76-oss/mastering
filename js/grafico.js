@@ -126,13 +126,18 @@
     return c;
   }
 
-  function pnlCombinatoAt(scheda, S, mode, resNES, resMES) {
+  function pnlCombinatoAt(scheda, S, mode, rc) {
     let tot = cashAttivo();
     // FIX BASIS: l'ascissa S è in unità Front (spot Front).
     // Il Back ha prezzi in unità Back → per valutarlo, S va portato a livello Back sommando il basis.
-    const basisMES = parseFloat(scheda.basis) || 0;
-    if (colonnaNelMondo(resNES)) tot += pnlFutureApertoAt(S, 'NES', resNES);
-    if (colonnaNelMondo(resMES)) tot += pnlFutureApertoAt(S + basisMES, 'MES', resMES);
+    const basisBack = parseFloat(scheda.basis) || 0;
+    // Somma il P&L futures di tutte le posizioni (Front e Back) sullo stesso S
+    COLONNE_FUT.forEach(col => {
+      const res = rc[col];
+      if (!colonnaNelMondo(res)) return;
+      const Scol = isBackCol(col) ? S + basisBack : S;
+      tot += pnlFutureApertoAt(Scol, col, res);
+    });
     const mondo = mondoAttivo();
     const firstExp = mode === 'expiry' ? firstExpiryOpzioni(scheda) : null;
     (scheda.opzioni || []).forEach(opz => {
@@ -149,7 +154,7 @@
   //            (NES/MES/ES, opzioni incluse). Scheda con un solo tipo: 1 per contratto.
   // Mondo AZIONI: 100 azioni = delta 1.
   // Opzioni: qta × delta × segno, scalate come lo strumento sottostante.
-  function deltaNettoTotale(scheda, resNES, resMES) {
+  function deltaNettoTotale(scheda, rc) {
     let d = 0;
     const mondo = mondoAttivo();
 
@@ -163,12 +168,12 @@
       return TAGLIA_FUT[tipo] / TAGLIA_FUT[tipoRif];
     };
 
-    if (colonnaNelMondo(resNES) && resNES && resNES.qtaNetta !== 0) {
-      d += (resNES.qtaNetta / divLotto) * scala(resNES.tipo);
-    }
-    if (colonnaNelMondo(resMES) && resMES && resMES.qtaNetta !== 0) {
-      d += (resMES.qtaNetta / divLotto) * scala(resMES.tipo);
-    }
+    COLONNE_FUT.forEach(col => {
+      const res = rc[col];
+      if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
+        d += (res.qtaNetta / divLotto) * scala(res.tipo);
+      }
+    });
 
     (scheda.opzioni || []).forEach(opz => {
       if (opz.attivo === false || opz.stato === 'CHIUSA') return;
@@ -204,8 +209,7 @@
     userMoved: false,
     xMin: null, xMax: null,
     baseMin: null, baseMax: null,
-    lastResNES: null, lastResMES: null, lastSpot: 0,
-    lastResNESPrec: null, lastResMESPrec: null, hasPrecedente: false,
+    lastRc: null, lastRcPrec: null, lastSpot: 0, hasPrecedente: false,
     breakevens: [],
     sigma: null,
     _sig: null,
@@ -252,10 +256,10 @@ let rotellaZoomAttiva = false;
     // FIX BASIS: i prezzi del Back sono in unità Back. Per ancorare il grafico
     // (ascissa in unità Front) vanno portati a livello Front sottraendo il basis.
     const shiftMES = parseFloat(target.basis) || 0;
-    ['NES', 'MES'].forEach(col => {
+    COLONNE_FUT.forEach(col => {
       const res = calcolaColonna(target, col);
       if (!colonnaNelMondo(res)) return;
-      const shift = (col === 'MES') ? shiftMES : 0;
+      const shift = isBackCol(col) ? shiftMES : 0;
       if (res && !isNaN(res.mediaPulita) && res.qtaNetta !== 0) pts.push(res.mediaPulita - shift);
       (target[col] || []).forEach(m => {
         if (m.attivo === false) return;
@@ -346,15 +350,14 @@ let rotellaZoomAttiva = false;
     if (!(chartView.lastSpot > 0)) return;
     const spot = chartView.lastSpot;
     const scheda = schedaAttiva();
-    const resNES = calcolaColonna(scheda, 'NES');
-    const resMES = calcolaColonna(scheda, 'MES');
+    const rc = calcolaTutteLeColonne(scheda);
     
     const scan = scanRangeForBE(spot);
-    const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, resNES, resMES);
+    const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, rc);
     
     chartView.breakevens = bes;
     updateBreakevenLabels(bes, spot);
-    const popAttiva = calcolaPOP(scheda, spot, bes, resNES, resMES, scan.minS, scan.maxS);
+    const popAttiva = calcolaPOP(scheda, spot, bes, rc, scan.minS, scan.maxS);
     updatePOPLabel(popAttiva);
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;    
     const centered = centeredChartRange(spot, bes);
@@ -367,7 +370,7 @@ let rotellaZoomAttiva = false;
     redrawChartFromView();
   }
 
-  function collectPayoffEvents(scheda, minS, maxS, resNES, resMES) {
+  function collectPayoffEvents(scheda, minS, maxS, rc) {
     const events = new Set([minS, maxS]);
     const mondo = mondoAttivo();
     // FIX BASIS: i prezzi del Back sono in unità Back. Gli "eventi" del grafico
@@ -379,9 +382,10 @@ let rotellaZoomAttiva = false;
       const k = strikeInFront(o, shiftMES);
       if (k > 0) events.add(k);
     });
-    [['NES', resNES], ['MES', resMES]].forEach(([col, res]) => {
+    COLONNE_FUT.forEach(col => {
+      const res = rc[col];
       if (!colonnaNelMondo(res)) return;
-      const shift = (col === 'MES') ? shiftMES : 0;
+      const shift = isBackCol(col) ? shiftMES : 0;
       if (res && !isNaN(res.mediaPulita) && res.qtaNetta !== 0) events.add(res.mediaPulita - shift);
       (scheda[col] || []).forEach(m => {
         if (m.attivo === false) return;
@@ -392,9 +396,9 @@ let rotellaZoomAttiva = false;
     return events;
   }
 
-  function buildPayoffPoints(scheda, minS, maxS, resNES, resMES) {
+  function buildPayoffPoints(scheda, minS, maxS, rc) {
     const n = 220;
-    const events = collectPayoffEvents(scheda, minS, maxS, resNES, resMES);
+    const events = collectPayoffEvents(scheda, minS, maxS, rc);
     const xs = [];
     for (let i = 0; i <= n; i++) xs.push(minS + i * (maxS - minS) / n);
     events.forEach(e => {
@@ -403,8 +407,8 @@ let rotellaZoomAttiva = false;
     const sorted = [...new Set(xs.map(x => +x))].filter(x => isFinite(x)).sort((a, b) => a - b);
     return sorted.map(S => ({
       S,
-      pnlExpiry: pnlCombinatoAt(scheda, S, 'expiry', resNES, resMES),
-      pnlNow:    pnlCombinatoAt(scheda, S, 'now',    resNES, resMES)
+      pnlExpiry: pnlCombinatoAt(scheda, S, 'expiry', rc),
+      pnlNow:    pnlCombinatoAt(scheda, S, 'now',    rc)
     }));
   }
 
@@ -412,25 +416,23 @@ let rotellaZoomAttiva = false;
     const sets = [];
     const prec = schedaPrecedente();
     if (prec) {
-      const resNES = calcolaColonna(prec, 'NES');
-      const resMES = calcolaColonna(prec, 'MES');
+      const rc = calcolaTutteLeColonne(prec);
       sets.push({
         nome: prec.nome,
         ruolo: 'precedente',
         colore: COLORE_PRECEDENTE,
-        pts: buildPayoffPoints(prec, minS, maxS, resNES, resMES),
-        resNES, resMES
+        pts: buildPayoffPoints(prec, minS, maxS, rc),
+        rc
       });
     }
     const att = schedaAttiva();
-    const resNES = calcolaColonna(att, 'NES');
-    const resMES = calcolaColonna(att, 'MES');
+    const rc = calcolaTutteLeColonne(att);
     sets.push({
       nome: att.nome,
       ruolo: 'corrente',
       colore: COLORE_CORRENTE,
-      pts: buildPayoffPoints(att, minS, maxS, resNES, resMES),
-      resNES, resMES
+      pts: buildPayoffPoints(att, minS, maxS, rc),
+      rc
     });
     return sets;
   }
@@ -456,9 +458,9 @@ let rotellaZoomAttiva = false;
     return out;
   }
 
-  function buildPayoffPointsDense(scheda, minS, maxS, resNES, resMES) {
+  function buildPayoffPointsDense(scheda, minS, maxS, rc) {
     const n = 200;
-    const events = collectPayoffEvents(scheda, minS, maxS, resNES, resMES);
+    const events = collectPayoffEvents(scheda, minS, maxS, rc);
     const grid = [];
     for (let i = 0; i <= n; i++) grid.push(minS + i * (maxS - minS) / n);
     const eps = Math.max((maxS - minS) * 1e-4, 1e-6);
@@ -467,16 +469,16 @@ let rotellaZoomAttiva = false;
       grid.push(v - eps, v, v + eps);
     });
     const xs = [...new Set(grid.filter(x => isFinite(x) && x >= minS && x <= maxS))].sort((a, b) => a - b);
-    return xs.map(S => ({ S, pnlExpiry: pnlCombinatoAt(scheda, S, 'expiry', resNES, resMES) }));
+    return xs.map(S => ({ S, pnlExpiry: pnlCombinatoAt(scheda, S, 'expiry', rc) }));
   }
 
-  function findBreakevensRobust(scheda, spot, minS, maxS, resNES, resMES) {
+  function findBreakevensRobust(scheda, spot, minS, maxS, rc) {
     let lo = Math.max(0.01, Math.min(minS, spot * 0.55));
     let hi = Math.max(maxS, spot * 1.45);
     if (!(hi > lo)) return [];
     let bes = [];
     for (let iter = 0; iter < 6; iter++) {
-      const pts = buildPayoffPointsDense(scheda, lo, hi, resNES, resMES);
+      const pts = buildPayoffPointsDense(scheda, lo, hi, rc);
       bes = findBreakevens(pts);
       const p0 = pts[0], p1 = pts[1], pN = pts[pts.length - 1], pN1 = pts[pts.length - 2];
       let expLo = false, expHi = false, newLo = lo, newHi = hi;
@@ -614,10 +616,9 @@ let rotellaZoomAttiva = false;
     const prec = schedaPrecedente();
     if (!prec || !(spot > 0)) { nascondi(); return; }
 
-    const resNESp = calcolaColonna(prec, 'NES');
-    const resMESp = calcolaColonna(prec, 'MES');
-    const pnlNowP = pnlCombinatoAt(prec, spot, 'now', resNESp, resMESp);
-    const pnlScadP = pnlCombinatoAt(prec, spot, 'expiry', resNESp, resMESp);
+    const rcp = calcolaTutteLeColonne(prec);
+    const pnlNowP = pnlCombinatoAt(prec, spot, 'now', rcp);
+    const pnlScadP = pnlCombinatoAt(prec, spot, 'expiry', rcp);
 
     const nomePrec = prec.nome || 'Precedente';
 
@@ -697,7 +698,7 @@ let rotellaZoomAttiva = false;
 
   function _firmaScheda(scheda) {
     const parts = [`sa:${scheda.soloAperte ? 1 : 0}`];
-    ['NES', 'MES'].forEach(col => {
+    COLONNE_FUT.forEach(col => {
       const res = calcolaColonna(scheda, col);
       parts.push(`${res.qtaNetta}:${res.mediaPulita || 0}:${res.pnlRealizzato || 0}`);
       (scheda[col] || []).forEach(m => {
@@ -740,7 +741,7 @@ let rotellaZoomAttiva = false;
     ].join('|');
   }
 
-  function aggiornaPayoffPreview(scheda, resNES, resMES) {
+  function aggiornaPayoffPreview(scheda, rc) {
     const spot = parseFloat(el('prezzoSpot').value) || 0;
     // v27 — Delta netto spostato nel riepilogo (#deltaTot + #deltaSens),
     // rimosso il vecchio #payoffDeltaNetto dai controlli del grafico.
@@ -765,7 +766,7 @@ let rotellaZoomAttiva = false;
       return;
     }
 
-    const delta = deltaNettoTotale(scheda, resNES, resMES);
+    const delta = deltaNettoTotale(scheda, rc);
     if (deltaEl) {
       deltaEl.textContent = formatGreek(delta, 3);
       deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
@@ -777,13 +778,10 @@ let rotellaZoomAttiva = false;
     }
 
     const prec = schedaPrecedente();
-    const resNESPrec = prec ? calcolaColonna(prec, 'NES') : null;
-    const resMESPrec = prec ? calcolaColonna(prec, 'MES') : null;
+    const rcPrec = prec ? calcolaTutteLeColonne(prec) : null;
 
-    chartView.lastResNES = resNES;
-    chartView.lastResMES = resMES;
-    chartView.lastResNESPrec = resNESPrec;
-    chartView.lastResMESPrec = resMESPrec;
+    chartView.lastRc = rc;
+    chartView.lastRcPrec = rcPrec;
     chartView.hasPrecedente = !!prec;
     chartView.lastSpot = spot;
 
@@ -796,9 +794,9 @@ let rotellaZoomAttiva = false;
 
     const scan = scanRangeForBE(spot);
     const scanMin = scan.minS, scanMax = scan.maxS;
-    chartView.breakevens = findBreakevensRobust(scheda, spot, scanMin, scanMax, resNES, resMES);
+    chartView.breakevens = findBreakevensRobust(scheda, spot, scanMin, scanMax, rc);
     updateBreakevenLabels(chartView.breakevens, spot);
-    const popAttiva = calcolaPOP(scheda, spot, chartView.breakevens, resNES, resMES, scanMin, scanMax);
+    const popAttiva = calcolaPOP(scheda, spot, chartView.breakevens, rc, scanMin, scanMax);
     updatePOPLabel(popAttiva);
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;    // Riepilogo comparazione: va chiamato dopo updatePOPLabel
     aggiornaHeaderComparazione(spot);
@@ -820,7 +818,7 @@ let rotellaZoomAttiva = false;
     const showExpiryP = el('showExpiryPrecedente') ? el('showExpiryPrecedente').checked : true;
     const showNowP    = el('showNowPrecedente')    ? el('showNowPrecedente').checked    : true;
 
-    chartView.sigma = sigmaBandsAt(spot, resNES, resMES);
+    chartView.sigma = sigmaBandsAt(spot, rc);
     const curveSets = buildCurveSets(chartView.xMin, chartView.xMax);
     // ← MODIFICATO: rimossa la coda ", stato.attiva"
     drawPayoffChart(

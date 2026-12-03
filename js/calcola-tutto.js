@@ -15,11 +15,9 @@ function calcolaTutto() {
     ricalcolaStatiSchedaAttiva();
   }
 
-  const resNES = calcolaColonna(scheda, 'NES');
-  const resMES = calcolaColonna(scheda, 'MES');
+  const rc = calcolaTutteLeColonne(scheda);
 
-  renderRigaTotale('NES', resNES);
-  renderRigaTotale('MES', resMES);
+  COLONNE_FUT.forEach(col => renderRigaTotale(col, rc[col]));
 
   // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
   // il totale P&L NOW delle opzioni vive solo nel footer della tabella.
@@ -31,8 +29,8 @@ function calcolaTutto() {
   // A SCADENZA = intrinseco alle scadenze + teorico residuale (calendar)
   // Entrambi includono futures + opzioni + cash
   const spotVal = parseFloat(el('prezzoSpot').value) || 0;
-  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', resNES, resMES) : NaN;
-  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', resNES, resMES) : NaN;
+  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', rc) : NaN;
+  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', rc) : NaN;
   const pnlNowEl = el('pnlNowTot');
   pnlNowEl.textContent = formatEuro(pnlNowVal);
   pnlNowEl.className = 'rg-val big ' + (!isFinite(pnlNowVal) ? 'muted' : (pnlNowVal >= 0 ? 'green' : 'red'));
@@ -73,7 +71,7 @@ function calcolaTutto() {
 
   // Aggiorna anteprima payoff (tutte le schede), breakeven,
   // delta totale nel riepilogo e legenda colori
-  aggiornaPayoffPreview(scheda, resNES, resMES);
+  aggiornaPayoffPreview(scheda, rc);
   aggiornaLegendaGrafico();
 
   // S back = spot Front ± Basis
@@ -185,9 +183,8 @@ function aggiornaPmG() {
   const spot = parseFloat(el('prezzoSpot').value) || 0;
   let pnlScad = NaN;
   if (spot > 0) {
-    const resNES = calcolaColonna(scheda, 'NES');
-    const resMES = calcolaColonna(scheda, 'MES');
-    pnlScad = pnlCombinatoAt(scheda, spot, 'expiry', resNES, resMES);
+    const rc = calcolaTutteLeColonne(scheda);
+    pnlScad = pnlCombinatoAt(scheda, spot, 'expiry', rc);
   }
 
   const pmg = (giorni > 0 && isFinite(pnlScad)) ? pnlScad / giorni : NaN;

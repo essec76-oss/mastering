@@ -46,8 +46,8 @@ if (typeof MOLTIPLICATORI !== 'undefined') {
 // EVENTI BASE
 // ============================================================
 el('prezzoSpot').addEventListener('input', () => {
-  aggiornaCalcolati('NES');
-  aggiornaCalcolati('MES');
+  aggiornaCalcolati('NES'); aggiornaCalcolati('front_2');
+  aggiornaCalcolati('MES'); aggiornaCalcolati('back_2');
   calcolaTutto();
 });
 el('riskFree').addEventListener('input', () => {
@@ -100,12 +100,22 @@ function propagaTickerCommodity(ticker, sourceCol) {
   if (sub) sub.textContent = descriviCommodity(ticker);
 }
 
+// v30 — selettori strumento della seconda Front e della seconda Back ('-' = non attiva)
+['front_2', 'back_2'].forEach(col => {
+  const sel = el('tipo' + col);
+  if (!sel) return;
+  sel.addEventListener('change', e => {
+    schedaAttiva()['tipo' + col] = e.target.value;
+    renderMovimenti(col); calcolaTutto();
+  });
+});
+
 el('tipoNES').addEventListener('change', e => {
   schedaAttiva().tipoNES = e.target.value;
   if (stato.modalita === 'futures-commodities') {
     propagaTickerCommodity(e.target.value, 'NES');
   }
-  renderMovimenti('NES'); calcolaTutto();
+  renderMovimenti('NES'); renderMovimenti('front_2'); calcolaTutto();
 });
 
 el('tipoMES').addEventListener('change', e => {
@@ -113,7 +123,7 @@ el('tipoMES').addEventListener('change', e => {
   if (stato.modalita === 'futures-commodities') {
     propagaTickerCommodity(e.target.value, 'MES');
   }
-  renderMovimenti('MES'); calcolaTutto();
+  renderMovimenti('MES'); renderMovimenti('back_2'); calcolaTutto();
 });
 
 el('strumentoOpzioni').addEventListener('change', e => {
@@ -155,6 +165,26 @@ function setUIBloccata(locked) {
     if (n) n.disabled = !!locked;
   });
   if (locked && el('nomeStrategia')) el('nomeStrategia').value = '';
+}
+
+// v30 — le colonne extra (front_2 / back_2) usano le stesse opzioni strumento delle
+// colonne base (NES per la Front, MES per la Back) e restano '-' se non attive.
+function sincronizzaColonneExtra(scheda) {
+  if (!scheda) return;
+  [['front_2', 'NES'], ['back_2', 'MES']].forEach(([col, base]) => {
+    const sel = el('tipo' + col);
+    const selBase = el('tipo' + base);
+    if (!sel || !selBase) return;
+    const opts = [{ value: '-', label: '-' }].concat(
+      Array.from(selBase.options)
+        .filter(o => o.value !== '-')
+        .map(o => ({ value: o.value, label: o.textContent }))
+    );
+    const cur = opts.some(o => o.value === scheda['tipo' + col]) ? scheda['tipo' + col] : '-';
+    _riempiSelectTipo(sel, opts, cur);
+    sel.disabled = selBase.disabled;
+    scheda['tipo' + col] = cur;
+  });
 }
 
 function applicaModalita(mod) {
@@ -251,8 +281,8 @@ function applicaModalita(mod) {
     if (sub) sub.textContent = descriviCommodity(curTicker);
   }
 
-  renderMovimenti('NES');
-  renderMovimenti('MES');
+  sincronizzaColonneExtra(scheda);
+  COLONNE_FUT.forEach(c => renderMovimenti(c));
   renderOpzioni();
   calcolaTutto();
 }
@@ -295,17 +325,17 @@ function syncFrontBackUI() {
   if (tfbBack) tfbBack.classList.toggle('active', onBack);
 
   // Blocca inserimento/modifica sul Back se toggle su Front
-  const btnAddMES = document.querySelector('.btn-add[data-col="MES"]');
-  if (btnAddMES) {
-    btnAddMES.disabled = !onBack;
-    btnAddMES.title = onBack
-      ? 'Aggiungi movimento sul Back'
-      : 'Imposta il toggle su Back per inserire posizioni sul Back';
-  }
-  const colMES = el('colMES');
-  if (colMES) {
-    colMES.classList.toggle('back-locked', !onBack);
-  }
+  ['MES', 'back_2'].forEach(c => {
+    const btnAddBack = document.querySelector(".btn-add[data-col='']");
+    if (btnAddBack) {
+      btnAddBack.disabled = !onBack;
+      btnAddBack.title = onBack
+        ? 'Aggiungi movimento sul Back'
+        : 'Imposta il toggle su Back per inserire posizioni sul Back';
+    }
+    const colBack = el(c === 'MES' ? 'colMES' : 'colback_2');
+    if (colBack) colBack.classList.toggle('back-locked', !onBack);
+  });
 
   // Aggiorna etichette/stato dei pulsanti Comprimi/Espandi
   if (typeof syncCompressUI === 'function') syncCompressUI();
@@ -317,7 +347,7 @@ if (el('basisInput')) {
     if (!scheda) return;
     scheda.basis = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
     // Il basis entra nello spot del Back: cambia P&L, prezzi Front e grafico
-    renderMovimenti('MES');
+    renderMovimenti('MES'); renderMovimenti('back_2');
     calcolaTutto();
   });
 }
@@ -328,7 +358,7 @@ if (el('toggleFrontBack')) {
     if (!scheda) return;
     scheda.toggleBackView = !(scheda.toggleBackView !== false);
     syncFrontBackUI();
-    renderMovimenti('MES');
+    renderMovimenti('MES'); renderMovimenti('back_2');
   });
 }
 
@@ -350,7 +380,7 @@ if (el('soloAperteToggle')) {
 function syncCompressUI(col) {
   const scheda = schedaAttiva();
   if (!scheda) return;
-  const cols = col ? [col] : ['NES', 'MES'];
+  const cols = col ? [col] : COLONNE_FUT;
   cols.forEach(c => {
     const btnC = el('btnComprimiChiuse' + c);
     const btnA = el('btnComprimiAperte' + c);
@@ -389,7 +419,7 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
   btn.addEventListener('click', () => {
     const col = btn.dataset.col;
     // Blocco: non permettere inserimento sul Back se toggle è su Front
-    if (col === 'MES') {
+    if (isBackCol(col)) {
       const scheda = schedaAttiva();
       if (scheda && scheda.toggleBackView === false) {
         alert('Imposta il toggle su Back per inserire posizioni sul Back (prezzi reali).');

@@ -73,15 +73,14 @@
   // Nota: tra due BE consecutivi il payoff a scadenza non può cambiare segno
   // (zero-crossing contigui), quindi il test a punto medio è corretto.
   // POP calcolata sulla Vol ATM Front (vedi sigmaBandsAt).
-  function calcolaPOP(scheda, spot, breakevens, resNES, resMES, scanMin, scanMax) {
+  function calcolaPOP(scheda, spot, breakevens, rc, scanMin, scanMax) {
     const volPct = parseFloat(el('volAtm') && el('volAtm').value) || 0;
     const vol = volPct / 100;
     // POP alla scadenza più corta (coerente con la curva A SCADENZA calendar)
     let T = nearestOptionYears(scheda);
     // Se non ci sono opzioni ma ci sono futures, usa orizzonte 30 giorni come riferimento
     if (T === null) {
-      const hasFut = (colonnaNelMondo(resNES) && resNES && resNES.qtaNetta !== 0) ||
-                     (colonnaNelMondo(resMES) && resMES && resMES.qtaNetta !== 0);
+      const hasFut = haFuturiNelMondo(rc);
       if (!hasFut) return null;
       T = 30 / 365.25;
     }
@@ -114,7 +113,7 @@
         ? (bes.length ? Math.max(...bes) : spot) + Math.max(spot * 0.05, 50)
         : (lo + hi) / 2;
       const midS = mid <= 0 ? 0.01 : mid;
-      const pnl = pnlCombinatoAt(scheda, midS, 'expiry', resNES, resMES);
+      const pnl = pnlCombinatoAt(scheda, midS, 'expiry', rc);
       const cdfHi = hi === Infinity ? 1 : lognormalCDF(hi, spot, vol, T, mu);
       const cdfLo = lognormalCDF(lo <= 0 ? 0.0001 : lo, spot, vol, T, mu);
       const pZone = Math.max(0, cdfHi - cdfLo);
@@ -198,13 +197,12 @@
   }
 
   // Bande ±1σ/±2σ attorno allo spot Front: Vol ATM Front e orizzonte T del POP
-  function sigmaBandsAt(spot, resNES, resMES) {
+  function sigmaBandsAt(spot, rc) {
     const volPct = parseFloat(el('volAtm') && el('volAtm').value) || 0;
     const vol = volPct / 100;
     let T = nearestOptionYears();
     if (T === null) {
-      const hasFut = (colonnaNelMondo(resNES) && resNES && resNES.qtaNetta !== 0) ||
-                     (colonnaNelMondo(resMES) && resMES && resMES.qtaNetta !== 0);
+      const hasFut = haFuturiNelMondo(rc);
       if (!hasFut) return null;
       T = 30 / 365.25;
     }
