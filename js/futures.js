@@ -1,6 +1,21 @@
 // futures.js — calcolo colonna futures: prezzo medio e P&L
 // Parte di Mastering: l'ordine di caricamento è definito in index.html.
 
+  // Colonne futures: 1a Front = NES, 1a Back = MES, 2a Front = front_2, 2a Back = back_2.
+  // La Back (MES, back_2) è valutata a spot + basis; la Front a spot puro.
+  const COLONNE_FUT = ['NES', 'front_2', 'MES', 'back_2'];
+  function isBackCol(col) { return col === 'MES' || col === 'back_2'; }
+  // Risultati di tutte le colonne futures di una scheda, indicizzati per chiave colonna
+  function calcolaTutteLeColonne(scheda) {
+    const rc = {};
+    COLONNE_FUT.forEach(c => { rc[c] = calcolaColonna(scheda, c); });
+    return rc;
+  }
+  // True se almeno una colonna futures ha posizione netta non nulla nel mondo attivo
+  function haFuturiNelMondo(rc) {
+    return COLONNE_FUT.some(c => colonnaNelMondo(rc[c]) && rc[c] && rc[c].qtaNetta !== 0);
+  }
+
   function risolviMoltiplicatore(scheda, col) {
     const tipo = scheda['tipo' + col];
     return MOLTIPLICATORI[tipo];
@@ -37,8 +52,8 @@
     const spotFront = parseFloat(el('prezzoSpot').value) || 0;
     // Back (MES): contango/backwardation → valuta al livello Front + basis
     // così il P&L del Back non è distorto dallo spot di Front puro.
-    const basis = (col === 'MES') ? (parseFloat(scheda.basis) || 0) : 0;
-    const spot = (col === 'MES') ? (spotFront + basis) : spotFront;
+    const basis = isBackCol(col) ? (parseFloat(scheda.basis) || 0) : 0;
+    const spot = isBackCol(col) ? (spotFront + basis) : spotFront;
 
     let qtaNetta = 0;
     let sommaPulitaPesata = 0;

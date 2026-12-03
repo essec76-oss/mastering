@@ -14,7 +14,7 @@
 
   function tipoRiferimentoFut(scheda) {
     const candidati = [];
-    ['NES', 'MES'].forEach(col => {
+    COLONNE_FUT.forEach(col => {
       const tipo = scheda['tipo' + col];
       const haPosizione = (scheda[col] || []).some(m =>
         m.attivo !== false && ((m.quantita || 0) - (m.quantitaChiusa || 0)) > 0);
@@ -49,8 +49,7 @@
   function ricalcolaStatiSchedaAttiva() {
     const scheda = schedaAttiva();
     if (!scheda) return;
-    ricalcolaStatiScheda(scheda, 'NES');
-    ricalcolaStatiScheda(scheda, 'MES');
+    COLONNE_FUT.forEach(col => ricalcolaStatiScheda(scheda, col));
   }
 
   // [RIMOSSA: calcolaFeeStimate — codice morto, mai chiamata. Inoltre leggeva
@@ -73,7 +72,7 @@
     const scheda = schedaAttiva();
     const prezzoEl = el('csPrezzo' + col);
     if (prezzoEl) {
-      if (col === 'MES') {
+      if (isBackCol(col)) {
         const media = prezzoVistaMES(res.mediaPulita, scheda);
         prezzoEl.textContent = isFinite(media) ? formatPrezzo(media) : '—';
       } else {
@@ -202,10 +201,10 @@
     renderRigaTotale(col, res);
 
     // Back bloccato in modifica se toggle visuale è su Front
-    const backLocked = (col === 'MES' && scheda.toggleBackView === false);
+    const backLocked = (isBackCol(col) && scheda.toggleBackView === false);
 
     const scheda0 = schedaAttiva();
-    const conv = (x) => (col === 'MES') ? prezzoVistaMES(x, scheda0) : x;
+    const conv = (x) => isBackCol(col) ? prezzoVistaMES(x, scheda0) : x;
 
     const tbody = el('body' + col);
     tbody.innerHTML = '';
@@ -488,7 +487,7 @@
       // Prezzo medio (stesso della testata)
       const tdPrezzo = document.createElement('td');
       tdPrezzo.dataset.label = 'Prezzo Open';
-      const media = (col === 'MES') ? prezzoVistaMES(res.mediaPulita, scheda0) : res.mediaPulita;
+      const media = isBackCol(col) ? prezzoVistaMES(res.mediaPulita, scheda0) : res.mediaPulita;
       tdPrezzo.textContent = isFinite(media) ? formatPrezzo(media) : '—';
       tdPrezzo.title = 'Prezzo medio di carico (identico a quello in testata)';
       trSum.appendChild(tdPrezzo);

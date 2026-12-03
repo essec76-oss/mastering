@@ -128,7 +128,11 @@ function nuovaScheda(nome) {
   return {
     nome: nome || 'Matrice',
     tipoNES: 'X', tipoMES: 'X',
-    NES: [], MES: [], opzioni: [],
+    NES: [], MES: [],
+    // v30 — seconda Front (front_2) e seconda Back (back_2); tipo '-' = colonna non attiva
+    tipofront_2: '-', tipoback_2: '-',
+    front_2: [], back_2: [],
+    opzioni: [],
     strumentoOpzioni: 'AZIONI',
     // Front/Back: basis = scostamento prezzo Back rispetto al Front (contango/backwardation)
     // toggleBackView = true → mostra prezzi reali del Back; false → mostra prezzi Front (solo visuale)
