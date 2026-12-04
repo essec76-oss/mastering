@@ -352,6 +352,16 @@ if (el('basisInput')) {
   });
 }
 
+// Vol ATM Back: il valore digitato nell'header va salvato sulla scheda attiva (persiste al salvataggio)
+if (el('volAtmBack')) {
+  el('volAtmBack').addEventListener('input', e => {
+    const scheda = schedaAttiva();
+    if (!scheda) return;
+    scheda.volAtmBack = e.target.value;
+    calcolaTutto();
+  });
+}
+
 if (el('toggleFrontBack')) {
   el('toggleFrontBack').addEventListener('click', () => {
     const scheda = schedaAttiva();
