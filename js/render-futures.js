@@ -569,6 +569,31 @@ function renderBlocchiChiusure(col, res) {
   });
   form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn);
   box.appendChild(form);
+
+  // Anteprima del P&L di chiusura, aggiornata mentre si digita (stessa logica FIFO della chiusura)
+  const anteprima = document.createElement('div');
+  anteprima.className = 'chiusura-anteprima muted';
+  anteprima.textContent = 'P&L di chiusura: —';
+  const aggiornaAnteprima = () => {
+    const sch = schedaAttiva();
+    const q = parseFloat(inQ.value) || 0;
+    const p = parseFloat(inP.value) || 0;
+    const f = parseFloat(inF.value) || 0;
+    const aperta = calcolaColonna(sch, col).qtaAssolutaCorrente || 0;
+    if (q <= 0 || p <= 0 || q > aperta) {
+      anteprima.textContent = 'P&L di chiusura: —';
+      anteprima.className = 'chiusura-anteprima muted';
+      return;
+    }
+    // Copia delle righe: la chiusura si simula senza toccare i dati reali
+    const copia = { ...sch, [col]: (sch[col] || []).map(m => ({ ...m })) };
+    chiudiRighe(copia[col], q, p, f);
+    const pnl = calcolaColonna(copia, col).pnlRealizzato - calcolaColonna(sch, col).pnlRealizzato;
+    anteprima.textContent = 'P&L di chiusura: ' + formatEuro(pnl);
+    anteprima.className = 'chiusura-anteprima ' + (pnl > 0 ? 'green' : (pnl < 0 ? 'red' : 'muted'));
+  };
+  [inQ, inP, inF].forEach(inp => inp.addEventListener('input', aggiornaAnteprima));
+  box.appendChild(anteprima);
 }
 
 // Aggiorna solo il titolo (quantità aperta) del blocco, senza ricostruire il form
