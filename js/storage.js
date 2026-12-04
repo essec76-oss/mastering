@@ -560,7 +560,17 @@ function migraScheda(s) {
     // Front/Back
     basis: (s.basis !== undefined && s.basis !== null) ? s.basis : 0,
     volAtmBack: (s.volAtmBack !== undefined && s.volAtmBack !== null) ? s.volAtmBack : '',
-    toggleBackView: s.toggleBackView !== false
+    toggleBackView: s.toggleBackView !== false,
+    // stato di compressione delle righe e filtro "Solo aperte": devono sopravvivere al salvataggio
+    soloAperte: !!s.soloAperte,
+    comprimiChiuseNES: !!s.comprimiChiuseNES,
+    comprimiAperteNES: !!s.comprimiAperteNES,
+    comprimiChiuseMES: !!s.comprimiChiuseMES,
+    comprimiAperteMES: !!s.comprimiAperteMES,
+    comprimiChiusefront_2: !!s.comprimiChiusefront_2,
+    comprimiApertefront_2: !!s.comprimiApertefront_2,
+    comprimiChiuseback_2: !!s.comprimiChiuseback_2,
+    comprimiAperteback_2: !!s.comprimiAperteback_2
   };
 }
 // v30 — Migrazione movimento:

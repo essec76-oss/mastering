@@ -74,8 +74,20 @@
   // (zero-crossing contigui), quindi il test a punto medio è corretto.
   // POP calcolata sulla Vol ATM Front (vedi sigmaBandsAt).
   function calcolaPOP(scheda, spot, breakevens, rc, scanMin, scanMax) {
-    const volPct = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    // Regola di scelta: solo opzioni Back → vol ATM Back su S back (spot + basis);
+    // altrimenti (solo Front, o Front e Back insieme) → vol ATM Front su spot Front.
+    // Solo posizioni aperte e visibili (non chiuse, non nascoste)
+    const opzs = ((scheda && Array.isArray(scheda.opzioni)) ? scheda.opzioni : [])
+      .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA');
+    const haFront = opzs.some(o => o && o.lato !== 'BACK');
+    const haBack = opzs.some(o => o && o.lato === 'BACK');
+    const soloBack = haBack && !haFront;
+    const idVol = soloBack ? 'volAtmBack' : 'volAtm';
+    const volPct = parseFloat(el(idVol) && el(idVol).value) || 0;
     const vol = volPct / 100;
+    // Distribuzione lognormale sullo spot del lato scelto; le soglie (in unità Front) vanno portate a quel lato
+    const shift = soloBack ? (parseFloat(scheda.basis) || 0) : 0;
+    const spotDist = spot + shift;
     // POP alla scadenza più corta (coerente con la curva A SCADENZA calendar)
     let T = nearestOptionYears(scheda);
     // Se non ci sono opzioni ma ci sono futures, usa orizzonte 30 giorni come riferimento
@@ -114,8 +126,8 @@
         : (lo + hi) / 2;
       const midS = mid <= 0 ? 0.01 : mid;
       const pnl = pnlCombinatoAt(scheda, midS, 'expiry', rc);
-      const cdfHi = hi === Infinity ? 1 : lognormalCDF(hi, spot, vol, T, mu);
-      const cdfLo = lognormalCDF(lo <= 0 ? 0.0001 : lo, spot, vol, T, mu);
+      const cdfHi = hi === Infinity ? 1 : lognormalCDF(hi + shift, spotDist, vol, T, mu);
+      const cdfLo = lognormalCDF((lo <= 0 ? 0.0001 : lo) + shift, spotDist, vol, T, mu);
       const pZone = Math.max(0, cdfHi - cdfLo);
       const profitable = pnl > 0;
       if (profitable) prob += pZone;
