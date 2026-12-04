@@ -39,6 +39,88 @@
     return d === 'LONG' ? 'SHORT' : 'LONG';
   }
 
+  // ============================================================
+  // CHIUSURE FIFO (come Interactive Brokers)
+  // ============================================================
+  // Le chiusure sono memorizzate SULLE RIGHE (non in un elenco separato):
+  //  m.chQta   = quantità chiusa della riga
+  //  m.chPxQ   = somma di prezzo × quantità delle chiusure (per il prezzo medio di chiusura)
+  //  m.chFee   = fee di chiusura totali della riga
+  //  m.chCosto = (solo dati legacy) prezzo di carico usato per il P&L al posto di quello sporco
+  // Il blocco «Chiusure FIFO» inserisce una chiusura: la quantità va alle righe aperte più vecchie.
+  function chiudiRighe(movimenti, qta, prezzo, fee, lotIdx) {
+    const qEv = parseFloat(qta) || 0;
+    if (!(qEv > 0)) return 0;
+    const px = parseFloat(prezzo) || 0;
+    const fe = parseFloat(fee) || 0;
+    let need = qEv;
+    const ordine = (lotIdx !== undefined && lotIdx !== null)
+      ? [lotIdx] : movimenti.map((_, i) => i);
+    ordine.forEach(idx => {
+      if (need <= 0) return;
+      const m = movimenti[idx];
+      if (!m || m.attivo === false) return;
+      const qAp = m.quantita || 0;
+      const aperta = qAp - Math.min(parseFloat(m.chQta) || 0, qAp);
+      if (aperta <= 0) return;
+      const take = Math.min(aperta, need);
+      m.chQta = (parseFloat(m.chQta) || 0) + take;
+      m.chPxQ = (parseFloat(m.chPxQ) || 0) + px * take;
+      m.chFee = (parseFloat(m.chFee) || 0) + fe * take / qEv;
+      need -= take;
+    });
+    return qEv - need;
+  }
+
+  // Annulla la chiusura di una riga
+  function azzeraChiusuraRiga(m) {
+    m.chQta = 0;
+    m.chPxQ = 0;
+    m.chFee = 0;
+    delete m.chCosto;
+  }
+
+  // Ripartisce le chiusure delle righe: per ogni riga ritorna { q, pnl, pxq, fee }
+  // - q: quantità chiusa; pnl: P&L realizzato; pxq: prezzo × quantità; fee: fee di chiusura
+  function allocaChiusure(scheda, col, movimenti, molt, sporco) {
+    return movimenti.map((m, idx) => {
+      const out = { q: 0, pnl: 0, pxq: 0, fee: 0 };
+      if (m.attivo === false) return out;
+      const qAp = m.quantita || 0;
+      const q = Math.min(parseFloat(m.chQta) || 0, qAp);
+      if (q <= 0) return out;
+      const segno = m.direzione === 'LONG' ? 1 : -1;
+      const costo = (typeof m.chCosto === 'number') ? m.chCosto : sporco[idx];
+      const pxq = parseFloat(m.chPxQ) || 0;
+      const fee = parseFloat(m.chFee) || 0;
+      out.q = q;
+      out.pxq = pxq;
+      out.fee = fee;
+      out.pnl = (pxq - costo * q) * segno * molt - fee;
+      return out;
+    });
+  }
+
+  // Chiusure legacy (una per riga, col prezzo medio di scarico) → eventi a riga fissa.
+  // Usata dalla migrazione: preserva il P&L realizzato dei salvataggi precedenti.
+  function chiusureLegacy(movimenti) {
+    const eventi = [];
+    movimenti.forEach((m, idx) => {
+      const qAp = m.quantita || 0;
+      const qCh = Math.min(m.quantitaChiusa || 0, qAp);
+      if (qCh <= 0) return;
+      const ev = {
+        lotIdx: idx,
+        qta: qCh,
+        prezzo: m.prezzoClose || 0,
+        fee: 0
+      };
+      if (m.prezzoMedioChiusura && m.prezzoMedioChiusura.prezzo) ev.costo = m.prezzoMedioChiusura.prezzo;
+      eventi.push(ev);
+    });
+    return eventi;
+  }
+
   function calcolaColonna(scheda, col) {
     const movimenti = scheda[col];
     const tipo = scheda['tipo' + col];
@@ -50,10 +132,14 @@
 
     const molt = risolviMoltiplicatore(scheda, col);
     const spotFront = parseFloat(el('prezzoSpot').value) || 0;
-    // Back (MES): contango/backwardation → valuta al livello Front + basis
+    // Back (MES, back_2): contango/backwardation → valuta al livello Front + basis
     // così il P&L del Back non è distorto dallo spot di Front puro.
     const basis = isBackCol(col) ? (parseFloat(scheda.basis) || 0) : 0;
     const spot = isBackCol(col) ? (spotFront + basis) : spotFront;
+
+    const sporco = prezzoSporcoRighe(movimenti, molt);
+
+    const alloc = allocaChiusure(scheda, col, movimenti, molt, sporco);
 
     let qtaNetta = 0;
     let sommaPulitaPesata = 0;
@@ -63,8 +149,8 @@
 
     const righe = movimenti.map(m => ({
       tipo: 'vuota', qOriginale: m.quantita || 0, prezzo: m.prezzoPulito || 0,
-      direzione: m.direzione, stato: m.stato || 'APERTA',
-      qAperta: 0, qChiusa: 0, mediaIngresso: 0,
+      direzione: m.direzione, stato: 'APERTA',
+      qAperta: 0, qChiusa: 0, mediaIngresso: 0, prezzoCloseMedio: 0, feeClose: 0,
       pnlRealizzato: 0, pnlAperto: 0, pnlTotale: 0
     }));
 
@@ -75,50 +161,36 @@
       }
 
       const qAp = m.quantita || 0;
-      const prezzoOpen = m.prezzoPulito || 0;
       const segno = m.direzione === 'LONG' ? 1 : -1;
-      const qCh = Math.min(m.quantitaChiusa || 0, qAp);
-      const prezzoClose = m.prezzoClose || 0;
+      const a = alloc[idx];
+      const qCh = Math.min(a.q, qAp);
 
       // Compatibilità: se esiste ancora il vecchio campo unico "fee", lo tratta come feeOpen
       const feeOpen = (typeof m.feeOpen === 'number') ? m.feeOpen
         : ((typeof m.fee === 'number') ? m.fee : 0);
-      const feeClose = (typeof m.feeClose === 'number') ? m.feeClose : 0;
-
-      feeTotAttive += feeOpen + feeClose;
+      feeTotAttive += feeOpen + a.fee;
 
       if (qAp === 0) return;
 
       const residuo = qAp - qCh;
-
-      // --- LOGICA FEE CAPITALIZZATE NEL PREZZO MEDIO ---
-      // Se LONG, la fee aumenta il prezzo di carico. Se SHORT, lo diminuisce.
-      const impattoFeeSuPrezzo = (feeOpen / (qAp * molt)) * segno;
-      const prezzoCaricoSporco = prezzoOpen + impattoFeeSuPrezzo;
-
-      // P&L Realizzato (usiamo il prezzo sporco e NON sottraiamo più le fee)
-      let pnlRea = 0;
-      if (qCh > 0) {
-        const basePrezzo = (m.prezzoMedioChiusura && m.prezzoMedioChiusura.prezzo)
-          ? m.prezzoMedioChiusura.prezzo
-          : prezzoCaricoSporco;
-        pnlRea = (prezzoClose - basePrezzo) * qCh * segno * molt
-          - (feeClose * qCh / qAp);
-        if (!scheda.soloAperte) pnlRealizzatoTot += pnlRea;
-      }
+      const prezzoCaricoSporco = sporco[idx];
+      const pnlRea = qCh > 0 ? a.pnl : 0;
+      if (qCh > 0 && !scheda.soloAperte) pnlRealizzatoTot += pnlRea;
 
       righe[idx].qChiusa = qCh;
       righe[idx].pnlRealizzato = pnlRea;
       righe[idx].mediaIngresso = prezzoCaricoSporco;
+      righe[idx].prezzoCloseMedio = qCh > 0 ? a.pxq / a.q : 0;
+      righe[idx].feeClose = a.fee;
       righe[idx].stato = qCh > 0 ? 'CHIUSA' : 'APERTA';
 
       if (residuo > 0) {
         righe[idx].tipo = qCh > 0 ? 'mista' : 'apertura';
         righe[idx].qAperta = residuo;
-        
-        // Aggiungiamo al calcolo della media ponderata usando il prezzo sporco
+
+        // Media ponderata sul prezzo sporco delle quantità ancora aperte
         sommaPulitaPesata += prezzoCaricoSporco * residuo;
-        
+
         qtaAssolutaCorrente += residuo;
         qtaNetta += segno * residuo;
       } else {
@@ -127,12 +199,12 @@
     });
 
     const segnoAperto = Math.sign(qtaNetta) || 1;
-    
+
     // Calcolo media ponderata (sporca di fee)
     const mediaAperta = qtaAssolutaCorrente > 0
       ? sommaPulitaPesata / qtaAssolutaCorrente : 0;
 
-    // Calcolo P&L Aperto (usiamo il prezzo medio già sporco di fee)
+    // P&L aperto sulle quantità non chiuse
     let pnlApertoTot = 0;
     if (qtaAssolutaCorrente > 0 && spot > 0 && isFinite(mediaAperta)) {
       pnlApertoTot = (spot - mediaAperta) * qtaAssolutaCorrente * segnoAperto * molt;
@@ -153,3 +225,15 @@
       pnlTotale, qtaNetta, qtaAssolutaCorrente, tipo, feeTotali: feeTotAttive
     };
   }
+
+// Prezzo "sporco" di carico di ogni riga: prezzo + fee di apertura capitalizzata
+function prezzoSporcoRighe(movimenti, molt) {
+  return movimenti.map(m => {
+    const qAp = m.quantita || 0;
+    if (!qAp) return 0;
+    const segno = m.direzione === 'LONG' ? 1 : -1;
+    const feeOpen = (typeof m.feeOpen === 'number') ? m.feeOpen
+      : ((typeof m.fee === 'number') ? m.fee : 0);
+    return (m.prezzoPulito || 0) + (feeOpen / (qAp * molt)) * segno;
+  });
+}

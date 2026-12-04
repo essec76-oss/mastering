@@ -500,18 +500,53 @@ function importaDaJson(testo) {
 //  `if (!file) return`, gestisce `reader.onerror` e usa un messaggio d'errore più chiaro.]
 
 // Migrazione di una scheda (dati vecchi/corrotti non rompono nulla)
+// v30 — chiusure FIFO: le chiusure legacy (una per riga) diventano eventi a riga fissa
+// e le vecchie quantità sulle righe vengono azzerate, così non si contano due volte.
+function migraChiusureColonna(s, col, rows) {
+  // Formato intermedio (elenco di chiusure per colonna): si applica alle righe e si elimina l'elenco
+  if (Array.isArray(s['chiusure' + col])) {
+    const eventi = s['chiusure' + col];
+    eventi.filter(ev => ev.lotIdx !== undefined && ev.lotIdx !== null).forEach(ev => {
+      chiudiRighe(rows, ev.qta, ev.prezzo, ev.fee, ev.lotIdx);
+      if (typeof ev.costo === 'number' && rows[ev.lotIdx]) rows[ev.lotIdx].chCosto = ev.costo;
+    });
+    eventi.filter(ev => ev.lotIdx === undefined || ev.lotIdx === null).forEach(ev => {
+      chiudiRighe(rows, ev.qta, ev.prezzo, ev.fee);
+    });
+    return;
+  }
+  // Dati legacy (una chiusura per riga, campi quantitaChiusa/prezzoClose): diventano chiusure di riga
+  chiusureLegacy(rows).forEach(ev => {
+    chiudiRighe(rows, ev.qta, ev.prezzo, ev.fee, ev.lotIdx);
+    if (typeof ev.costo === 'number' && rows[ev.lotIdx]) rows[ev.lotIdx].chCosto = ev.costo;
+  });
+  rows.forEach(m => {
+    m.quantitaChiusa = 0;
+    m.prezzoClose = 0;
+    delete m.prezzoMedioChiusura;
+  });
+}
+
 function migraScheda(s) {
+  const NES = Array.isArray(s.NES) ? s.NES.map(migraMov) : [];
+  const MES = Array.isArray(s.MES) ? s.MES.map(migraMov) : [];
+  const front_2 = Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [];
+  const back_2 = Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [];
+  migraChiusureColonna(s, 'NES', NES);
+  migraChiusureColonna(s, 'MES', MES);
+  migraChiusureColonna(s, 'front_2', front_2);
+  migraChiusureColonna(s, 'back_2', back_2);
   return {
     nome: s.nome || 'Matrice',
     tipoNES: s.tipoNES || 'NES',
     tipoMES: s.tipoMES || 'MES',
-    NES: Array.isArray(s.NES) ? s.NES.map(migraMov) : [],
-    MES: Array.isArray(s.MES) ? s.MES.map(migraMov) : [],
+    NES: NES,
+    MES: MES,
     // v30 — seconda Front e seconda Back (assenti nei salvataggi precedenti: tipo '-' = non attive)
     tipofront_2: s.tipofront_2 || '-',
     tipoback_2: s.tipoback_2 || '-',
-    front_2: Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [],
-    back_2: Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [],
+    front_2: front_2,
+    back_2: back_2,
     opzioni: Array.isArray(s.opzioni) ? s.opzioni.map(migraOpz) : [],
     strumentoOpzioni: s.strumentoOpzioni || 'MES',
     // v29 — override commodities
@@ -584,6 +619,7 @@ function reset(senzaConferma) {
     tipoNES: '-', tipoMES: '-',
     NES: [], MES: [],
     tipofront_2: '-', tipoback_2: '-', front_2: [], back_2: [],
+    chiusureNES: [], chiusureMES: [], chiusurefront_2: [], chiusureback_2: [],
     opzioni: [],
     strumentoOpzioni: '',
     tickerCommodity: '',

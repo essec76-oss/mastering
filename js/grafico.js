@@ -261,9 +261,9 @@ let rotellaZoomAttiva = false;
       if (!colonnaNelMondo(res)) return;
       const shift = isBackCol(col) ? shiftMES : 0;
       if (res && !isNaN(res.mediaPulita) && res.qtaNetta !== 0) pts.push(res.mediaPulita - shift);
-      (target[col] || []).forEach(m => {
+      (target[col] || []).forEach((m, mi) => {
         if (m.attivo === false) return;
-        if (target.soloAperte && (m.quantitaChiusa || 0) >= (m.quantita || 0)) return;
+        if (target.soloAperte && ((res.righe[mi] && res.righe[mi].qChiusa) || 0) >= (m.quantita || 0)) return;
         if (m.prezzoPulito > 0) pts.push(m.prezzoPulito - shift);
       });
     });
@@ -387,9 +387,9 @@ let rotellaZoomAttiva = false;
       if (!colonnaNelMondo(res)) return;
       const shift = isBackCol(col) ? shiftMES : 0;
       if (res && !isNaN(res.mediaPulita) && res.qtaNetta !== 0) events.add(res.mediaPulita - shift);
-      (scheda[col] || []).forEach(m => {
+      (scheda[col] || []).forEach((m, mi) => {
         if (m.attivo === false) return;
-        if (scheda.soloAperte && (m.quantitaChiusa || 0) >= (m.quantita || 0)) return;
+        if (scheda.soloAperte && ((res.righe[mi] && res.righe[mi].qChiusa) || 0) >= (m.quantita || 0)) return;
         if (m.prezzoPulito > 0) events.add(m.prezzoPulito - shift);
       });
     });
@@ -702,7 +702,7 @@ let rotellaZoomAttiva = false;
       const res = calcolaColonna(scheda, col);
       parts.push(`${res.qtaNetta}:${res.mediaPulita || 0}:${res.pnlRealizzato || 0}`);
       (scheda[col] || []).forEach(m => {
-        parts.push(`${m.attivo !== false ? 1 : 0}:${m.direzione}:${m.quantita}:${m.prezzoPulito}:${m.stato || 'APERTA'}`);
+        parts.push(`${m.attivo !== false ? 1 : 0}:${m.direzione}:${m.quantita}:${m.prezzoPulito}:${m.stato || 'APERTA'}:${m.chQta || 0}:${m.chPxQ || 0}:${m.chFee || 0}:${m.chCosto || ''}`);
       });
     });
     (scheda.opzioni || []).forEach(o => {

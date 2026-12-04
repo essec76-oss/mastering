@@ -16,8 +16,7 @@
     const candidati = [];
     COLONNE_FUT.forEach(col => {
       const tipo = scheda['tipo' + col];
-      const haPosizione = (scheda[col] || []).some(m =>
-        m.attivo !== false && ((m.quantita || 0) - (m.quantitaChiusa || 0)) > 0);
+      const haPosizione = (calcolaColonna(scheda, col).qtaAssolutaCorrente || 0) > 0;
       if (haPosizione && TAGLIA_FUT[tipo]) candidati.push(tipo);
     });
     (scheda.opzioni || []).forEach(o => {
@@ -39,9 +38,9 @@
 
   function ricalcolaStatiScheda(scheda, col) {
     const movimenti = scheda[col] || [];
-    movimenti.forEach(m => {
-      const qAp = m.quantita || 0;
-      const qCh = Math.min(m.quantitaChiusa || 0, qAp);
+    const res = calcolaColonna(scheda, col);
+    movimenti.forEach((m, idx) => {
+      const qCh = (res.righe[idx] && res.righe[idx].qChiusa) || 0;
       m.stato = qCh > 0 ? 'CHIUSA' : 'APERTA';
     });
   }
@@ -157,6 +156,14 @@
       pnlPosEl.textContent = formatEuro(pnlPosizioneComplessivo);
       pnlPosEl.className = 'value ' + (pnlPosizioneComplessivo === 0 ? 'muted' : (pnlPosizioneComplessivo >= 0 ? 'green' : 'red'));
     }
+
+    // 6. FEE TOTALI della colonna (apertura + chiusura)
+    const feeTotEl = el('feeTot' + col);
+    if (feeTotEl) {
+      const feeTot = res.feeTotali || 0;
+      feeTotEl.textContent = feeTot === 0 ? '—' : formatEuro(feeTot);
+      feeTotEl.className = 'value ' + (feeTot === 0 ? 'muted' : 'red');
+    }
   }
 
   function _valoreRlzdRiga(info, isOff) {
@@ -199,6 +206,7 @@
 
     const res = calcolaColonna(scheda, col);
     renderRigaTotale(col, res);
+    renderBlocchiChiusure(col, res);
 
     // Back bloccato in modifica se toggle visuale è su Front
     const backLocked = (isBackCol(col) && scheda.toggleBackView === false);
@@ -223,7 +231,7 @@
 
       const isOn = mov.attivo !== false;
       const qAp = mov.quantita || 0;
-      const qCh = Math.min(mov.quantitaChiusa || 0, qAp);
+      const qCh = Math.min((info.qChiusa) || 0, qAp);
       const isFullyClosed = (qCh >= qAp && qCh > 0);
       const hasOpenQty = (qAp - qCh) > 0;
 
@@ -283,10 +291,7 @@
         btnRiapri.title = 'Riapri posizione: annulla la chiusura e ripristina la riga aperta';
         btnRiapri.setAttribute('aria-label', 'Riapri posizione');
         btnRiapri.addEventListener('click', () => {
-          if (!confirm('Riaprire questa posizione? Il P&L realizzato verrà annullato.')) return;
-          scheda[col][idx].quantitaChiusa = 0;
-          scheda[col][idx].prezzoClose = 0;
-          delete scheda[col][idx].prezzoMedioChiusura;
+          annullaChiusuraRiga(col, idx);
           renderMovimenti(col);
           calcolaTutto();
         });
@@ -329,7 +334,6 @@
       inQta.addEventListener('input', e => {
         const q = (e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0));
         scheda[col][idx].quantita = q;
-        scheda[col][idx].quantitaChiusa = Math.min(scheda[col][idx].quantitaChiusa || 0, q);
         aggiornaCalcolati(col); calcolaTutto();
       });
       tdQta.appendChild(inQta); tr.appendChild(tdQta);
@@ -381,21 +385,8 @@
       inQtaC.max = String(qAp);
       inQtaC.value = qCh || '';
       inQtaC.placeholder = '0';
-      inQtaC.disabled = backLocked;
-      inQtaC.title = 'Quantità chiusa. Metti 0 per riaprire completamente.';
-      // 'change' invece di 'input': il rendering ricostruisce la tabella
-      // e farebbe perdere il focus mentre l'utente digita.
-      inQtaC.addEventListener('change', e => {
-        let q = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
-        q = Math.max(0, Math.min(q, qAp));   // non superare la quantità aperta
-        scheda[col][idx].quantitaChiusa = q;
-        if (q === 0) {
-          scheda[col][idx].prezzoClose = 0;
-          delete scheda[col][idx].prezzoMedioChiusura;
-        }
-        renderMovimenti(col);
-        calcolaTutto();
-      });
+      inQtaC.disabled = true;
+      inQtaC.title = 'Calcolata dalle chiusure (FIFO): usa il blocco «Chiusure» sotto la colonna.';
       tdQtaC.appendChild(inQtaC); tr.appendChild(tdQtaC);
 
       // PREZZO CLOSE (editabile solo se la riga ha già una chiusura)
@@ -405,17 +396,10 @@
       inPrezzoC.type = 'number';
       inPrezzoC.step = '0.25';
       inPrezzoC.className = 'prezzo-nominale';
-      inPrezzoC.value = mov.prezzoClose ? conv(mov.prezzoClose) : '';
+      inPrezzoC.value = info.prezzoCloseMedio ? conv(info.prezzoCloseMedio) : '';
       inPrezzoC.placeholder = '—';
-      inPrezzoC.disabled = backLocked || qCh === 0;
-      inPrezzoC.title = qCh > 0
-        ? 'Prezzo di chiusura. Modificabile.'
-        : 'Valorizzato dallo scarico. Diventa editabile dopo la chiusura.';
-      inPrezzoC.addEventListener('input', e => {
-        scheda[col][idx].prezzoClose = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
-        aggiornaCalcolati(col);
-        calcolaTutto();
-      });
+      inPrezzoC.disabled = true;
+      inPrezzoC.title = 'Prezzo medio di chiusura (FIFO): calcolato dalle chiusure.';
       tdPrezzoC.appendChild(inPrezzoC); tr.appendChild(tdPrezzoC);
 
       // FEE CL.
@@ -426,17 +410,12 @@
       inFeeCl.step = '0.01';
       inFeeCl.min = '0';
       inFeeCl.className = 'in-fee';
-      const feeClVal = (typeof mov.feeClose === 'number') ? mov.feeClose : 0;
+      const feeClVal = info.feeClose || 0;
       inFeeCl.value = (feeClVal === 0) ? '' : feeClVal;
       inFeeCl.placeholder = '0';
       inFeeCl.title = 'Fee di chiusura';
-      inFeeCl.disabled = backLocked;
-      inFeeCl.addEventListener('input', e => {
-        scheda[col][idx].feeClose = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
-        delete scheda[col][idx].fee;
-        aggiornaCalcolati(col);
-        calcolaTutto();
-      });
+      inFeeCl.disabled = true;
+      inFeeCl.title = 'Fee di chiusura: calcolata dalle chiusure (FIFO).';
       tdFeeCl.appendChild(inFeeCl);
       tr.appendChild(tdFeeCl);
 
@@ -493,8 +472,17 @@
       trSum.appendChild(tdPrezzo);
 
       // Fee Op. —
+      // Totali delle fee sulle righe ancora aperte (apertura) e delle relative chiusure
+      let feeOpSum = 0, feeClSum = 0;
+      (scheda0[col] || []).forEach((m, idx) => {
+        const r = res.righe[idx];
+        if (!r || m.attivo === false || !(r.qAperta > 0)) return;
+        feeOpSum += (typeof m.feeOpen === 'number') ? m.feeOpen : (m.fee || 0);
+        feeClSum += r.feeClose || 0;
+      });
       const tdFeeOp = document.createElement('td');
-      tdFeeOp.textContent = '—';
+      tdFeeOp.textContent = feeOpSum ? formatEuro(feeOpSum) : '—';
+      tdFeeOp.title = 'Somma delle fee di apertura sulle righe aperte';
       trSum.appendChild(tdFeeOp);
 
       // Q.tà chiusa —
@@ -509,7 +497,8 @@
 
       // Fee —
       const tdFee = document.createElement('td');
-      tdFee.textContent = '—';
+      tdFee.textContent = feeClSum ? formatEuro(feeClSum) : '—';
+      tdFee.title = 'Somma delle fee di chiusura sulle righe aperte';
       trSum.appendChild(tdFee);
 
       // RLZD —
@@ -521,3 +510,82 @@
       tbody.appendChild(trSum);
     }
   }
+
+// ============================================================
+// BLOCCO CHIUSURE (FIFO) — sotto ogni colonna, come Interactive Brokers
+// ============================================================
+// La chiusura si inserisce una sola volta sulla colonna (quantità, prezzo, fee):
+// le righe aperte più vecchie vengono chiuse per prime.
+function renderBlocchiChiusure(col, res) {
+  const scheda = schedaAttiva();
+  const btnAdd = document.querySelector('.btn-add[data-col="' + col + '"]');
+  if (!btnAdd || !btnAdd.parentNode) return;
+  let box = document.getElementById('chiusure-' + col);
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'chiusure-' + col;
+    box.className = 'chiusure-box';
+    btnAdd.parentNode.insertBefore(box, btnAdd);
+  }
+  box.innerHTML = '';
+
+  const backLocked = isBackCol(col) && scheda.toggleBackView === false;
+  const aperta = (res && res.qtaAssolutaCorrente) || 0;
+
+  const titolo = document.createElement('div');
+  titolo.className = 'chiusure-titolo';
+  titolo.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
+  box.appendChild(titolo);
+
+
+  const form = document.createElement('div');
+  form.className = 'chiusura-form';
+  const mk = (ph, step, min) => {
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.step = step; inp.min = min; inp.placeholder = ph;
+    inp.disabled = backLocked;
+    return inp;
+  };
+  const inQ = mk('Q.tà', '1', '0');
+  const inP = mk('Prezzo', '0.25', '0');
+  const inF = mk('Fee', '0.01', '0');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn';
+  btn.textContent = 'Chiudi (FIFO)';
+  btn.disabled = backLocked;
+  btn.addEventListener('click', () => {
+    const q = parseFloat(inQ.value) || 0;
+    const p = parseFloat(inP.value) || 0;
+    const f = parseFloat(inF.value) || 0;
+    if (q <= 0 || p <= 0) return;
+    const apertaOra = calcolaColonna(scheda, col).qtaAssolutaCorrente || 0;
+    if (q > apertaOra) {
+      alert('La quantità di chiusura (' + q + ') supera la quantità aperta (' + apertaOra + ').');
+      return;
+    }
+    chiudiRighe(schedaAttiva()[col], q, p, f);   // FIFO: la chiusura va sulle righe aperte più vecchie
+    renderMovimenti(col); calcolaTutto();
+  });
+  form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn);
+  box.appendChild(form);
+}
+
+// Aggiorna solo il titolo (quantità aperta) del blocco, senza ricostruire il form
+function aggiornaTitoloChiusure(col) {
+  const box = document.getElementById('chiusure-' + col);
+  if (!box) return;
+  const t = box.querySelector('.chiusure-titolo');
+  if (!t) return;
+  const aperta = calcolaColonna(schedaAttiva(), col).qtaAssolutaCorrente || 0;
+  t.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
+}
+
+// «Riapri» di una riga: annulla la chiusura registrata su quella riga.
+function annullaChiusuraRiga(col, idx) {
+  const m = schedaAttiva()[col][idx];
+  if (!m || !((parseFloat(m.chQta) || 0) > 0)) return;
+  if (!confirm('Riaprire la riga ' + (idx + 1) + ' annullando la sua chiusura (' + m.chQta + ' contratti)?')) return;
+  azzeraChiusuraRiga(m);
+  renderMovimenti(col); calcolaTutto();
+}

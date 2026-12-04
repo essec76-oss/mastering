@@ -34,7 +34,7 @@ jobs:
           cat js/config.js js/matematica.js js/futures.js js/opzioni.js \
               js/render-futures.js js/render-opzioni.js js/grafico.js \
               js/calcola-tutto.js js/schede.js js/storage.js js/parametri-scheda.js \
-              js/eventi.js js/scarico-posizione.js js/main.js > /tmp/app-concat.js
+              js/eventi.js js/main.js > /tmp/app-concat.js
           node --check /tmp/app-concat.js
           echo 'OK: concatenazione in ordine valida'
 
@@ -76,7 +76,7 @@ jobs:
 
           node <<'NODE' > /tmp/mapped.txt
           const fs = require('fs');
-          const order = ['config.js','matematica.js','futures.js','opzioni.js','render-futures.js','render-opzioni.js','grafico.js','calcola-tutto.js','schede.js','storage.js','parametri-scheda.js','eventi.js','scarico-posizione.js','main.js'];
+          const order = ['config.js','matematica.js','futures.js','opzioni.js','render-futures.js','render-opzioni.js','grafico.js','calcola-tutto.js','schede.js','storage.js','parametri-scheda.js','eventi.js','main.js'];
           const contents = order.map(f => fs.readFileSync('js/' + f, 'utf8'));
           const starts = []; let acc = 0;
           for (const c of contents) { starts.push(acc); acc += c.length; }
@@ -176,7 +176,7 @@ jobs:
 
       - name: index.html carica i 14 moduli nell'ordine corretto
         run: |
-          expected='js/config.js js/matematica.js js/futures.js js/opzioni.js js/render-futures.js js/render-opzioni.js js/grafico.js js/calcola-tutto.js js/schede.js js/storage.js js/parametri-scheda.js js/eventi.js js/scarico-posizione.js js/main.js'
+          expected='js/config.js js/matematica.js js/futures.js js/opzioni.js js/render-futures.js js/render-opzioni.js js/grafico.js js/calcola-tutto.js js/schede.js js/storage.js js/parametri-scheda.js js/eventi.js js/main.js'
           actual=$(grep -o 'src="js/[^"]*"' index.html | sed 's/^src="//;s/"$//' | tr '\n' ' ' | sed 's/ $//')
           if [ "$actual" != "$expected" ]; then
             echo '::error::Ordine script in index.html non corretto'
