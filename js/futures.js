@@ -201,8 +201,12 @@
     const segnoAperto = Math.sign(qtaNetta) || 1;
 
     // Calcolo media ponderata (sporca di fee)
-    const mediaAperta = qtaAssolutaCorrente > 0
-      ? sommaPulitaPesata / qtaAssolutaCorrente : 0;
+    // PMC da piattaforma (campo nel blocco Chiusure FIFO): se compilato sostituisce il prezzo medio della colonna
+    const pmcOvr = parseFloat(scheda.pmcOverride && scheda.pmcOverride[col]) || 0;
+    const usaPmc = pmcOvr > 0 && qtaAssolutaCorrente > 0;
+
+    const mediaAperta = usaPmc ? pmcOvr : (qtaAssolutaCorrente > 0
+      ? sommaPulitaPesata / qtaAssolutaCorrente : 0);
 
     // P&L aperto sulle quantità non chiuse
     let pnlApertoTot = 0;
@@ -215,8 +219,8 @@
       r.pnlTotale = r.pnlRealizzato;
     });
 
-    const mediaPulita = qtaAssolutaCorrente > 0
-      ? sommaPulitaPesata / qtaAssolutaCorrente : NaN;
+    const mediaPulita = usaPmc ? pmcOvr : (qtaAssolutaCorrente > 0
+      ? sommaPulitaPesata / qtaAssolutaCorrente : NaN);
 
     const pnlTotale = pnlApertoTot + pnlRealizzatoTot;
 

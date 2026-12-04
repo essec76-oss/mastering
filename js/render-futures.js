@@ -567,8 +567,46 @@ function renderBlocchiChiusure(col, res) {
     chiudiRighe(schedaAttiva()[col], q, p, f);   // FIFO: la chiusura va sulle righe aperte più vecchie
     renderMovimenti(col); calcolaTutto();
   });
-  form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn);
+  // PMC da piattaforma: se compilato sostituisce il prezzo medio di carico dell'header di questa colonna
+  const inPmc = mk('PMC piattaforma', '0.01', '0');
+  inPmc.className = 'in-pmc';
+  inPmc.title = 'Prezzo medio di carico letto a piattaforma. Se compilato sostituisce il PMC dell\'header della colonna. Vuoto = PMC calcolato.';
+  const ovrAttuale = parseFloat((schedaAttiva().pmcOverride || {})[col]) || 0;
+  inPmc.value = ovrAttuale > 0 ? ovrAttuale : '';
+  inPmc.addEventListener('change', () => {
+    const sch = schedaAttiva();
+    if (!sch.pmcOverride || typeof sch.pmcOverride !== 'object') sch.pmcOverride = {};
+    const v = parseFloat(inPmc.value);
+    if (v > 0) sch.pmcOverride[col] = v; else delete sch.pmcOverride[col];
+    renderMovimenti(col); calcolaTutto();
+  });
+  form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn); form.appendChild(inPmc);
   box.appendChild(form);
+
+  // Anteprima del P&L di chiusura, aggiornata mentre si digita (stessa logica FIFO della chiusura)
+  const anteprima = document.createElement('div');
+  anteprima.className = 'chiusura-anteprima muted';
+  anteprima.textContent = 'P&L di chiusura: —';
+  const aggiornaAnteprima = () => {
+    const sch = schedaAttiva();
+    const q = parseFloat(inQ.value) || 0;
+    const p = parseFloat(inP.value) || 0;
+    const f = parseFloat(inF.value) || 0;
+    const aperta = calcolaColonna(sch, col).qtaAssolutaCorrente || 0;
+    if (q <= 0 || p <= 0 || q > aperta) {
+      anteprima.textContent = 'P&L di chiusura: —';
+      anteprima.className = 'chiusura-anteprima muted';
+      return;
+    }
+    // Copia delle righe: la chiusura si simula senza toccare i dati reali
+    const copia = { ...sch, [col]: (sch[col] || []).map(m => ({ ...m })) };
+    chiudiRighe(copia[col], q, p, f);
+    const pnl = calcolaColonna(copia, col).pnlRealizzato - calcolaColonna(sch, col).pnlRealizzato;
+    anteprima.textContent = 'P&L di chiusura: ' + formatEuro(pnl);
+    anteprima.className = 'chiusura-anteprima ' + (pnl > 0 ? 'green' : (pnl < 0 ? 'red' : 'muted'));
+  };
+  [inQ, inP, inF].forEach(inp => inp.addEventListener('input', aggiornaAnteprima));
+  box.appendChild(anteprima);
 }
 
 // Aggiorna solo il titolo (quantità aperta) del blocco, senza ricostruire il form
