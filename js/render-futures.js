@@ -567,7 +567,20 @@ function renderBlocchiChiusure(col, res) {
     chiudiRighe(schedaAttiva()[col], q, p, f);   // FIFO: la chiusura va sulle righe aperte più vecchie
     renderMovimenti(col); calcolaTutto();
   });
-  form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn);
+  // PMC da piattaforma: se compilato sostituisce il prezzo medio di carico dell'header di questa colonna
+  const inPmc = mk('PMC piattaforma', '0.01', '0');
+  inPmc.className = 'in-pmc';
+  inPmc.title = 'Prezzo medio di carico letto a piattaforma. Se compilato sostituisce il PMC dell\'header della colonna. Vuoto = PMC calcolato.';
+  const ovrAttuale = parseFloat((schedaAttiva().pmcOverride || {})[col]) || 0;
+  inPmc.value = ovrAttuale > 0 ? ovrAttuale : '';
+  inPmc.addEventListener('change', () => {
+    const sch = schedaAttiva();
+    if (!sch.pmcOverride || typeof sch.pmcOverride !== 'object') sch.pmcOverride = {};
+    const v = parseFloat(inPmc.value);
+    if (v > 0) sch.pmcOverride[col] = v; else delete sch.pmcOverride[col];
+    renderMovimenti(col); calcolaTutto();
+  });
+  form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn); form.appendChild(inPmc);
   box.appendChild(form);
 
   // Anteprima del P&L di chiusura, aggiornata mentre si digita (stessa logica FIFO della chiusura)

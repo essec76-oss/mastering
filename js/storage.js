@@ -553,6 +553,8 @@ function migraScheda(s) {
     tickerCommodity: s.tickerCommodity || '',
     moltiplicatoreCommodity: (s.moltiplicatoreCommodity !== undefined && s.moltiplicatoreCommodity !== null)
       ? s.moltiplicatoreCommodity : null,
+    // PMC letto a piattaforma per colonna (vuoto = PMC calcolato dalle righe)
+    pmcOverride: (s.pmcOverride && typeof s.pmcOverride === 'object') ? { ...s.pmcOverride } : {},
     // parametri di mercato della scheda (spot, vol, tassi, cash, date)
     par: (s.par && typeof s.par === 'object') ? { ...s.par } : null,
     // Front/Back
