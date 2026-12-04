@@ -503,14 +503,28 @@ function importaDaJson(testo) {
 // v30 — chiusure FIFO: le chiusure legacy (una per riga) diventano eventi a riga fissa
 // e le vecchie quantità sulle righe vengono azzerate, così non si contano due volte.
 function migraChiusureColonna(s, col, rows) {
-  if (Array.isArray(s['chiusure' + col])) return s['chiusure' + col];
-  const eventi = chiusureLegacy(rows);
+  // Formato intermedio (elenco di chiusure per colonna): si applica alle righe e si elimina l'elenco
+  if (Array.isArray(s['chiusure' + col])) {
+    const eventi = s['chiusure' + col];
+    eventi.filter(ev => ev.lotIdx !== undefined && ev.lotIdx !== null).forEach(ev => {
+      chiudiRighe(rows, ev.qta, ev.prezzo, ev.fee, ev.lotIdx);
+      if (typeof ev.costo === 'number' && rows[ev.lotIdx]) rows[ev.lotIdx].chCosto = ev.costo;
+    });
+    eventi.filter(ev => ev.lotIdx === undefined || ev.lotIdx === null).forEach(ev => {
+      chiudiRighe(rows, ev.qta, ev.prezzo, ev.fee);
+    });
+    return;
+  }
+  // Dati legacy (una chiusura per riga, campi quantitaChiusa/prezzoClose): diventano chiusure di riga
+  chiusureLegacy(rows).forEach(ev => {
+    chiudiRighe(rows, ev.qta, ev.prezzo, ev.fee, ev.lotIdx);
+    if (typeof ev.costo === 'number' && rows[ev.lotIdx]) rows[ev.lotIdx].chCosto = ev.costo;
+  });
   rows.forEach(m => {
     m.quantitaChiusa = 0;
     m.prezzoClose = 0;
     delete m.prezzoMedioChiusura;
   });
-  return eventi;
 }
 
 function migraScheda(s) {
@@ -518,6 +532,10 @@ function migraScheda(s) {
   const MES = Array.isArray(s.MES) ? s.MES.map(migraMov) : [];
   const front_2 = Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [];
   const back_2 = Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [];
+  migraChiusureColonna(s, 'NES', NES);
+  migraChiusureColonna(s, 'MES', MES);
+  migraChiusureColonna(s, 'front_2', front_2);
+  migraChiusureColonna(s, 'back_2', back_2);
   return {
     nome: s.nome || 'Matrice',
     tipoNES: s.tipoNES || 'NES',
@@ -529,10 +547,6 @@ function migraScheda(s) {
     tipoback_2: s.tipoback_2 || '-',
     front_2: front_2,
     back_2: back_2,
-    chiusureNES: migraChiusureColonna(s, 'NES', NES),
-    chiusureMES: migraChiusureColonna(s, 'MES', MES),
-    chiusurefront_2: migraChiusureColonna(s, 'front_2', front_2),
-    chiusureback_2: migraChiusureColonna(s, 'back_2', back_2),
     opzioni: Array.isArray(s.opzioni) ? s.opzioni.map(migraOpz) : [],
     strumentoOpzioni: s.strumentoOpzioni || 'MES',
     // v29 — override commodities

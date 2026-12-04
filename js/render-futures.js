@@ -291,7 +291,7 @@
         btnRiapri.title = 'Riapri posizione: annulla la chiusura e ripristina la riga aperta';
         btnRiapri.setAttribute('aria-label', 'Riapri posizione');
         btnRiapri.addEventListener('click', () => {
-          annullaUltimaChiusuraRiga(col, idx);
+          annullaChiusuraRiga(col, idx);
           renderMovimenti(col);
           calcolaTutto();
         });
@@ -531,37 +531,12 @@ function renderBlocchiChiusure(col, res) {
 
   const backLocked = isBackCol(col) && scheda.toggleBackView === false;
   const aperta = (res && res.qtaAssolutaCorrente) || 0;
-  const lista = chiusureDi(scheda, col);
 
   const titolo = document.createElement('div');
   titolo.className = 'chiusure-titolo';
   titolo.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
   box.appendChild(titolo);
 
-
-  lista.forEach((ev, i) => {
-    const riga = document.createElement('div');
-    riga.className = 'chiusura-riga';
-    const parti = [ev.qta + ' @ ' + formatPrezzo(ev.prezzo)];
-    if (ev.fee) parti.push('fee ' + formatPrezzo(ev.fee));
-    if (ev.lotIdx !== undefined && ev.lotIdx !== null) parti.push('(riga ' + (ev.lotIdx + 1) + ')');
-    const testo = document.createElement('span');
-    testo.textContent = parti.join(' · ');
-    riga.appendChild(testo);
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'btn-del';
-    del.innerHTML = '🗑';
-    del.title = 'Elimina questa chiusura';
-    del.disabled = backLocked;
-    del.addEventListener('click', () => {
-      if (!confirm('Eliminare questa chiusura?')) return;
-      lista.splice(i, 1);
-      renderMovimenti(col); calcolaTutto();
-    });
-    riga.appendChild(del);
-    box.appendChild(riga);
-  });
 
   const form = document.createElement('div');
   form.className = 'chiusura-form';
@@ -589,8 +564,7 @@ function renderBlocchiChiusure(col, res) {
       alert('La quantità di chiusura (' + q + ') supera la quantità aperta (' + apertaOra + ').');
       return;
     }
-    if (!Array.isArray(scheda['chiusure' + col])) scheda['chiusure' + col] = [];
-    scheda['chiusure' + col].push({ qta: q, prezzo: p, fee: f });
+    chiudiRighe(schedaAttiva()[col], q, p, f);   // FIFO: la chiusura va sulle righe aperte più vecchie
     renderMovimenti(col); calcolaTutto();
   });
   form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn);
@@ -607,36 +581,11 @@ function aggiornaTitoloChiusure(col) {
   t.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
 }
 
-// «Riapri» di una riga: annulla l'ultima chiusura che la coinvolge
-// (la chiusura viene tolta per intero, anche se toccava altre righe).
-function annullaUltimaChiusuraRiga(col, idx) {
-  const scheda = schedaAttiva();
-  const lista = chiusureDi(scheda, col);
-  const qDi = (elenco) => {
-    const copia = { ...scheda, ['chiusure' + col]: elenco };
-    const r = calcolaColonna(copia, col);
-    return r.righe[idx] ? (r.righe[idx].qChiusa || 0) : 0;
-  };
-  const qAttuale = qDi(lista);
-  for (let k = lista.length - 1; k >= 0; k--) {
-    const senza = lista.filter((_, j) => j !== k);
-    if (qDi(senza) !== qAttuale) {
-      // Righe la cui quantità chiusa cambierebbe con l'annullamento
-      const prima = calcolaColonna(scheda, col).righe;
-      const dopo = calcolaColonna({ ...scheda, ['chiusure' + col]: senza }, col).righe;
-      const toccate = [];
-      prima.forEach((r, j) => {
-        const a = (r && r.qChiusa) || 0;
-        const b = (dopo[j] && dopo[j].qChiusa) || 0;
-        if (a !== b) toccate.push(j + 1);
-      });
-      const testo = toccate.length > 1
-        ? 'Questa chiusura ha coinvolto le righe ' + toccate.join(', ') + '. Annullandola tornano aperte tutte queste righe. Continuare?'
-        : 'Annullare l\'ultima chiusura che ha coinvolto questa riga? Il P&L realizzato di quella chiusura verrà tolto.';
-      if (!confirm(testo)) return;
-      lista.splice(k, 1);
-      renderMovimenti(col); calcolaTutto();
-      return;
-    }
-  }
+// «Riapri» di una riga: annulla la chiusura registrata su quella riga.
+function annullaChiusuraRiga(col, idx) {
+  const m = schedaAttiva()[col][idx];
+  if (!m || !((parseFloat(m.chQta) || 0) > 0)) return;
+  if (!confirm('Riaprire la riga ' + (idx + 1) + ' annullando la sua chiusura (' + m.chQta + ' contratti)?')) return;
+  azzeraChiusuraRiga(m);
+  renderMovimenti(col); calcolaTutto();
 }

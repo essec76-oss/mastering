@@ -42,60 +42,63 @@
   // ============================================================
   // CHIUSURE FIFO (come Interactive Brokers)
   // ============================================================
-  // Le chiusure sono a livello di colonna: scheda['chiusure' + col] = [{ qta, prezzo, fee, lotIdx?, costo? }]
-  // in ordine cronologico.
-  //  - senza lotIdx: la quantità si applica FIFO alle righe aperte più vecchie (ordine dell'array)
-  //  - con lotIdx (solo dati legacy): si applica alla sola riga indicata, con costo = prezzo medio di scarico
-  // Le chiusure legate a una riga vengono applicate per prime, poi quelle FIFO.
-  function chiusureDi(scheda, col) {
-    const c = scheda && scheda['chiusure' + col];
-    return Array.isArray(c) ? c : [];
+  // Le chiusure sono memorizzate SULLE RIGHE (non in un elenco separato):
+  //  m.chQta   = quantità chiusa della riga
+  //  m.chPxQ   = somma di prezzo × quantità delle chiusure (per il prezzo medio di chiusura)
+  //  m.chFee   = fee di chiusura totali della riga
+  //  m.chCosto = (solo dati legacy) prezzo di carico usato per il P&L al posto di quello sporco
+  // Il blocco «Chiusure FIFO» inserisce una chiusura: la quantità va alle righe aperte più vecchie.
+  function chiudiRighe(movimenti, qta, prezzo, fee, lotIdx) {
+    const qEv = parseFloat(qta) || 0;
+    if (!(qEv > 0)) return 0;
+    const px = parseFloat(prezzo) || 0;
+    const fe = parseFloat(fee) || 0;
+    let need = qEv;
+    const ordine = (lotIdx !== undefined && lotIdx !== null)
+      ? [lotIdx] : movimenti.map((_, i) => i);
+    ordine.forEach(idx => {
+      if (need <= 0) return;
+      const m = movimenti[idx];
+      if (!m || m.attivo === false) return;
+      const qAp = m.quantita || 0;
+      const aperta = qAp - Math.min(parseFloat(m.chQta) || 0, qAp);
+      if (aperta <= 0) return;
+      const take = Math.min(aperta, need);
+      m.chQta = (parseFloat(m.chQta) || 0) + take;
+      m.chPxQ = (parseFloat(m.chPxQ) || 0) + px * take;
+      m.chFee = (parseFloat(m.chFee) || 0) + fe * take / qEv;
+      need -= take;
+    });
+    return qEv - need;
   }
 
-  // Ripartisce le chiusure sulle righe: per ogni riga ritorna { q, pnl, pxq, fee }
-  // - q: quantità chiusa; pnl: P&L realizzato; pxq: prezzo × quantità (per il prezzo medio di chiusura); fee: fee di chiusura
+  // Annulla la chiusura di una riga
+  function azzeraChiusuraRiga(m) {
+    m.chQta = 0;
+    m.chPxQ = 0;
+    m.chFee = 0;
+    delete m.chCosto;
+  }
+
+  // Ripartisce le chiusure delle righe: per ogni riga ritorna { q, pnl, pxq, fee }
+  // - q: quantità chiusa; pnl: P&L realizzato; pxq: prezzo × quantità; fee: fee di chiusura
   function allocaChiusure(scheda, col, movimenti, molt, sporco) {
-    const out = movimenti.map(() => ({ q: 0, pnl: 0, pxq: 0, fee: 0 }));
-    const rem = movimenti.map(m => (m.attivo === false ? 0 : (m.quantita || 0)));
-    const chiusure = chiusureDi(scheda, col);
-
-    const applica = (ev, idx, take) => {
-      if (take <= 0) return;
-      const m = movimenti[idx];
+    return movimenti.map((m, idx) => {
+      const out = { q: 0, pnl: 0, pxq: 0, fee: 0 };
+      if (m.attivo === false) return out;
+      const qAp = m.quantita || 0;
+      const q = Math.min(parseFloat(m.chQta) || 0, qAp);
+      if (q <= 0) return out;
       const segno = m.direzione === 'LONG' ? 1 : -1;
-      const costo = (typeof ev.costo === 'number') ? ev.costo : sporco[idx];
-      const prezzo = parseFloat(ev.prezzo) || 0;
-      const qEv = parseFloat(ev.qta) || 0;
-      const feeEv = parseFloat(ev.fee) || 0;
-      const feePezzo = qEv > 0 ? feeEv * take / qEv : 0;
-      out[idx].q += take;
-      out[idx].pnl += (prezzo - costo) * take * segno * molt - feePezzo;
-      out[idx].pxq += prezzo * take;
-      out[idx].fee += feePezzo;
-      rem[idx] -= take;
-    };
-
-    // 1) chiusure legate a una riga (legacy)
-    chiusure.forEach(ev => {
-      if (ev.lotIdx === undefined || ev.lotIdx === null) return;
-      const idx = ev.lotIdx;
-      if (idx < 0 || idx >= movimenti.length || rem[idx] <= 0) return;
-      applica(ev, idx, Math.min(parseFloat(ev.qta) || 0, rem[idx]));
+      const costo = (typeof m.chCosto === 'number') ? m.chCosto : sporco[idx];
+      const pxq = parseFloat(m.chPxQ) || 0;
+      const fee = parseFloat(m.chFee) || 0;
+      out.q = q;
+      out.pxq = pxq;
+      out.fee = fee;
+      out.pnl = (pxq - costo * q) * segno * molt - fee;
+      return out;
     });
-
-    // 2) chiusure FIFO: le righe aperte più vecchie per prime
-    chiusure.forEach(ev => {
-      if (ev.lotIdx !== undefined && ev.lotIdx !== null) return;
-      let need = parseFloat(ev.qta) || 0;
-      for (let idx = 0; idx < movimenti.length && need > 0; idx++) {
-        if (rem[idx] <= 0) continue;
-        const take = Math.min(rem[idx], need);
-        applica(ev, idx, take);
-        need -= take;
-      }
-    });
-
-    return out;
   }
 
   // Chiusure legacy (una per riga, col prezzo medio di scarico) → eventi a riga fissa.

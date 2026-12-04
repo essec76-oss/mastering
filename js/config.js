@@ -131,7 +131,6 @@ function nuovaScheda(nome) {
     NES: [], MES: [],
     // v30 — seconda Front (front_2) e seconda Back (back_2); tipo '-' = colonna non attiva
     tipofront_2: '-', tipoback_2: '-',
-    chiusureNES: [], chiusureMES: [], chiusurefront_2: [], chiusureback_2: [],
     front_2: [], back_2: [],
     opzioni: [],
     strumentoOpzioni: 'AZIONI',

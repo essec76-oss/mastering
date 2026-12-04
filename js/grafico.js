@@ -700,10 +700,9 @@ let rotellaZoomAttiva = false;
     const parts = [`sa:${scheda.soloAperte ? 1 : 0}`];
     COLONNE_FUT.forEach(col => {
       const res = calcolaColonna(scheda, col);
-      parts.push(`ch:${JSON.stringify(chiusureDi(scheda, col))}`);
       parts.push(`${res.qtaNetta}:${res.mediaPulita || 0}:${res.pnlRealizzato || 0}`);
       (scheda[col] || []).forEach(m => {
-        parts.push(`${m.attivo !== false ? 1 : 0}:${m.direzione}:${m.quantita}:${m.prezzoPulito}:${m.stato || 'APERTA'}`);
+        parts.push(`${m.attivo !== false ? 1 : 0}:${m.direzione}:${m.quantita}:${m.prezzoPulito}:${m.stato || 'APERTA'}:${m.chQta || 0}:${m.chPxQ || 0}:${m.chFee || 0}:${m.chCosto || ''}`);
       });
     });
     (scheda.opzioni || []).forEach(o => {
