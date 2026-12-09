@@ -1737,3 +1737,7 @@ body.modalita-locked #btnReset {
 .btn-riapri:hover {
   background: rgba(79, 140, 255, 0.15);
 }
+
+/* Ora analisi: pulsante «Adesso» evidenziato quando l'ora segue l'orologio */
+#btnOraAdesso { opacity: 0.6; }
+#btnOraAdesso.on { opacity: 1; color: var(--green); border-color: var(--green); }

@@ -55,15 +55,14 @@
   }
 
   function firstExpiryOpzioni(scheda) {
-    const today = dataAnalisiDate();
     const mondo = mondoAttivo();
     let minScad = null;
     (scheda.opzioni || []).forEach(o => {
       if (o.attivo === false || o.stato === 'CHIUSA') return;
       if (mondoOpzione(o) !== mondo) return;
       if (!o.scadenza) return;
-      const T = yearsBetween(today, o.scadenza);
-      if (T == null || T < 0) return;
+      const T = anniAllaScadenza(o.scadenza); // in ore: corretto anche a 0 DTE
+      if (T == null || T <= 0) return;
       if (minScad === null || o.scadenza < minScad) minScad = o.scadenza;
     });
     return minScad;
@@ -75,8 +74,7 @@
     const spot = spotFront + (opzioneSuBack(opz) ? (basis || 0) : 0);
     if (!(spot > 0)) return 0;
     const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
-    const today = dataAnalisiDate();
-    const T = opz.scadenza ? yearsBetween(today, opz.scadenza) : 0;
+    const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
     const teoSpot = modelPrice(spot, opz, T, tipo);
     return teoSpot === null ? 0 : teoSpot;
   }
@@ -99,8 +97,7 @@
         valoreOpzione = intrinseco;
       }
     } else {
-      const today = dataAnalisiDate();
-      const T = opz.scadenza ? yearsBetween(today, opz.scadenza) : 0;
+      const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
       const teo = modelPrice(S, opz, T, tipo);
       valoreOpzione = teo === null ? intrinseco : teo;
     }

@@ -53,7 +53,6 @@
   // usata come orizzonte da POP e bande sigma: coerente col metodo calendar.
   // MONDI SEPARATI: considera solo le opzioni del mondo attivo.
   function nearestOptionYears(scheda) {
-    const today = dataAnalisiDate();
     const mondo = mondoAttivo();
     let minT = null;
     const ops = (scheda && scheda.opzioni) || (schedaAttiva().opzioni || []);
@@ -61,8 +60,8 @@
       if (o.attivo === false || o.stato === 'CHIUSA') return;
       if (mondoOpzione(o) !== mondo) return; // solo opzioni del mondo attivo
       if (!o.scadenza) return;
-      const T = yearsBetween(today, o.scadenza);
-      if (T == null || T < 0) return;
+      const T = anniAllaScadenza(o.scadenza); // in ore: corretto anche a 0 DTE
+      if (T == null || T <= 0) return;
       if (minT === null || T < minT) minT = T;
     });
     return minT;
@@ -231,6 +230,69 @@
     return Math.round((end - start) / 86400000) / 365;
   }
 
+  // ============================================================
+  // TEMPO ALLA SCADENZA IN ORE (0DTE)
+  // Le opzioni scadono alle 16:00 di New York (chiusura ES/MES/SPX e azioni USA,
+  // 22:00 in Italia; l'ora legale USA è gestita dal fuso America/New_York).
+  // T = (istante scadenza − istante analisi) / anno di 365 giorni: è la
+  // convenzione di TWS e rende corretti prezzo, delta, gamma e vega anche a 0 DTE.
+  // ============================================================
+  const ORA_SCADENZA_NY = 16;
+  const MS_ANNO = 365 * 86400000;
+
+  // Scostamento (ms) del fuso America/New_York rispetto a UTC nell'istante ms
+  function _offsetNewYork(ms) {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York', hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    const p = {};
+    fmt.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    const comeUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+    return comeUtc - Math.floor(ms / 1000) * 1000;
+  }
+
+  // Istante (ms) della scadenza 'YYYY-MM-DD' alle 16:00 di New York
+  function istanteScadenza(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return null;
+    const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], ORA_SCADENZA_NY, 0, 0);
+    let t = guess - _offsetNewYork(guess);
+    t = guess - _offsetNewYork(t); // secondo passo: corretto anche a cavallo del cambio d'ora
+    return t;
+  }
+
+  // Istante di analisi: data analisi + ora analisi (campo #oraAnalisi,
+  // che segue l'orologio salvo modifica manuale; vuoto = ora attuale)
+  function istanteAnalisi() {
+    const d = dataAnalisiDate();
+    const v = el('oraAnalisi') && el('oraAnalisi').value;
+    const m = /^(\d{1,2}):(\d{2})/.exec(v || '');
+    if (m) {
+      d.setHours(+m[1], +m[2], 0, 0);
+    } else {
+      const ora = new Date();
+      d.setHours(ora.getHours(), ora.getMinutes(), 0, 0);
+    }
+    return d.getTime();
+  }
+
+  // Anni (frazionari) dall'istante di analisi alla scadenza: negativo se scaduta
+  function anniAllaScadenza(iso) {
+    const s = istanteScadenza(iso);
+    if (s === null) return null;
+    return (s - istanteAnalisi()) / MS_ANNO;
+  }
+
+  // Ore e minuti residui (per lo 0 DTE in tabella); null se scaduta o senza data
+  function oreResidueOpzione(opz) {
+    const T = opz && opz.scadenza ? anniAllaScadenza(opz.scadenza) : null;
+    if (T === null || !(T > 0)) return null;
+    const min = Math.round(T * MS_ANNO / 60000);
+    return { h: Math.floor(min / 60), m: min % 60 };
+  }
+
   // Parse 'YYYY-MM-DD' come mezzanotte locale (coerente col today locale:
   // evita lo sfasamento UTC che alterava T di alcune ore)
   function parseDataLocal(s) {
@@ -316,9 +378,9 @@
     if (!m) return null;
     const vol = volAtmPerLato(opz);
     if (!(vol > 0)) return null;
-    const gg = giorniResiduiOpzione(opz);
-    if (gg === null || gg <= 0) return null;
-    const sigma = m.S * vol * Math.sqrt(gg / 365.25);
+    const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : null;
+    if (T === null || T <= 0) return null;
+    const sigma = m.S * vol * Math.sqrt(T);
     if (!(sigma > 0)) return null;
     return m.diff / sigma;
   }
@@ -450,8 +512,7 @@
     const vol = volPerOpzione(opz);
     const K = parseFloat(opz.strike) || 0;
     const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
-    const today = dataAnalisiDate();
-    const T = opz.scadenza ? yearsBetween(today, opz.scadenza) : 0;
+    const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
     if (!(K > 0) || !(spot > 0) || T == null) {
       // input incompleti: '—' a video (NaN) invece di falsi 0,00
       return { price: NaN, delta: NaN, gamma: NaN, vega: NaN, theta: NaN, intrinsic: NaN, T: T || 0 };
@@ -459,9 +520,13 @@
     // T<=0 (scaduta) → intrinseco; vol=0 → intrinseco.
     // Modello per strumento: AZIONI → Black-Scholes (r, q); MES/ES → Black-76
     const q = (parseFloat(el('divYield') && el('divYield').value) || 0) / 100;
-    const g = (opz.strumento || 'MES') === 'AZIONI'
-      ? blackScholes(spot, K, Math.max(0, T), vol, tipo, r, q)
-      : black76(spot, K, Math.max(0, T), vol, tipo, r);
+    const modello = t => (opz.strumento || 'MES') === 'AZIONI'
+      ? blackScholes(spot, K, Math.max(0, t), vol, tipo, r, q)
+      : black76(spot, K, Math.max(0, t), vol, tipo, r);
+    const g = modello(T);
+    // Theta come TWS: variazione del prezzo in 1 giorno (a 0 DTE il decadimento
+    // si ferma alla scadenza, quindi vale tutto il valore temporale residuo)
+    if (T > 0) g.theta = modello(T - 1 / 365).price - g.price;
     return { ...g, T };
   }
 

@@ -667,6 +667,7 @@ function reset(senzaConferma) {
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;
   el('dataAnalisi').value = oggi;
+  if (typeof impostaOraAnalisiLive === 'function') impostaOraAnalisiLive(true);
   if (typeof chartView !== 'undefined') {
     chartView.xMin = null; chartView.xMax = null;
     chartView.baseMin = null; chartView.baseMax = null;
