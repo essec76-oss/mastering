@@ -1840,6 +1840,18 @@ body.modalita-locked #btnReset {
   }
   /* Scadenza: più spazio per il campo data */
   .options-card .movimenti tbody td[data-label="Scadenza"] { grid-column: span 2; }
+  /* Elimina: ultima cella, su una riga a sé in fondo alla scheda, a destra */
+  .options-card .movimenti tbody td.td-del,
+  .column .movimenti tbody td.td-del {
+    grid-column: 1 / -1;
+    align-items: flex-end;
+    border-top: 1px dashed var(--border);
+    padding-top: 6px;
+  }
+  .column .movimenti tbody td.td-del:empty { display: none; } /* riga di sintesi PMC */
+  .options-card .movimenti tbody td.td-del::before,
+  .column .movimenti tbody td.td-del::before { content: none; }
+  .options-card .movimenti tbody td.td-del .btn-del { width: auto; padding: 6px 12px; font-size: 13px !important; }
   /* POP: nelle righe è vuota (il valore è nel totale) */
   .options-card .movimenti tbody td[data-label="POP"] { display: none; }
   /* Footer totali: celle vuote nascoste, etichette sopra i valori */

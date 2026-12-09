@@ -252,7 +252,7 @@
       if (isFullyClosed) tr.style.opacity = '0.45';
       else if (qCh > 0) tr.style.opacity = '0.75';
 
-      // DEL
+      // DEL (la cella va in fondo alla riga: vedi dopo RLZD)
       const tdDel = document.createElement('td');
       tdDel.className = 'td-del';
       tdDel.dataset.label = 'DEL';
@@ -267,7 +267,7 @@
         scheda[col].splice(idx, 1);
         renderMovimenti(col); calcolaTutto();
       });
-      tdDel.appendChild(btnDel); tr.appendChild(tdDel);
+      tdDel.appendChild(btnDel); // aggiunta in fondo alla riga, lontano da Nascondi
 
       // NASCONDI + RIAPRI
       const tdAtt = document.createElement('td');
@@ -429,6 +429,9 @@
       tdRlzd.classList.add(classe);
       tr.appendChild(tdRlzd);
 
+      // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
+      tr.appendChild(tdDel);
+
       tbody.appendChild(tr);
     });
 
@@ -438,11 +441,6 @@
       trSum.classList.add('row-summary-aperte');
       trSum.style.fontWeight = '700';
       trSum.style.background = 'rgba(79,140,255,0.08)';
-
-      // DEL vuoto
-      const tdDel = document.createElement('td');
-      tdDel.className = 'td-del';
-      trSum.appendChild(tdDel);
 
       // Nascondi vuoto
       const tdAtt = document.createElement('td');
@@ -506,6 +504,11 @@
       tdRlzd.className = 'pnl-riga muted';
       tdRlzd.textContent = '—';
       trSum.appendChild(tdRlzd);
+
+      // DEL vuoto (in fondo, come nelle righe)
+      const tdDel = document.createElement('td');
+      tdDel.className = 'td-del';
+      trSum.appendChild(tdDel);
 
       tbody.appendChild(trSum);
     }
