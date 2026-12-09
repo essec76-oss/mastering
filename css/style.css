@@ -1888,9 +1888,18 @@ body.modalita-locked #btnReset {
   .chart-controls { gap: 8px 10px; }
   .chart-controls .ctrl-group { flex-wrap: wrap; gap: 8px; max-width: 100%; }
   #payoffChart { height: 400px !important; aspect-ratio: auto !important; }
+  /* Grafico più largo: esteso fino ai bordi interni del riquadro */
+  .chart-panel #payoffChart {
+    width: calc(100% + 16px) !important;
+    margin-left: -8px;
+    margin-right: -8px;
+    border-radius: 0;
+  }
 }
 
 @media (max-width: 480px) {
+  /* Smartphone: margini laterali della pagina ridotti per dare più larghezza a grafico e schede */
+  body { padding-left: 6px !important; padding-right: 6px !important; }
   .price-bar input#prezzoSpot { width: 150px; }
   .options-card .movimenti tbody tr,
   .options-card .movimenti tfoot tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }

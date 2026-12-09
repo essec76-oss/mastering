@@ -847,7 +847,7 @@ let rotellaZoomAttiva = false;
     const W = stretto ? Math.round(box.width) : 920;
     const H = stretto ? Math.round(box.height > 0 ? box.height : 400) : 570;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const padL = stretto ? 46 : 58, padR = stretto ? 10 : 18, padT = 28, padB = 32;
+    const padL = stretto ? 40 : 58, padR = stretto ? 8 : 18, padT = 28, padB = 32;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -893,14 +893,20 @@ let rotellaZoomAttiva = false;
       const y = yMin + (i / nGridY) * (yMax - yMin);
       const py = yPix(y);
       svgContent += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#2a2f3a" stroke-dasharray="3,3"/>`;
-      svgContent += `<text x="${padL - 6}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${y.toFixed(0)}</text>`;
+      // Su mobile scala compatta (es. -4,7k) per lasciare più spazio al grafico
+      const yTxt = (stretto && Math.abs(y) >= 1000)
+        ? (y / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + 'k'
+        : y.toFixed(0);
+      svgContent += `<text x="${padL - 4}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
     }
 
     const nGridX = stretto ? 6 : 12; // su mobile meno etichette per non sovrapporle
     for (let i = 0; i <= nGridX; i++) {
       const x = xMin + (i / nGridX) * (xMax - xMin);
       const px = xPix(x);
-      svgContent += `<text x="${px}" y="${H - padB + 16}" fill="#8b93a7" font-size="10" text-anchor="middle">${Math.round(x)}</text>`;
+      // Su mobile la prima e l'ultima etichetta si allineano ai bordi per non essere tagliate
+      const anc = !stretto ? 'middle' : (i === 0 ? 'start' : (i === nGridX ? 'end' : 'middle'));
+      svgContent += `<text x="${px}" y="${H - padB + 16}" fill="#8b93a7" font-size="10" text-anchor="${anc}">${Math.round(x)}</text>`;
     }
 
     const nSDsel = el('nSD');
