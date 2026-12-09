@@ -231,8 +231,20 @@ function sparklineSvg(dati) {
     if (dati.dataAnalisi && el('dataAnalisi')) el('dataAnalisi').value = dati.dataAnalisi;
     stato.cash = dati.cash || 0;
     stato.schede = dati.schede.map(migraScheda);
-    stato.attiva = 0;
-    const s0 = stato.schede[0] || {};
+    // Anteprima dell'ultima versione: l'ultima comparazione se esiste,
+    // altrimenti la Matrice (indice 0)
+    const idx = stato.schede.length - 1;
+    stato.attiva = idx;
+    const s0 = stato.schede[idx] || {};
+    // Parametri di mercato propri della scheda (spot, vol, tassi, cash, data)
+    const par = s0.par || {};
+    const parNum = k => { const v = parseFloat(par[k]); return isFinite(v) ? v : null; };
+    if (parNum('spot') !== null) el('prezzoSpot').value = parNum('spot');
+    if (parNum('riskFree') !== null) el('riskFree').value = parNum('riskFree');
+    if (parNum('volAtm') !== null) el('volAtm').value = parNum('volAtm');
+    if (parNum('divYield') !== null && el('divYield')) el('divYield').value = parNum('divYield');
+    if (parNum('cash') !== null) { el('cash').value = parNum('cash'); stato.cash = parNum('cash'); }
+    if (par.dataAnalisi && el('dataAnalisi')) el('dataAnalisi').value = par.dataAnalisi;
     if (el('strumentoOpzioni')) el('strumentoOpzioni').value = s0.strumentoOpzioni || 'MES';
     if (el('tipoNES')) el('tipoNES').value = s0.tipoNES || 'NES';
     if (el('tipoMES')) el('tipoMES').value = s0.tipoMES || 'MES';
@@ -242,7 +254,7 @@ function sparklineSvg(dati) {
     // strategia, così l'anteprima è sempre centrata su ciò che conta.
     const scheda = s0;
     const rc = calcolaTutteLeColonne(scheda);
-    const spot = (dati.prezzoSpot > 0) ? dati.prezzoSpot : 100;
+    const spot = (parNum('spot') > 0) ? parNum('spot') : ((dati.prezzoSpot > 0) ? dati.prezzoSpot : 100);
     const scan = scanRangeForBE(spot);
     const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, rc);
     const rng = centeredChartRange(spot, bes);
@@ -346,7 +358,10 @@ async function renderListaSalvate(filtro) {
         if (dati) {
           const wrap = document.createElement('span');
           wrap.className = 'strategia-spark';
-          wrap.title = 'Anteprima payoff a scadenza · linea azzurra = spot · tacche gialle = breakeven';
+          const ultima = (Array.isArray(dati.schede) && dati.schede.length)
+            ? dati.schede[dati.schede.length - 1] : null;
+          const nomeScheda = (ultima && ultima.nome) || 'Matrice';
+          wrap.title = 'Anteprima payoff a scadenza (' + nomeScheda + ') · linea azzurra = spot · tacche gialle = breakeven';
           wrap.innerHTML = sparklineSvg(dati);
           r.appendChild(wrap);
         }
