@@ -105,8 +105,11 @@ function applicaDati(dati) {
     aggiornaHeaderBack(schedaAttiva());
 
     // v28 — Determina la modalità da ripristinare.
-    const modSalvata = dati.modalitaGlobale
-      || deduciModalita(stato.schede[stato.attiva] || dati);
+    // Modalità salvata vuota ('' dopo un Reset) = foglio senza asset: resta su «Scegli asset».
+    // Solo i salvataggi precedenti alla v28 (campo assente) deducono la modalità.
+    const modSalvata = (dati.modalitaGlobale === '')
+      ? ''
+      : (dati.modalitaGlobale || deduciModalita(stato.schede[stato.attiva] || dati));
 
     const selMod = el('modalitaGlobale');
     if (selMod) selMod.value = modSalvata;
@@ -621,6 +624,9 @@ function migraOpz(o) {
 
 function reset(senzaConferma) {
   if (!senzaConferma && !confirm('Vuoi davvero azzerare tutti i dati?\n\nIl foglio tornerà completamente vuoto, pronto per nuovi inserimenti.\nDovrai scegliere di nuovo l\'asset (azioni / indici / commodities).')) return;
+  // Annulla un autosalvataggio in sospeso: non deve riscrivere i dati vecchi
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
   localStorage.removeItem(STORAGE_KEY);
   STORAGE_KEYS_LEGACY.forEach(k => localStorage.removeItem(k));
   // Nuovo foglio: nessuna modalità → UI bloccata fino a «Scegli asset»
@@ -635,12 +641,25 @@ function reset(senzaConferma) {
     opzioni: [],
     strumentoOpzioni: '',
     tickerCommodity: '',
-    moltiplicatoreCommodity: null
+    moltiplicatoreCommodity: null,
+    basis: 0,
+    volAtmBack: '',
+    soloAperte: false,
+    toggleBackView: true
   }];
   stato.attiva = 0;
   el('prezzoSpot').value = '';
   el('riskFree').value = 0;
   el('volAtm').value = '';
+  // Campi che prima restavano valorizzati dopo il reset
+  if (el('volStorica')) el('volStorica').value = '';
+  if (el('margineInput')) el('margineInput').value = '';
+  if (el('basisInput')) el('basisInput').value = 0;
+  if (el('volAtmBack')) el('volAtmBack').value = '';
+  if (el('soloAperteToggle')) el('soloAperteToggle').checked = false;
+  if (el('scadenzaFront') && typeof prossimaScadenzaFront === 'function') {
+    el('scadenzaFront').value = dateToIso(prossimaScadenzaFront());
+  }
   if (el('divYield')) el('divYield').value = 0;
   el('cash').value = 0;
   stato.cash = 0;
@@ -664,6 +683,13 @@ function reset(senzaConferma) {
   renderTabs();
   if (typeof applicaModalita === 'function') applicaModalita('');
   renderScheda();
+  // Con modalità vuota applicaModalita('') non ridisegna nulla: svuota
+  // esplicitamente tabelle futures, opzioni, riepilogo e grafico
+  COLONNE_FUT.forEach(c => renderMovimenti(c));
+  renderOpzioni();
+  calcolaTutto();
+  // Salva subito il foglio vuoto (senza asset): al riavvio resta su «Scegli asset»
+  salva(true);
   mostraStatus('✓ Foglio azzerato — scegli un asset');
 }
 let statusTimer = null;
