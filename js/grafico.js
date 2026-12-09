@@ -897,7 +897,7 @@ let rotellaZoomAttiva = false;
       const yTxt = (stretto && Math.abs(y) >= 1000)
         ? (y / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + 'k'
         : y.toFixed(0);
-      svgContent += `<text x="${padL - 4}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
+      svgContent += `<text x="${padL - (stretto ? 4 : 6)}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
     }
 
     const nGridX = stretto ? 6 : 12; // su mobile meno etichette per non sovrapporle
