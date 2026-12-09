@@ -78,7 +78,6 @@
     if (opz.stato === 'CHIUSA') {
       setG('intrinseco', NaN, 2);
       setG('temporale', NaN, 2);
-      setPct('tocco', null);
       const sc = tr.querySelector('[data-field="pnlScad"]');
       if (sc) { sc.textContent = '—'; sc.classList.remove('green', 'red', 'muted'); sc.classList.add('muted'); }
       const dc = tr.querySelector('[data-field="debitcredit"]');
@@ -89,11 +88,6 @@
     const g = calcolaGrecheOpzione(opz);
     setG('intrinseco', g.intrinsic, 2);
     setG('temporale', (isFinite(g.price) && isFinite(g.intrinsic)) ? g.price - g.intrinsic : NaN, 2);
-
-    const spot = spotOpzione(opz);
-    const volFrac = volPerOpzione(opz);
-    const T = (g && isFinite(g.T)) ? Math.max(0, g.T) : 0;
-    setPct('tocco', touchProbability(spot, opz.strike, volFrac, T));
 
     const sc = tr.querySelector('[data-field="pnlScad"]');
     if (sc) {
@@ -182,7 +176,7 @@
       { key: 'price',  label: 'PREZZO ATT.' },
       { key: 'temp',   label: 'VAL. TEMP.' },
       { key: 'intr',   label: 'VAL. INTR.' },
-      { key: 'tocco',  label: '' },
+      { key: 'pop',    label: 'POP' },
       { key: 'pnlScad', label: 'P&L SCAD.' },
       { key: 'pnlNow',  label: 'P&L NOW' },
       { key: 'debcred', label: 'DEB/CRED' }
@@ -222,7 +216,12 @@
     set('price',  formatGreekAuto(tot.price, 2, 2));
     set('temp',   formatGreekAuto(tot.temp, 2, 2));
     set('intr',   formatGreekAuto(tot.intr, 2, 2));
-    set('tocco',  '');
+    if (tot.pop === null || !isFinite(tot.pop)) {
+      set('pop', '—');
+    } else {
+      set('pop', (tot.pop * 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%',
+          tot.pop >= 0.5 ? 'green' : 'red');
+    }
     set('pnlScad', formatEuro(tot.pnlScad), tot.pnlScad >= 0 ? 'green' : 'red');
     set('pnlNow',  formatEuro(tot.pnlNow),  tot.pnlNow >= 0 ? 'green' : 'red');
     set('debcred', formatEuro(tot.debcred));
@@ -461,14 +460,10 @@
       spanVintr.style.fontVariantNumeric = 'tabular-nums';
       tdVintr.appendChild(spanVintr); tr.appendChild(tdVintr);
 
-      // PROB. TOCCO
-      const tdTocco = document.createElement('td');
-      tdTocco.dataset.label = 'PROB. TOCCO';
-      const spanTocco = document.createElement('span');
-      spanTocco.dataset.field = 'tocco';
-      spanTocco.textContent = '—';
-      spanTocco.style.fontVariantNumeric = 'tabular-nums';
-      tdTocco.appendChild(spanTocco); tr.appendChild(tdTocco);
+      // POP: cella di riga vuota, il valore (solo opzioni aperte) è nel footer
+      const tdPop = document.createElement('td');
+      tdPop.dataset.label = 'POP';
+      tr.appendChild(tdPop);
 
       // P&L SCAD. ($)
       const tdPnlScad = document.createElement('td');
@@ -590,6 +585,40 @@
     aggiornaFooterOpzioni({
       delta: totDelta, gamma: totGamma, vega: totVega, theta: totTheta,
       price: totPrice, temp: totTemp, intr: totIntr,
-      pnlScad: totPnlScad, pnlNow: totPnlNow, debcred: totDebCred
+      pnlScad: totPnlScad, pnlNow: totPnlNow, debcred: totDebCred,
+      pop: popSoloOpzioniAperte(schedaAttiva(), spot)
     });
+  }
+
+  // POP delle sole opzioni aperte (non CHIUSE, non nascoste) del mondo attivo:
+  // stesso calcolo del POP del riepilogo (calcolaPOP: vol ATM, prima scadenza,
+  // lognormale) ma sul payoff a scadenza delle sole opzioni, senza futures né cash.
+  function popSoloOpzioniAperte(scheda, spot) {
+    if (!scheda || !(spot > 0)) return null;
+    const mondo = mondoAttivo();
+    const aperte = (scheda.opzioni || []).filter(o =>
+      o && o.attivo !== false && o.stato !== 'CHIUSA' && mondoOpzione(o) === mondo);
+    if (!aperte.length) return null;
+    const firstExp = firstExpiryOpzioni(scheda);
+    const pnlFn = (S) => aperte.reduce((t, o) => t + pnlOpzioneSuScheda(scheda, o, S, 'expiry', firstExp), 0);
+
+    // Breakeven del payoff solo-opzioni: griglia densa + punti strike
+    const scan = scanRangeForBE(spot);
+    const lo = Math.max(0.01, Math.min(scan.minS, spot * 0.55));
+    const hi = Math.max(scan.maxS, spot * 1.45);
+    const basis = parseFloat(scheda.basis) || 0;
+    const xs = [];
+    const n = 400;
+    for (let i = 0; i <= n; i++) xs.push(lo + i * (hi - lo) / n);
+    const eps = Math.max((hi - lo) * 1e-4, 1e-6);
+    aperte.forEach(o => {
+      const k = (parseFloat(o.strike) || 0) - (o.lato === 'BACK' ? basis : 0);
+      if (k > lo && k < hi) xs.push(k - eps, k, k + eps);
+    });
+    const pts = [...new Set(xs)].sort((a, b) => a - b)
+      .map(S => ({ S, pnlExpiry: pnlFn(S) }));
+    const bes = findBreakevens(pts).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
+
+    const res = calcolaPOP(scheda, spot, bes, {}, lo, hi, pnlFn);
+    return (res && isFinite(res.total)) ? res.total : null;
   }

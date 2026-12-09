@@ -72,7 +72,9 @@
   // Nota: tra due BE consecutivi il payoff a scadenza non può cambiare segno
   // (zero-crossing contigui), quindi il test a punto medio è corretto.
   // POP calcolata sulla Vol ATM Front (vedi sigmaBandsAt).
-  function calcolaPOP(scheda, spot, breakevens, rc, scanMin, scanMax) {
+  // pnlFn (opzionale): funzione (S) → P&L a scadenza da usare al posto di
+  // pnlCombinatoAt (es. POP delle sole opzioni aperte nella tabella opzioni).
+  function calcolaPOP(scheda, spot, breakevens, rc, scanMin, scanMax, pnlFn) {
     // Regola di scelta: solo opzioni Back → vol ATM Back su S back (spot + basis);
     // altrimenti (solo Front, o Front e Back insieme) → vol ATM Front su spot Front.
     // Solo posizioni aperte e visibili (non chiuse, non nascoste)
@@ -91,6 +93,7 @@
     let T = nearestOptionYears(scheda);
     // Se non ci sono opzioni ma ci sono futures, usa orizzonte 30 giorni come riferimento
     if (T === null) {
+      if (pnlFn) return null; // POP solo opzioni: nessuna opzione aperta
       const hasFut = haFuturiNelMondo(rc);
       if (!hasFut) return null;
       T = 30 / 365.25;
@@ -124,7 +127,7 @@
         ? (bes.length ? Math.max(...bes) : spot) + Math.max(spot * 0.05, 50)
         : (lo + hi) / 2;
       const midS = mid <= 0 ? 0.01 : mid;
-      const pnl = pnlCombinatoAt(scheda, midS, 'expiry', rc);
+      const pnl = pnlFn ? pnlFn(midS) : pnlCombinatoAt(scheda, midS, 'expiry', rc);
       const cdfHi = hi === Infinity ? 1 : lognormalCDF(hi + shift, spotDist, vol, T, mu);
       const cdfLo = lognormalCDF((lo <= 0 ? 0.0001 : lo) + shift, spotDist, vol, T, mu);
       const pZone = Math.max(0, cdfHi - cdfLo);
