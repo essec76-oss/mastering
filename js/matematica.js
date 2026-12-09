@@ -241,25 +241,33 @@
   const MS_ANNO = 365 * 86400000;
 
   // Scostamento (ms) del fuso America/New_York rispetto a UTC nell'istante ms
+  // Formatter creato una sola volta: crearlo a ogni chiamata rallentava ogni ricalcolo
+  let _fmtNewYork = null;
   function _offsetNewYork(ms) {
-    const fmt = new Intl.DateTimeFormat('en-US', {
+    if (!_fmtNewYork) _fmtNewYork = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/New_York', hourCycle: 'h23',
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit'
     });
     const p = {};
-    fmt.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    _fmtNewYork.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
     const comeUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
     return comeUtc - Math.floor(ms / 1000) * 1000;
   }
 
   // Istante (ms) della scadenza 'YYYY-MM-DD' alle 16:00 di New York
+  // Cache per data: l'istante di una scadenza non cambia mai
+  const _cacheScadenze = new Map();
   function istanteScadenza(iso) {
+    if (_cacheScadenze.has(iso)) return _cacheScadenze.get(iso);
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
-    if (!m) return null;
-    const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], ORA_SCADENZA_NY, 0, 0);
-    let t = guess - _offsetNewYork(guess);
-    t = guess - _offsetNewYork(t); // secondo passo: corretto anche a cavallo del cambio d'ora
+    let t = null;
+    if (m) {
+      const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], ORA_SCADENZA_NY, 0, 0);
+      t = guess - _offsetNewYork(guess);
+      t = guess - _offsetNewYork(t); // secondo passo: corretto anche a cavallo del cambio d'ora
+    }
+    _cacheScadenze.set(iso, t);
     return t;
   }
 
