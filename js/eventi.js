@@ -330,10 +330,38 @@ function applicaModalita(mod) {
     if (sub) sub.textContent = descriviCommodity(curTicker);
   }
 
+  // Azioni: niente Front/Back — una sola colonna «Azioni» e opzioni normali
+  const azioni = stato.modalita === 'azioni';
+  document.body.classList.toggle('modo-azioni', azioni);
+  if (azioni) unisciColonneAzioni();
+  if (el('roleNES')) el('roleNES').textContent = azioni ? 'Azioni' : 'Front';
+  if (el('btnAddOpzione')) el('btnAddOpzione').textContent = azioni ? '+ Aggiungi opzione' : '+ Aggiungi opzione Front';
+
   sincronizzaColonneExtra(scheda);
   COLONNE_FUT.forEach(c => renderMovimenti(c));
   renderOpzioni();
   calcolaTutto();
+}
+
+// Modalità Azioni: porta in un'unica colonna (NES = «Azioni») le righe delle
+// altre tre colonne e rende Front tutte le opzioni, in ogni scheda.
+// Il PMC da piattaforma viene azzerato solo dove le righe sono state unite.
+function unisciColonneAzioni() {
+  stato.schede.forEach(s => {
+    if (!Array.isArray(s.NES)) s.NES = [];
+    let unite = false;
+    ['front_2', 'MES', 'back_2'].forEach(c => {
+      if (Array.isArray(s[c]) && s[c].length) {
+        s.NES = s.NES.concat(s[c]);
+        s[c] = [];
+        unite = true;
+      }
+    });
+    if (unite && s.pmcOverride && typeof s.pmcOverride === 'object') {
+      ['NES', 'front_2', 'MES', 'back_2'].forEach(c => delete s.pmcOverride[c]);
+    }
+    (s.opzioni || []).forEach(o => { if (o && o.lato === 'BACK') o.lato = 'FRONT'; });
+  });
 }
 
 if (el('modalitaGlobale')) {
@@ -733,6 +761,8 @@ if (el('scadenzaFront')) {
 // Confronto su stringhe ISO (YYYY-MM-DD), già ordinabili.
 // ============================================================
 function scadenzaFrontIso() {
+  // Azioni: non esiste una scadenza Front, nessun vincolo sulle opzioni
+  if (stato.modalita === 'azioni') return '';
   const f = el('scadenzaFront');
   return (f && f.value) ? f.value : '';
 }
