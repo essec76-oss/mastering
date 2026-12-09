@@ -840,8 +840,14 @@ let rotellaZoomAttiva = false;
     curveSets = curveSets || [];
     flags = flags || { showExpiryC: true, showNowC: true, showExpiryP: true, showNowP: true };
 
-    const W = 920, H = 570;
-    const padL = 58, padR = 18, padT = 28, padB = 32;
+    // Su schermi stretti (mobile) l'area di disegno usa le dimensioni reali del grafico:
+    // con il viewBox fisso 920×570 i testi diventavano di 3-4 px.
+    const box = svg.getBoundingClientRect();
+    const stretto = box.width > 0 && box.width < 700;
+    const W = stretto ? Math.round(box.width) : 920;
+    const H = stretto ? Math.round(box.height > 0 ? box.height : 400) : 570;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const padL = stretto ? 46 : 58, padR = stretto ? 10 : 18, padT = 28, padB = 32;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -890,7 +896,7 @@ let rotellaZoomAttiva = false;
       svgContent += `<text x="${padL - 6}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${y.toFixed(0)}</text>`;
     }
 
-    const nGridX = 12;
+    const nGridX = stretto ? 6 : 12; // su mobile meno etichette per non sovrapporle
     for (let i = 0; i <= nGridX; i++) {
       const x = xMin + (i / nGridX) * (xMax - xMin);
       const px = xPix(x);

@@ -1741,3 +1741,157 @@ body.modalita-locked #btnReset {
 /* Ora analisi: pulsante «Adesso» evidenziato quando l'ora segue l'orologio */
 #btnOraAdesso { opacity: 0.6; }
 #btnOraAdesso.on { opacity: 1; color: var(--green); border-color: var(--green); }
+
+/* ============================================================
+   MOBILE (≤ 800px): nessuna voce fuori dalla pagina
+   Solo regole sotto media query: il layout desktop non cambia.
+   ============================================================ */
+@media (max-width: 800px) {
+  html, body { max-width: 100%; overflow-x: hidden; }
+
+  /* Barra in alto: pulsanti e stato salvataggio vanno a capo */
+  .top-bar { flex-wrap: wrap; }
+  .top-bar .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .top-bar .save-status { flex-basis: 100%; white-space: normal; }
+  .schede-tabs { flex-wrap: wrap; }
+  .salvati-bar #nomeStrategia { flex: 1 1 100%; min-width: 0; }
+
+  /* Barra parametri: date e ora analisi vanno a capo */
+  .price-bar { padding: 12px; gap: 10px 14px; }
+  .price-bar .param-group { flex-wrap: wrap; min-width: 0; }
+  .price-bar .dates-pair { flex-wrap: wrap !important; gap: 10px 14px !important; width: 100%; }
+  .price-bar input[type="date"] { width: 150px !important; font-size: 16px; }
+  .price-bar input[type="time"] { width: 110px !important; font-size: 16px; }
+
+  /* Totali colonna futures (Q.tà/Delta + Fee/P&L): in colonna, P&L su griglia a 2 colonne */
+  .column .col-footer {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px;
+  }
+  .column .col-footer > div:last-child {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px !important;
+  }
+  .column .col-footer .cf-item { min-width: 0; }
+
+  /* Chiusure FIFO: tre campi in riga, pulsante e PMC a tutta larghezza
+     (selettore più specifico di css/fix-riepilogo.css, caricato dopo) */
+  .chiusure-box .chiusura-form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .chiusure-box .chiusura-form input { width: 100%; min-width: 0; font-size: 16px; }
+  .chiusure-box .chiusura-form .btn,
+  .chiusure-box .chiusura-form .in-pmc { grid-column: 1 / -1; }
+  .chiusure-box .chiusura-riga { flex-wrap: wrap; }
+
+  /* ---------- Tabella opzioni: una scheda per opzione ---------- */
+  .options-card .table-scroll { overflow-x: visible; }
+  .options-card .movimenti table { min-width: 0 !important; width: 100%; }
+  .options-card .movimenti table,
+  .options-card .movimenti thead,
+  .options-card .movimenti tbody,
+  .options-card .movimenti tfoot { display: block; width: 100%; }
+  .options-card .movimenti thead { display: none; }
+  .options-card .movimenti tbody tr,
+  .options-card .movimenti tfoot tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 6px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    margin-bottom: 8px;
+  }
+  .options-card .movimenti tbody td,
+  .options-card .movimenti tfoot td {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    text-align: left;
+    position: static !important;   /* annulla le colonne sticky dello scorrimento laterale */
+    background: transparent !important;
+    overflow-wrap: anywhere;
+  }
+  .options-card .movimenti tbody td::before {
+    content: attr(data-label);
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 3px;
+    font-weight: 600;
+  }
+  .options-card .movimenti tbody td:not([data-label])::before { content: none; }
+  .options-card .movimenti tbody td input,
+  .options-card .movimenti tbody td select {
+    width: 100%;
+    min-width: 0 !important;
+    font-size: 16px !important;
+    text-align: left;
+    padding: 6px 4px;
+  }
+  /* Scadenza: più spazio per il campo data */
+  .options-card .movimenti tbody td[data-label="Scadenza"] { grid-column: span 2; }
+  /* POP: nelle righe è vuota (il valore è nel totale) */
+  .options-card .movimenti tbody td[data-label="POP"] { display: none; }
+  /* Footer totali: celle vuote nascoste, etichette sopra i valori */
+  .options-card .movimenti tfoot tr { background: rgba(155, 89, 182, 0.08); }
+  .options-card .movimenti tfoot td:not(:has(.tot-label)) { display: none; }
+  .options-card .movimenti tfoot td .tot-label { margin-bottom: 3px; }
+  .btn-add-split { flex-wrap: wrap; }
+
+  /* ---------- Riepilogo: etichetta sopra, valori su 4 colonne ---------- */
+  .riepilogo .highlight { padding: 12px 10px; overflow: hidden; }
+  .riepilogo .riepilogo-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    column-gap: 6px !important;
+    row-gap: 6px !important;
+  }
+  .riepilogo .riepilogo-grid > * { grid-column: auto !important; min-width: 0; }
+  .riepilogo .riepilogo-grid > span:empty,
+  .riepilogo .riepilogo-grid > .rg-head:empty,
+  .riepilogo .riepilogo-grid > .rg-empty { display: none !important; }
+  .riepilogo .riepilogo-grid .rg-label {
+    grid-column: 1 / -1 !important;
+    white-space: normal;
+    margin-top: 4px;
+  }
+  .riepilogo .riepilogo-grid .rg-sep { grid-column: 1 / -1 !important; }
+  .riepilogo .riepilogo-grid .rg-val { font-size: 12px; padding: 4px 4px; text-overflow: clip; white-space: normal; line-height: 1.25; }
+  .riepilogo .riepilogo-grid .rg-val.big { font-size: 16px; padding: 4px 8px; }
+  /* P&L e POP: valore su 2 colonne, confronto con la scheda precedente sulle altre 2 */
+  #pnlNowTot, #pnlScadenzaTot, #popValue { grid-column: span 2 !important; }
+  .riepilogo .riepilogo-grid .rg-cmp {
+    grid-column: span 2 !important;
+    white-space: normal;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  /* Delta totale e sensibilità per punto */
+  #deltaTot { grid-column: span 2 !important; }
+  .riepilogo .riepilogo-grid .rg-wide { grid-column: span 2 !important; justify-self: stretch; white-space: normal; }
+  /* PmG, Margine, ROI */
+  #pmgValue { grid-column: span 2 !important; }
+  .riepilogo .riepilogo-grid .rg-inline { grid-column: span 2 !important; }
+  .riepilogo .riepilogo-grid .rg-inline input.rg-val { width: 100%; font-size: 16px; }
+
+  /* ---------- Grafico ---------- */
+  .chart-panel { padding: 12px 10px; }
+  .chart-controls { gap: 8px 10px; }
+  .chart-controls .ctrl-group { flex-wrap: wrap; gap: 8px; max-width: 100%; }
+  #payoffChart { height: 400px !important; aspect-ratio: auto !important; }
+}
+
+@media (max-width: 480px) {
+  .price-bar input#prezzoSpot { width: 150px; }
+  .options-card .movimenti tbody tr,
+  .options-card .movimenti tfoot tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

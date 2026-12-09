@@ -69,6 +69,21 @@ if (el('dataAnalisi')) el('dataAnalisi').addEventListener('change', () => {
 });
 
 // ============================================================
+// MOBILE: ridisegna il grafico se cambia la larghezza (rotazione, finestra)
+// ============================================================
+(function () {
+  let ultimaLarghezza = 0, t = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const svg = el('payoffChart');
+      const w = svg ? Math.round(svg.getBoundingClientRect().width) : 0;
+      if (w && w !== ultimaLarghezza) { ultimaLarghezza = w; calcolaTutto(); }
+    }, 200);
+  });
+})();
+
+// ============================================================
 // ORA ANALISI (0 DTE): segue l'orologio, aggiornata ogni minuto.
 // Modificata a mano → resta fissa (simulazione); «Adesso» torna all'orologio.
 // ============================================================
