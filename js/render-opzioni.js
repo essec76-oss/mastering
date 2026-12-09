@@ -165,6 +165,7 @@
     // (la colonna DEL è in fondo: cella vuota aggiunta dopo i totali)
     for (let i = 0; i < 9; i++) {
       const td = document.createElement('td');
+      if (i === 1) td.className = 'td-lato';
       tr.appendChild(td);
     }
     const totCells = [
@@ -277,6 +278,7 @@
       // Lato (Front / Back): fissato alla creazione, sola lettura
       const tdLato = document.createElement('td');
       tdLato.dataset.label = 'Lato';
+      tdLato.className = 'td-lato';
       const badgeLato = document.createElement('span');
       const latoOpz = (opz.lato === 'FRONT' || opz.lato === 'BACK') ? opz.lato : null;
       badgeLato.className = 'lato-badge' + (latoOpz === 'BACK' ? ' lato-back' : '');

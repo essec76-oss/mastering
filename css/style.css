@@ -1916,3 +1916,17 @@ body.modalita-locked #btnReset {
   .options-card .movimenti tbody tr,
   .options-card .movimenti tfoot tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ============================================================
+   MODALITÀ AZIONI: niente Front/Back
+   Una sola colonna «Azioni» a tutta larghezza, opzioni senza lato.
+   ============================================================ */
+body.modo-azioni #colMES,
+body.modo-azioni #colfront_2,
+body.modo-azioni #colback_2,
+body.modo-azioni #btnAddOpzioneBack,
+body.modo-azioni #colNES .scad-front-wrap,
+body.modo-azioni #roleNES,
+body.modo-azioni .options-card .th-lato,
+body.modo-azioni .options-card .td-lato { display: none !important; }
+body.modo-azioni .columns { grid-template-columns: 1fr; }
