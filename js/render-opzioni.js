@@ -161,8 +161,9 @@
     tfoot.innerHTML = '';
     const tr = document.createElement('tr');
     tr.className = 'footer-opzioni';
-    // Celle vuote prima dei totali: Nascondi, DEL, Lato, Pos, Tipo, Q.tà, Strike, Premio, Vol%, Scadenza → 10
-    for (let i = 0; i < 10; i++) {
+    // Celle vuote prima dei totali: Nascondi, Lato, Pos, Tipo, Q.tà, Strike, Premio, Vol%, Scadenza → 9
+    // (la colonna DEL è in fondo: cella vuota aggiunta dopo i totali)
+    for (let i = 0; i < 9; i++) {
       const td = document.createElement('td');
       tr.appendChild(td);
     }
@@ -196,6 +197,7 @@
       td.appendChild(val);
       tr.appendChild(td);
     });
+    tr.appendChild(document.createElement('td')); // sotto la colonna DEL
     tfoot.appendChild(tr);
   }
 
@@ -270,7 +272,7 @@
         if (!confirm('Eliminare questa riga di opzione?')) return;
         opzioniScheda.splice(idx, 1); renderOpzioni(); calcolaTutto();
       });
-      tdDel.appendChild(btnDel); tr.appendChild(tdDel);
+      tdDel.appendChild(btnDel); // aggiunta in fondo alla riga, lontano da Nascondi
 
       // Lato (Front / Back): fissato alla creazione, sola lettura
       const tdLato = document.createElement('td');
@@ -487,6 +489,9 @@
       spanDebCred.dataset.field = 'debitcredit';
       spanDebCred.style.fontVariantNumeric = 'tabular-nums';
       tdDebCred.appendChild(spanDebCred); tr.appendChild(tdDebCred);
+
+      // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
+      tr.appendChild(tdDel);
 
       tbody.appendChild(tr);
     });
