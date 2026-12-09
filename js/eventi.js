@@ -68,6 +68,40 @@ if (el('dataAnalisi')) el('dataAnalisi').addEventListener('change', () => {
   calcolaTutto();
 });
 
+// ============================================================
+// ORA ANALISI (0 DTE): segue l'orologio, aggiornata ogni minuto.
+// Modificata a mano → resta fissa (simulazione); «Adesso» torna all'orologio.
+// ============================================================
+let oraAnalisiLive = true;
+function _oraAttualeHHMM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function impostaOraAnalisiLive(attiva) {
+  oraAnalisiLive = !!attiva;
+  const btn = el('btnOraAdesso');
+  if (btn) btn.classList.toggle('on', oraAnalisiLive);
+  if (oraAnalisiLive && el('oraAnalisi')) el('oraAnalisi').value = _oraAttualeHHMM();
+}
+if (el('oraAnalisi')) {
+  impostaOraAnalisiLive(true);
+  el('oraAnalisi').addEventListener('change', () => {
+    impostaOraAnalisiLive(!el('oraAnalisi').value); // campo svuotato = torna all'orologio
+    calcolaTutto();
+  });
+  if (el('btnOraAdesso')) el('btnOraAdesso').addEventListener('click', () => {
+    impostaOraAnalisiLive(true);
+    calcolaTutto();
+  });
+  setInterval(() => {
+    if (!oraAnalisiLive) return;
+    const ora = _oraAttualeHHMM();
+    if (el('oraAnalisi').value === ora) return;
+    el('oraAnalisi').value = ora;
+    calcolaTutto(); // il tempo residuo cambia: aggiorna prezzi, greche, POP e grafico
+  }, 15000);
+}
+
 if (el('showExpiryCorrente'))   el('showExpiryCorrente').addEventListener('change',   () => redrawChartFromView());
 if (el('showNowCorrente'))      el('showNowCorrente').addEventListener('change',      () => redrawChartFromView());
 if (el('showExpiryPrecedente')) el('showExpiryPrecedente').addEventListener('change', () => redrawChartFromView());

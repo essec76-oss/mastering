@@ -35,7 +35,19 @@
       return;
     }
     ggCell.textContent = String(gg);
+    ggCell.title = '';
     ggCell.style.color = gg < 0 ? 'var(--red)' : (gg <= 7 ? 'var(--yellow)' : 'var(--muted)');
+    // 0 DTE: ore e minuti alla scadenza (16:00 New York); dopo la scadenza → rosso
+    if (gg === 0) {
+      const o = oreResidueOpzione(opz);
+      if (o) {
+        ggCell.textContent = '0 · ' + o.h + 'h' + String(o.m).padStart(2, '0');
+        ggCell.title = 'Tempo residuo alla scadenza delle 16:00 di New York (22:00 in Italia, salvo diverso ora legale)';
+      } else {
+        ggCell.textContent = '0 · scaduta';
+        ggCell.style.color = 'var(--red)';
+      }
+    }
   }
 
   // Avviso visivo: opzione Back con vol di riga mancante → campo Vol% rosso.
