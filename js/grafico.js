@@ -145,6 +145,76 @@
   }
 
   // ============================================================
+  // GRECHE DI POSIZIONE SUL GRAFICO (Now)
+  // ============================================================
+  const GRECHE_GRAFICO = [
+    { key: 'delta', chk: 'showGrecaDelta', label: 'Delta', colore: '#a78bfa' },
+    { key: 'gamma', chk: 'showGrecaGamma', label: 'Gamma', colore: '#f472b6' },
+    { key: 'vega',  chk: 'showGrecaVega',  label: 'Vega',  colore: '#2dd4bf' },
+    { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' }
+  ];
+
+  // Delta sul grafico: totale (opzioni + futures) oppure solo opzioni (menu #deltaModo)
+  function deltaSoloOpzioni() {
+    const m = el('deltaModo');
+    return !!m && m.value === 'opzioni';
+  }
+  function etichettaGreca(gr) {
+    return (gr.key === 'delta' && deltaSoloOpzioni()) ? 'Delta opz.' : gr.label;
+  }
+
+  // Greche totali della scheda con sottostante Front = S (Back = S + basis).
+  // Delta: opzioni + futures (stessa scala di deltaNettoTotale), oppure solo opzioni.
+  // Gamma / vega / theta: solo opzioni (i futures non hanno convessità né vega).
+  function grecheTotaliAt(scheda, S, rc) {
+    const mondo = mondoAttivo();
+    const basis = parseFloat(scheda.basis) || 0;
+    const r = (parseFloat(el('riskFree').value) || 0) / 100;
+    const q = (parseFloat(el('divYield') && el('divYield').value) || 0) / 100;
+    const divLotto = (mondo === 'AZIONI') ? 100 : 1;
+    const tipoRif = (mondo === 'FUT') ? tipoRiferimentoFut(scheda) : null;
+    const scala = (tipo) => {
+      if (mondo !== 'FUT' || !tipoRif || !TAGLIA_FUT[tipo]) return 1;
+      return TAGLIA_FUT[tipo] / TAGLIA_FUT[tipoRif];
+    };
+    const tot = { delta: 0, gamma: 0, vega: 0, theta: 0 };
+
+    if (!deltaSoloOpzioni()) {
+      COLONNE_FUT.forEach(col => {
+        const res = rc[col];
+        if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
+          tot.delta += (res.qtaNetta / divLotto) * scala(res.tipo);
+        }
+      });
+    }
+
+    (scheda.opzioni || []).forEach(opz => {
+      if (opz.attivo === false || opz.stato === 'CHIUSA') return;
+      if (mondoOpzione(opz) !== mondo) return;
+      const qta = opz.qta || 0;
+      if (qta === 0) return;
+      const K = parseFloat(opz.strike) || 0;
+      const spot = (opz.lato === 'BACK') ? S + basis : S;
+      const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
+      if (!(K > 0) || !(spot > 0) || T == null) return;
+      const vol = volPerOpzione(opz);
+      const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
+      const azione = (opz.strumento || 'MES') === 'AZIONI';
+      const modello = t => azione
+        ? blackScholes(spot, K, Math.max(0, t), vol, tipo, r, q)
+        : black76(spot, K, Math.max(0, t), vol, tipo, r);
+      const g = modello(T);
+      const theta = T > 0 ? modello(T - 1 / 365).price - g.price : g.theta;
+      const segno = opz.pos === 'SELL' ? -1 : 1;
+      if (isFinite(g.delta)) tot.delta += segno * qta * g.delta * scala(opz.strumento || 'MES');
+      if (isFinite(g.gamma)) tot.gamma += segno * qta * g.gamma;
+      if (isFinite(g.vega))  tot.vega  += segno * qta * g.vega;
+      if (isFinite(theta))   tot.theta += segno * qta * theta;
+    });
+    return tot;
+  }
+
+  // ============================================================
   // DELTA NETTO (v28)
   // ============================================================
   // Mondo FUT: delta nell'unità del contratto di taglia maggiore della scheda
@@ -419,7 +489,8 @@ let rotellaZoomAttiva = false;
         ruolo: 'precedente',
         colore: COLORE_PRECEDENTE,
         pts: buildPayoffPoints(prec, minS, maxS, rc),
-        rc
+        rc,
+        scheda: prec
       });
     }
     const att = schedaAttiva();
@@ -429,7 +500,8 @@ let rotellaZoomAttiva = false;
       ruolo: 'corrente',
       colore: COLORE_CORRENTE,
       pts: buildPayoffPoints(att, minS, maxS, rc),
-      rc
+      rc,
+      scheda: att
     });
     return sets;
   }
@@ -872,13 +944,26 @@ let rotellaZoomAttiva = false;
       if (vis.precedente.expiry) ys = ys.concat(precedente.pts.map(p => p.pnlExpiry));
       if (vis.precedente.now)    ys = ys.concat(precedente.pts.map(p => p.pnlNow));
     }
+    const payoffVisibile = ys.length > 0;
+    if (!ys.length) ys = [0];
+
+    // Greche di posizione (scheda corrente, Now) calcolate una volta sola:
+    // servono per l'asse (payoff nascosto), per le curve e per il tooltip.
+    const grecheAttive = GRECHE_GRAFICO.filter(g => el(g.chk) && el(g.chk).checked);
+    const gtot = (grecheAttive.length && corrente.scheda && corrente.rc)
+      ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null;
+    // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
+    // Payoff visibile (o più greche insieme): scala adattata al payoff come prima.
+    const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
+    const asseYNascosto = !!gtot && !payoffVisibile && grecheAttive.length > 1;
+    if (grecaSolaReale) ys = gtot.map(g => g[grecheAttive[0].key]).filter(v => isFinite(v));
     if (!ys.length) ys = [0];
 
     const xMin = Math.min(...xs), xMax = Math.max(...xs);
     let yMin = Math.min(0, ...ys), yMax = Math.max(0, ...ys);
-    const yPad = (yMax - yMin) * 0.10 || 10;
+    const yPad = (yMax - yMin) * 0.10 || (grecaSolaReale ? 1 : 10);
     yMin -= yPad; yMax += yPad;
-    if (yMax - yMin < 20) { yMin = -10; yMax = 10; }
+    if (!grecaSolaReale && yMax - yMin < 20) { yMin = -10; yMax = 10; }
 
     const xPix = x => padL + ((x - xMin) / (xMax - xMin || 1)) * plotW;
     const yPix = y => padT + (1 - (y - yMin) / (yMax - yMin || 1)) * plotH;
@@ -894,9 +979,11 @@ let rotellaZoomAttiva = false;
       const py = yPix(y);
       svgContent += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#2a2f3a" stroke-dasharray="3,3"/>`;
       // Su mobile scala compatta (es. -4,7k) per lasciare più spazio al grafico
-      const yTxt = (stretto && Math.abs(y) >= 1000)
+      const decY = (grecaSolaReale && (yMax - yMin) < 20)
+        ? Math.min(8, Math.max(0, Math.ceil(-Math.log10((yMax - yMin) / nGridY)) + 1)) : 0;
+      const yTxt = asseYNascosto ? '' : ((stretto && Math.abs(y) >= 1000)
         ? (y / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k'
-        : y.toFixed(0);
+        : y.toFixed(decY));
       svgContent += `<text x="${padL - (stretto ? 4 : 6)}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
     }
 
@@ -960,6 +1047,27 @@ let rotellaZoomAttiva = false;
       const dashCorrente = precedente ? '' : ' stroke-dasharray="5,4"';
       svgContent += `<path d="${pathFrom(corrente.pts, 'pnlNow')}" fill="none" stroke="${corrente.colore}" stroke-width="1.2"${dashCorrente} opacity="0.85"/>`;
     }
+    // Greche di posizione (scheda corrente, Now): stesso riquadro del payoff.
+    // Lo zero di ogni greca coincide con lo zero del P&L; la scala è adattata
+    // (solo graficamente) per riempire l'80% dello spazio disponibile sopra/sotto lo zero.
+    const grecheK = {};
+    if (gtot) {
+      grecheAttive.forEach(gr => {
+        const vals = gtot.map(g => g[gr.key]);
+        const gMax = Math.max(0, ...vals), gMin = Math.min(0, ...vals);
+        if (!(gMax > 0 || gMin < 0)) return; // greca nulla: niente da disegnare
+        const kUp = gMax > 0 ? (yMax * 0.8) / gMax : Infinity;
+        const kDn = gMin < 0 ? (-yMin * 0.8) / (-gMin) : Infinity;
+        const k = grecaSolaReale ? 1 : Math.min(kUp, kDn);
+        if (!isFinite(k)) return;
+        grecheK[gr.key] = k;
+        const d = corrente.pts.map((p, i) =>
+          `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(vals[i] * k).toFixed(1)}`).join(' ');
+        svgContent += `<path d="${d}" fill="none" stroke="${gr.colore}" stroke-width="1.6" stroke-linejoin="round" opacity="0.95"/>`;
+        const ly = Math.min(H - padB - 4, Math.max(padT + 10, yPix(vals[vals.length - 1] * k) - 5));
+        svgContent += `<text x="${W - padR - 4}" y="${ly}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${etichettaGreca(gr)}</text>`;
+      });
+    }
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
     if (showBEFlag) breakevens.forEach((be) => {
       if (be < xMin || be > xMax) return;
@@ -1000,7 +1108,8 @@ let rotellaZoomAttiva = false;
       nomeCorrente: corrente.nome,
       nomePrecedente: precedente ? precedente.nome : null,
       vis,
-      activeColor: corrente.colore
+      activeColor: corrente.colore,
+      greche: gtot ? { attive: grecheAttive.filter(g => grecheK[g.key] != null), valori: gtot, k: grecheK } : null
     };
 
     bindChartHover();
@@ -1122,11 +1231,30 @@ let rotellaZoomAttiva = false;
       }
     }
 
+    // Greche accese: valore reale (non scalato) al prezzo del cursore
+    const gh = chartGeom.greche;
+    let refYGreca = null;
+    if (gh && gh.attive.length) {
+      const iG = ptsCorrente.indexOf(nearestC);
+      const vG = iG >= 0 ? gh.valori[iG] : null;
+      if (vG) {
+        gh.attive.forEach(gr => {
+          const v = vG[gr.key];
+          if (!isFinite(v)) return;
+          const txt = (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${etichettaGreca(gr)}  ${txt}` });
+          if (refYGreca === null) refYGreca = yPix(v * gh.k[gr.key]);
+        });
+      }
+    }
+
     const boxW = 210;
     const boxH = 8 + righe.length * 15;
     let boxX = px + 12;
     if (boxX + boxW > W - padR) boxX = px - boxW - 12;
-    const refY = vis.corrente.expiry ? yPix(nearestC.pnlExpiry) : yPix(nearestC.pnlNow);
+    const refY = (vis.corrente.expiry || vis.corrente.now)
+      ? (vis.corrente.expiry ? yPix(nearestC.pnlExpiry) : yPix(nearestC.pnlNow))
+      : (refYGreca !== null ? refYGreca : yPix(0));
     let boxY = Math.max(padT + 4, Math.min(refY - boxH - 8, H - padB - boxH - 4));
 
     box.setAttribute('x', boxX);
@@ -1172,6 +1300,7 @@ let rotellaZoomAttiva = false;
         t.textContent = r.testo.replace(/^[●○]\s*/, '');
         if (r.tipo === 'prezzo') t.setAttribute('fill', '#a8b0c0');
         else if (r.tipo === 'corrente') t.setAttribute('fill', chartGeom.activeColor);
+        else if (r.tipo === 'greca') t.setAttribute('fill', r.colore);
         else t.setAttribute('fill', '#fb923c');
         layer.appendChild(t);
       }

@@ -640,6 +640,14 @@
       <option value="9">9° SD</option>
       <option value="10">10° SD</option>
     </select>
+    <label class="toggle-pill" title="Mostra/nascondi il delta totale della posizione (opzioni + futures), curva in scala adattata al payoff"><input type="checkbox" id="showGrecaDelta"> <span style="color:#a78bfa">●</span> Delta</label>
+    <label class="toggle-pill" title="Mostra/nascondi il gamma totale delle opzioni, curva in scala adattata al payoff"><input type="checkbox" id="showGrecaGamma"> <span style="color:#f472b6">●</span> Gamma</label>
+    <label class="toggle-pill" title="Mostra/nascondi il vega totale delle opzioni, curva in scala adattata al payoff"><input type="checkbox" id="showGrecaVega"> <span style="color:#2dd4bf">●</span> Vega</label>
+    <label class="toggle-pill" title="Mostra/nascondi il theta totale delle opzioni, curva in scala adattata al payoff"><input type="checkbox" id="showGrecaTheta"> <span style="color:#a3e635">●</span> Theta</label>
+    <select id="deltaModo" class="small" style="width:auto;padding:2px 4px;font-size:11px;" title="Delta sul grafico: totale (opzioni + futures/sottostante) oppure solo delle opzioni">
+      <option value="totale" selected>Δ totale (opz.+fut.)</option>
+      <option value="opzioni">Δ solo opzioni</option>
+    </select>
   </div>
   <div class="chart-controls" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
     <span style="display:inline-flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;">
