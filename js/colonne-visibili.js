@@ -110,16 +110,9 @@
   function controllaVolBack() {
     const s = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
     const inp = el('volAtmBack');
-    const card = document.querySelector('.options-card');
-    if (!s || !inp || !card) return;
-    let box = el('avvisoVolBack');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'avvisoVolBack';
-      box.className = 'avviso-vol-back';
-      const head = card.querySelector('.options-header');
-      if (head && head.nextSibling) card.insertBefore(box, head.nextSibling); else card.prepend(box);
-    }
+    if (!s || !inp) return;
+    const box = el('avvisoVolBack');
+    if (!box) return;
     const haBack = stato.modalita !== 'azioni' && (s.opzioni || [])
       .some(o => o && o.lato === 'BACK' && o.stato !== 'CHIUSA');
     const manca = haBack && String(inp.value).trim() === '';
@@ -131,7 +124,7 @@
 
   function disegnaMenu() {
     const s = schedaAttiva();
-    const menu = el('colonneMenu');
+    const menu = el('colonneVoci');
     const vis = mappa(s);
     menu.innerHTML = '';
     disponibili().forEach(col => {
@@ -156,15 +149,12 @@
       });
       menu.appendChild(b);
     });
-    const avviso = document.createElement('div');
-    avviso.id = 'colonneAvviso';
-    avviso.className = 'colonne-avviso';
-    menu.appendChild(avviso);
   }
 
   function apriMenu() {
     el('colonneMenu').hidden = false;
     el('btnColonne').setAttribute('aria-expanded', 'true');
+    el('colonneAvviso').textContent = '';
     disegnaMenu();
   }
   function chiudiMenu() {

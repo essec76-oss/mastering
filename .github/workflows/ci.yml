@@ -176,7 +176,7 @@ jobs:
 
       - name: index.html carica i 14 moduli nell'ordine corretto
         run: |
-          expected='js/config.js js/matematica.js js/futures.js js/opzioni.js js/render-futures.js js/render-opzioni.js js/grafico.js js/calcola-tutto.js js/schede.js js/storage.js js/parametri-scheda.js js/eventi.js js/main.js'
+          expected='js/config.js js/matematica.js js/futures.js js/opzioni.js js/render-futures.js js/render-opzioni.js js/grafico.js js/calcola-tutto.js js/schede.js js/storage.js js/parametri-scheda.js js/eventi.js js/colonne-visibili.js js/main.js'
           actual=$(grep -o 'src="js/[^"]*"' index.html | sed 's/^src="//;s/"$//' | tr '\n' ' ' | sed 's/ $//')
           if [ "$actual" != "$expected" ]; then
             echo '::error::Ordine script in index.html non corretto'

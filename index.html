@@ -170,7 +170,10 @@
 </div>
 <div class="colonne-bar" id="colonneBar" hidden>
   <button type="button" class="toggle-pill" id="btnColonne" aria-haspopup="true" aria-expanded="false" title="Scegli quali colonne futures mostrare (solo visualizzazione)">Colonne <span id="colonneConta">—</span> ▾</button>
-  <div class="colonne-menu" id="colonneMenu" role="menu" hidden></div>
+  <div class="colonne-menu" id="colonneMenu" role="menu" hidden>
+    <div id="colonneVoci" class="colonne-voci"></div>
+    <div id="colonneAvviso" class="colonne-avviso"></div>
+  </div>
 </div>
 <div class="columns">
   <div class="column" id="colNES">
@@ -499,6 +502,7 @@
       </select>
     </div>
   </div>
+  <div id="avvisoVolBack" class="avviso-vol-back"></div>
   <div class="movimenti">
     <div class="table-scroll">
     <table>
