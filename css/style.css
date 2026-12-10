@@ -1959,3 +1959,7 @@ body.modo-azioni .columns { grid-template-columns: 1fr; }
 .column.col-nascosta { display: none !important; }
 .columns.una-colonna { grid-template-columns: 1fr; }
 .columns.nessuna-colonna { display: none; }
+.colonne-voce.non-apribile { opacity: .45; cursor: not-allowed; }
+.avviso-vol-back { margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
+  color: var(--yellow); background: var(--yellow-soft); border: 1px solid rgba(241,196,15,.35); }
+.avviso-vol-back:empty { display: none; }

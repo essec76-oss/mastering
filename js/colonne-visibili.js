@@ -7,6 +7,9 @@
 //   il suo P&L entra nei totali. Per toglierla: P&L in cash e righe cancellate.
 // - Il Back è bloccato anche se ci sono opzioni Back o righe nel Back 2,
 //   perché nel suo header ci sono basis e vol ATM back.
+// - Sequenza: Front 2 si apre solo con Front visibile, Back 2 solo con Back;
+//   Front e Back non si nascondono mentre Front 2 / Back 2 sono visibili.
+// - Avviso se ci sono opzioni Back aperte e la Vol ATM back è vuota.
 // - La scelta è salvata nella scheda (scheda.colonneVisibili); le comparazioni
 //   la ereditano dalla scheda di partenza.
 (function () {
@@ -26,14 +29,33 @@
 
   function righe(s, col) { return (s && Array.isArray(s[col])) ? s[col].length : 0; }
 
+  const SECONDA = { NES: 'front_2', MES: 'back_2' };   // colonna «2» di ciascuna
+  const PRIMA = { front_2: 'NES', back_2: 'MES' };     // prerequisito di ciascuna «2»
+
+  // La colonna «2» è visibile (righe oppure accesa e disponibile)?
+  function secondaVisibile(s, col2) {
+    if (righe(s, col2) > 0) return true;
+    return disponibili().includes(col2) && !!mappa(s)[col2];
+  }
+
   // Motivo del blocco (stringa) oppure null se la colonna si può nascondere
   function motivoBlocco(s, col) {
     if (righe(s, col) > 0) return nomeDi(col) + ' ha posizioni: porta il P&L in cash e cancella le righe per nasconderla';
-    if (col === 'MES') {
-      if ((s.opzioni || []).some(o => o && o.lato === 'BACK')) return 'Back serve alle opzioni Back (basis e vol ATM back)';
-      if (righe(s, 'back_2') > 0) return 'Back serve al Back 2 (basis e vol ATM back)';
+    if (col === 'MES' && (s.opzioni || []).some(o => o && o.lato === 'BACK')) {
+      return 'Back serve alle opzioni Back (basis e vol ATM back)';
+    }
+    if (SECONDA[col] && secondaVisibile(s, SECONDA[col])) {
+      return nomeDi(col) + ' serve a ' + nomeDi(SECONDA[col]) + ': nascondi prima ' + nomeDi(SECONDA[col]);
     }
     return null;
+  }
+
+  // Front 2 / Back 2 si accendono solo se Front / Back sono visibili
+  function motivoNonApribile(s, col) {
+    const base = PRIMA[col];
+    if (!base) return null;
+    const baseVisibile = !!motivoBlocco(s, base) || mappa(s)[base];
+    return baseVisibile ? null : 'Mostra prima ' + nomeDi(base) + ': ' + nomeDi(col) + ' si apre solo dopo';
   }
 
   // Valore iniziale per strategie senza scelta salvata:
@@ -84,6 +106,29 @@
     if (!el('colonneMenu').hidden) disegnaMenu();
   }
 
+  // Opzioni Back aperte con Vol ATM back vuota: bordo rosso e messaggio
+  function controllaVolBack() {
+    const s = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
+    const inp = el('volAtmBack');
+    const card = document.querySelector('.options-card');
+    if (!s || !inp || !card) return;
+    let box = el('avvisoVolBack');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'avvisoVolBack';
+      box.className = 'avviso-vol-back';
+      const head = card.querySelector('.options-header');
+      if (head && head.nextSibling) card.insertBefore(box, head.nextSibling); else card.prepend(box);
+    }
+    const haBack = stato.modalita !== 'azioni' && (s.opzioni || [])
+      .some(o => o && o.lato === 'BACK' && o.stato !== 'CHIUSA');
+    const manca = haBack && String(inp.value).trim() === '';
+    inp.classList.toggle('input-warning', manca);
+    box.textContent = manca
+      ? '⚠ Ci sono opzioni Back ma la Vol ATM back è vuota: inseriscila nell\'header Back, altrimenti il calcolo usa vol 0 dove la riga non ha una vol propria'
+      : '';
+  }
+
   function disegnaMenu() {
     const s = schedaAttiva();
     const menu = el('colonneMenu');
@@ -92,18 +137,19 @@
     disponibili().forEach(col => {
       const motivo = motivoBlocco(s, col);
       const on = !!motivo || vis[col];
+      const nonApribile = on ? null : motivoNonApribile(s, col);
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'colonne-voce' + (on ? ' on' : '') + (motivo ? ' bloccata' : '')
+      b.className = 'colonne-voce' + (on ? ' on' : '') + (motivo ? ' bloccata' : '') + (nonApribile ? ' non-apribile' : '')
         + ((col === 'MES' || col === 'back_2') ? ' voce-back' : '');
       b.setAttribute('role', 'menuitemcheckbox');
       b.setAttribute('aria-checked', on ? 'true' : 'false');
       const icona = motivo ? '🔒' : (on ? '✓' : '');
       b.innerHTML = '<span class="cv-icona">' + icona + '</span><span>' + nomeDi(col) + '</span>';
-      if (motivo) b.title = motivo;
+      if (motivo || nonApribile) b.title = motivo || nonApribile;
       b.addEventListener('click', ev => {
         ev.stopPropagation();
-        if (motivo) { el('colonneAvviso').textContent = motivo; return; }
+        if (motivo || nonApribile) { el('colonneAvviso').textContent = motivo || nonApribile; return; }
         vis[col] = !vis[col];
         el('colonneAvviso').textContent = '';
         aggiorna();
@@ -144,6 +190,7 @@
     window.calcolaTutto = function () {
       const r = _ct.apply(this, arguments);
       try { aggiorna(); } catch (e) { console.error('colonne-visibili', e); }
+      try { controllaVolBack(); } catch (e) { console.error('avviso vol back', e); }
       return r;
     };
   }
