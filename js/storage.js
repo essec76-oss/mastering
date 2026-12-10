@@ -588,7 +588,9 @@ function migraScheda(s) {
     comprimiChiusefront_2: !!s.comprimiChiusefront_2,
     comprimiApertefront_2: !!s.comprimiApertefront_2,
     comprimiChiuseback_2: !!s.comprimiChiuseback_2,
-    comprimiAperteback_2: !!s.comprimiAperteback_2
+    comprimiAperteback_2: !!s.comprimiAperteback_2,
+    // colonne futures da mostrare (solo visualizzazione); assente = valori predefiniti
+    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null
   };
 }
 // v30 — Migrazione movimento:

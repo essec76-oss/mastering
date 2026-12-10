@@ -1930,3 +1930,42 @@ body.modo-azioni #roleNES,
 body.modo-azioni .options-card .th-lato,
 body.modo-azioni .options-card .td-lato { display: none !important; }
 body.modo-azioni .columns { grid-template-columns: 1fr; }
+
+/* ============================================================
+   PULSANTE «COLONNE n/m ▾» — scelta delle colonne futures visibili
+   ============================================================ */
+.colonne-bar { position: relative; display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.colonne-bar[hidden], .colonne-menu[hidden] { display: none !important; }
+#btnColonne #colonneConta { font-variant-numeric: tabular-nums; }
+.colonne-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 50;
+  min-width: 190px; padding: 6px;
+  background: var(--panel-2); border: 1px solid var(--border-strong);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.colonne-voce {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font-size: 13px; text-align: left; cursor: pointer;
+}
+.colonne-voce:hover { background: var(--panel-3); }
+.colonne-voce.on { color: var(--accent); }
+.colonne-voce.on.voce-back { color: var(--purple); }
+.colonne-voce.bloccata { cursor: not-allowed; }
+.colonne-voce .cv-icona { width: 16px; text-align: center; font-size: 12px; }
+.colonne-avviso { font-size: 11px; line-height: 1.4; color: var(--yellow); padding: 4px 10px 2px; }
+.colonne-avviso:empty { display: none; }
+.column.col-nascosta { display: none !important; }
+.columns.una-colonna { grid-template-columns: 1fr; }
+.columns.nessuna-colonna { display: none; }
+.colonne-voce.non-apribile { opacity: .45; cursor: not-allowed; }
+.avviso-vol-back { margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
+  color: var(--yellow); background: var(--yellow-soft); border: 1px solid rgba(241,196,15,.35); }
+.avviso-vol-back:empty { display: none; }
+
+/* Vol ATM e Vol ATM back impilate nella barra parametri */
+.price-bar .vol-stack { display: flex; flex-direction: column; gap: 6px; }
+.price-bar .vol-stack .param-group { justify-content: space-between; }
+body.modo-azioni #volAtmBackGroup { display: none; }
+.colonne-voci { display: flex; flex-direction: column; gap: 2px; }

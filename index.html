@@ -130,9 +130,15 @@
     <span class="label">Vol. storica %</span>
     <input type="number" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica: riferimento visivo inserito manualmente, per ora non entra nei calcoli">
   </div>
-  <div class="param-group">
-    <span class="label">Vol ATM %</span>
-    <input type="number" id="volAtm" class="small" value="" step="0.1" title="Volatilità ATM per POP, bande ±1σ/±2σ del grafico, curve Now e distanza σ dei breakeven">
+  <div class="vol-stack">
+    <div class="param-group">
+      <span class="label">Vol ATM %</span>
+      <input type="number" id="volAtm" class="small" value="" step="0.1" title="Volatilità ATM per POP, bande ±1σ/±2σ del grafico, curve Now e distanza σ dei breakeven">
+    </div>
+    <div class="param-group" id="volAtmBackGroup" title="Volatilità ATM del Back, letta dalla piattaforma. Usata come fallback per le opzioni Back senza vol di riga e per le bande/riferimenti Back.">
+      <span class="label">Vol ATM back %</span>
+      <input type="number" id="volAtmBack" class="small" value="" step="0.1" min="0" placeholder="—">
+    </div>
   </div>
   <div class="param-group">
     <span class="label">Risk-free %</span>
@@ -160,6 +166,13 @@
       <input type="time" id="oraAnalisi" class="small" style="width:100px;" title="Ora di riferimento per il tempo residuo delle opzioni (scadenza alle 16:00 di New York). Segue l'orologio; se la modifichi simuli un'altra ora. «Adesso» torna all'orologio.">
       <button type="button" class="btn ora-live" id="btnOraAdesso" style="padding:4px 8px;font-size:11px;" title="Torna all'ora attuale, aggiornata ogni minuto">● Adesso</button>
     </div>
+  </div>
+</div>
+<div class="colonne-bar" id="colonneBar" hidden>
+  <button type="button" class="toggle-pill" id="btnColonne" aria-haspopup="true" aria-expanded="false" title="Scegli quali colonne futures mostrare (solo visualizzazione)">Colonne <span id="colonneConta">—</span> ▾</button>
+  <div class="colonne-menu" id="colonneMenu" role="menu" hidden>
+    <div id="colonneVoci" class="colonne-voci"></div>
+    <div id="colonneAvviso" class="colonne-avviso"></div>
   </div>
 </div>
 <div class="columns">
@@ -260,10 +273,6 @@
         <div class="basis-wrap" title="Differenza di prezzo tra Back e Front (contango/backwardation). Prezzo Back = Prezzo Front + Basis.">
           <span class="basis-label">Basis</span>
           <input type="number" id="basisInput" class="basis-input" value="0" step="0.25" placeholder="0">
-        </div>
-        <div class="basis-wrap" title="Volatilità ATM del Back, letta dalla piattaforma. Usata come fallback per le opzioni Back senza vol di riga e per le bande/riferimenti Back.">
-          <span class="basis-label">Vol ATM %</span>
-          <input type="number" id="volAtmBack" class="basis-input" value="" step="0.1" min="0" placeholder="—">
         </div>
         <div class="toggle-front-back" id="toggleFrontBackWrap" title="Solo visuale: Front mostra i prezzi del Front anche sul Back; Back mostra i prezzi reali (Front + Basis). Per inserire posizioni sul Back il toggle deve essere su Back.">
           <span class="tfb-side" id="tfbFront">Front</span>
@@ -493,6 +502,7 @@
       </select>
     </div>
   </div>
+  <div id="avvisoVolBack" class="avviso-vol-back"></div>
   <div class="movimenti">
     <div class="table-scroll">
     <table>
@@ -664,6 +674,7 @@
 <script src="js/storage.js"></script>
 <script src="js/parametri-scheda.js"></script>
 <script src="js/eventi.js"></script>
+<script src="js/colonne-visibili.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),
