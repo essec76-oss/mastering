@@ -10,11 +10,11 @@
 
   function formatGreek(v, digits = 3) {
     if (!isFinite(v)) return '—';
-    return v.toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
   function formatGreekAuto(v, minDig, maxDig) {
     if (!isFinite(v)) return '—';
-    return v.toLocaleString('it-IT', { minimumFractionDigits: minDig, maximumFractionDigits: maxDig });
+    return v.toLocaleString('en-US', { minimumFractionDigits: minDig, maximumFractionDigits: maxDig });
   }
 
   function premioEffettivo(opz) {
@@ -70,7 +70,7 @@
       const cell = tr.querySelector(`[data-field="${f}"]`);
       if (!cell) return;
       if (p === null || !isFinite(p)) { cell.textContent = '—'; return; }
-      cell.textContent = (p * 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+      cell.textContent = (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
     };
 
     // CHIUSA: nasconde i valori calcolati.
@@ -222,7 +222,7 @@
     if (tot.pop === null || !isFinite(tot.pop)) {
       set('pop', '—');
     } else {
-      set('pop', (tot.pop * 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%',
+      set('pop', (tot.pop * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%',
           tot.pop >= 0.5 ? 'green' : 'red');
     }
     set('pnlScad', formatEuro(tot.pnlScad), tot.pnlScad >= 0 ? 'green' : 'red');

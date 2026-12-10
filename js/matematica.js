@@ -171,7 +171,7 @@
       if (wrap) wrap.innerHTML = '';
       return;
     }
-    e.textContent = (pop * 100).toLocaleString('it-IT', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + '%';
+    e.textContent = (pop * 100).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + '%';
     e.style.color = pop >= 0.5 ? 'var(--green)' : 'var(--red)';
 
     // Etichette per zona di profitto (come nel calcolatore di riferimento)
@@ -180,7 +180,7 @@
       wrap.innerHTML = '';
       return;
     }
-    const fmtPct = p => (p * 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    const fmtPct = p => (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
     const fmtBound = v => (!isFinite(v) || v === Infinity) ? '+∞' : (v <= 0 ? '0' : v.toFixed(0));
     // Zone in profitto con descrizione chiara del significato
     const profitZones = zones.filter(z => z.profitable);
@@ -408,7 +408,7 @@
     const sig = sigmaDistanceOpzione(opz);
     if (sig === null) { sCell.textContent = ''; return; }
     const sign = sig >= 0 ? '+' : '−';
-    sCell.textContent = sign + Math.abs(sig).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'σ';
+    sCell.textContent = sign + Math.abs(sig).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'σ';
   }
 
   function black76(F, K, T, sigma, type, r) {
@@ -543,9 +543,9 @@
 
   function formatEuro(v) {
     if (!isFinite(v)) return '—';
-    return v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function formatPrezzo(v) {
     if (!isFinite(v)) return '—';
-    return v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }

@@ -207,7 +207,7 @@ function aggiornaSBack() {
     return;
   }
   const sBack = spot + basis;
-  out.textContent = sBack.toLocaleString('it-IT', {
+  out.textContent = sBack.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });

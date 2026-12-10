@@ -125,32 +125,32 @@
 </div>
 <div class="price-bar">
   <span class="label">Prezzo Spot</span>
-  <input type="number" id="prezzoSpot" value="7700" step="0.25">
+  <input type="number" lang="en-US" id="prezzoSpot" value="7700" step="0.25">
   <div class="param-group">
     <span class="label">Vol. storica %</span>
-    <input type="number" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica: riferimento visivo inserito manualmente, per ora non entra nei calcoli">
+    <input type="number" lang="en-US" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica: riferimento visivo inserito manualmente, per ora non entra nei calcoli">
   </div>
   <div class="vol-stack">
     <div class="param-group">
       <span class="label">Vol ATM %</span>
-      <input type="number" id="volAtm" class="small" value="" step="0.1" title="Volatilità ATM per POP, bande ±1σ/±2σ del grafico, curve Now e distanza σ dei breakeven">
+      <input type="number" lang="en-US" id="volAtm" class="small" value="" step="0.1" title="Volatilità ATM per POP, bande ±1σ/±2σ del grafico, curve Now e distanza σ dei breakeven">
     </div>
     <div class="param-group" id="volAtmBackGroup" title="Volatilità ATM del Back, letta dalla piattaforma. Usata come fallback per le opzioni Back senza vol di riga e per le bande/riferimenti Back.">
       <span class="label">Vol ATM back %</span>
-      <input type="number" id="volAtmBack" class="small" value="" step="0.1" min="0" placeholder="—">
+      <input type="number" lang="en-US" id="volAtmBack" class="small" value="" step="0.1" min="0" placeholder="—">
     </div>
   </div>
   <div class="param-group">
     <span class="label">Risk-free %</span>
-    <input type="number" id="riskFree" class="small" value="" step="0.1">
+    <input type="number" lang="en-US" id="riskFree" class="small" value="" step="0.1">
   </div>
   <div class="param-group">
     <span class="label">Cash €</span>
-    <input type="number" id="cash" class="small" value="0" step="0.01" style="width:110px;" title="Incassi annotati manualmente: premi incassati a scadenza, P&L realizzati fuori dal tool. Entra nel TOTALE FUTURES TWS, nei totali PL NOW / A SCADENZA e nel grafico payoff.">
+    <input type="number" lang="en-US" id="cash" class="small" value="0" step="0.01" style="width:110px;" title="Incassi annotati manualmente: premi incassati a scadenza, P&L realizzati fuori dal tool. Entra nel TOTALE FUTURES TWS, nei totali PL NOW / A SCADENZA e nel grafico payoff.">
   </div>
   <div class="param-group">
     <span class="label">Div %</span>
-    <input type="number" id="divYield" class="small" value="0" step="0.1" title="Dividendo annuo % (continuo): usato da Black-Scholes per opzioni AZIONI. Per MES/ES (Black-76) non si applica.">
+    <input type="number" lang="en-US" id="divYield" class="small" value="0" step="0.1" title="Dividendo annuo % (continuo): usato da Black-Scholes per opzioni AZIONI. Per MES/ES (Black-76) non si applica.">
   </div>
   <div class="param-group dates-pair" style="display:flex; align-items:center; gap:16px; flex-wrap:nowrap;">
     <div class="param-group">
@@ -239,11 +239,11 @@
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
-            <span class="value" id="plPosizioneNES" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plPosizioneNES" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
-            <span class="value" id="plNonRlzdNES" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plNonRlzdNES" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item cf-pnl">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
@@ -272,7 +272,7 @@
       <div class="col-header-row col-header-row-controls">
         <div class="basis-wrap" title="Differenza di prezzo tra Back e Front (contango/backwardation). Prezzo Back = Prezzo Front + Basis.">
           <span class="basis-label">Basis</span>
-          <input type="number" id="basisInput" class="basis-input" value="0" step="0.25" placeholder="0">
+          <input type="number" lang="en-US" id="basisInput" class="basis-input" value="0" step="0.25" placeholder="0">
         </div>
         <div class="toggle-front-back" id="toggleFrontBackWrap" title="Solo visuale: Front mostra i prezzi del Front anche sul Back; Back mostra i prezzi reali (Front + Basis). Per inserire posizioni sul Back il toggle deve essere su Back.">
           <span class="tfb-side" id="tfbFront">Front</span>
@@ -328,11 +328,11 @@
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
-            <span class="value" id="plPosizioneMES" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plPosizioneMES" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
-            <span class="value" id="plNonRlzdMES" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plNonRlzdMES" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item cf-pnl">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
@@ -402,11 +402,11 @@
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
-            <span class="value" id="plPosizionefront_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plPosizionefront_2" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
-            <span class="value" id="plNonRlzdfront_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plNonRlzdfront_2" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item cf-pnl">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
@@ -475,11 +475,11 @@
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L POSIZIONE</span>
-            <span class="value" id="plPosizioneback_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plPosizioneback_2" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L NON RLZD</span>
-            <span class="value" id="plNonRlzdback_2" style="color:#f1c40f; font-weight:bold;">0,00</span>
+            <span class="value" id="plNonRlzdback_2" style="font-weight:bold;">0,00</span>
           </div>
           <div class="cf-item cf-pnl">
             <span class="label" style="color:var(--muted); font-size:10px;">P&L RLZD</span>
@@ -591,7 +591,7 @@
       <strong id="pmgValue" class="rg-val" style="grid-column:2;" title="Profitto medio giornaliero (PL a scadenza / giorni totali)">—</strong>
       <span class="rg-inline" style="grid-column:3;" title="Margine impiegato nell'operazione (lo digiti tu)">
         <span class="rg-mini">Margine</span>
-        <input type="number" id="margineInput" class="rg-val" step="1" min="0" placeholder="—" title="Inserisci il margine in uso per l'operazione">
+        <input type="number" lang="en-US" id="margineInput" class="rg-val" step="1" min="0" placeholder="—" title="Inserisci il margine in uso per l'operazione">
       </span>
       <span class="rg-inline" style="grid-column:4;" title="ROI = (PL a scadenza ÷ Margine) × 100">
         <span class="rg-mini">ROI</span>

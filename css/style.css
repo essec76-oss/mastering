@@ -1163,6 +1163,7 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
 .col-footer .value.green { color: var(--green); }
 .col-footer .value.red { color: var(--red); }
 .col-footer .value.muted { color: var(--muted); }
+.col-footer .value.yellow { color: var(--yellow); }
 
 .delta-tot { display: none; }
 
@@ -1964,8 +1965,7 @@ body.modo-azioni .columns { grid-template-columns: 1fr; }
   color: var(--yellow); background: var(--yellow-soft); border: 1px solid rgba(241,196,15,.35); }
 .avviso-vol-back:empty { display: none; }
 
-/* Vol ATM e Vol ATM back impilate nella barra parametri */
-.price-bar .vol-stack { display: flex; flex-direction: column; gap: 6px; }
-.price-bar .vol-stack .param-group { justify-content: space-between; }
+/* Vol ATM e Vol ATM back affiancate in linea nella barra parametri */
+.price-bar .vol-stack { display: flex; flex-direction: row; align-items: center; gap: 16px; flex-wrap: nowrap; }
 body.modo-azioni #volAtmBackGroup { display: none; }
 .colonne-voci { display: flex; flex-direction: column; gap: 2px; }

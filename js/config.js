@@ -12,6 +12,19 @@
 //   relativi moltiplicatori. Lo stesso moltiplicatore è replicato per le
 //   opzioni, così il cambio ticker non genera "NaN".
 
+// Notazione anglosassone: i campi numerici (anche quelli creati dinamicamente)
+// ricevono lang="en-US" così il separatore decimale è il punto (es. 20.5).
+(function () {
+  function applica(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.matches && root.matches('input[type="number"]')) root.lang = 'en-US';
+    root.querySelectorAll('input[type="number"]').forEach(function (i) { i.lang = 'en-US'; });
+  }
+  new MutationObserver(function (muts) {
+    muts.forEach(function (m) { m.addedNodes.forEach(applica); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 // Moltiplicatori futures
 const MOLTIPLICATORI = {
   // Indici
