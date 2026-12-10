@@ -154,8 +154,17 @@
     { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' }
   ];
 
+  // Delta sul grafico: totale (opzioni + futures) oppure solo opzioni (menu #deltaModo)
+  function deltaSoloOpzioni() {
+    const m = el('deltaModo');
+    return !!m && m.value === 'opzioni';
+  }
+  function etichettaGreca(gr) {
+    return (gr.key === 'delta' && deltaSoloOpzioni()) ? 'Delta opz.' : gr.label;
+  }
+
   // Greche totali della scheda con sottostante Front = S (Back = S + basis).
-  // Delta: opzioni + futures (stessa scala di deltaNettoTotale).
+  // Delta: opzioni + futures (stessa scala di deltaNettoTotale), oppure solo opzioni.
   // Gamma / vega / theta: solo opzioni (i futures non hanno convessità né vega).
   function grecheTotaliAt(scheda, S, rc) {
     const mondo = mondoAttivo();
@@ -170,12 +179,14 @@
     };
     const tot = { delta: 0, gamma: 0, vega: 0, theta: 0 };
 
-    COLONNE_FUT.forEach(col => {
-      const res = rc[col];
-      if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
-        tot.delta += (res.qtaNetta / divLotto) * scala(res.tipo);
-      }
-    });
+    if (!deltaSoloOpzioni()) {
+      COLONNE_FUT.forEach(col => {
+        const res = rc[col];
+        if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
+          tot.delta += (res.qtaNetta / divLotto) * scala(res.tipo);
+        }
+      });
+    }
 
     (scheda.opzioni || []).forEach(opz => {
       if (opz.attivo === false || opz.stato === 'CHIUSA') return;
@@ -1054,7 +1065,7 @@ let rotellaZoomAttiva = false;
           `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(vals[i] * k).toFixed(1)}`).join(' ');
         svgContent += `<path d="${d}" fill="none" stroke="${gr.colore}" stroke-width="1.6" stroke-linejoin="round" opacity="0.95"/>`;
         const ly = Math.min(H - padB - 4, Math.max(padT + 10, yPix(vals[vals.length - 1] * k) - 5));
-        svgContent += `<text x="${W - padR - 4}" y="${ly}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${gr.label}</text>`;
+        svgContent += `<text x="${W - padR - 4}" y="${ly}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${etichettaGreca(gr)}</text>`;
       });
     }
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
@@ -1231,7 +1242,7 @@ let rotellaZoomAttiva = false;
           const v = vG[gr.key];
           if (!isFinite(v)) return;
           const txt = (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
-          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}` });
+          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${etichettaGreca(gr)}  ${txt}` });
           if (refYGreca === null) refYGreca = yPix(v * gh.k[gr.key]);
         });
       }

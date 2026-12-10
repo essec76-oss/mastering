@@ -127,6 +127,7 @@ if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFrom
 ['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
 });
+if (el('deltaModo')) el('deltaModo').addEventListener('change', () => redrawChartFromView());
 
 // ============================================================
 // GESTIONE TICKER / SOTTOTITOLO
