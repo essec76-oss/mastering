@@ -145,6 +145,65 @@
   }
 
   // ============================================================
+  // GRECHE DI POSIZIONE SUL GRAFICO (Now)
+  // ============================================================
+  const GRECHE_GRAFICO = [
+    { key: 'delta', chk: 'showGrecaDelta', label: 'Delta', colore: '#a78bfa' },
+    { key: 'gamma', chk: 'showGrecaGamma', label: 'Gamma', colore: '#f472b6' },
+    { key: 'vega',  chk: 'showGrecaVega',  label: 'Vega',  colore: '#2dd4bf' },
+    { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' }
+  ];
+
+  // Greche totali della scheda con sottostante Front = S (Back = S + basis).
+  // Delta: opzioni + futures (stessa scala di deltaNettoTotale).
+  // Gamma / vega / theta: solo opzioni (i futures non hanno convessità né vega).
+  function grecheTotaliAt(scheda, S, rc) {
+    const mondo = mondoAttivo();
+    const basis = parseFloat(scheda.basis) || 0;
+    const r = (parseFloat(el('riskFree').value) || 0) / 100;
+    const q = (parseFloat(el('divYield') && el('divYield').value) || 0) / 100;
+    const divLotto = (mondo === 'AZIONI') ? 100 : 1;
+    const tipoRif = (mondo === 'FUT') ? tipoRiferimentoFut(scheda) : null;
+    const scala = (tipo) => {
+      if (mondo !== 'FUT' || !tipoRif || !TAGLIA_FUT[tipo]) return 1;
+      return TAGLIA_FUT[tipo] / TAGLIA_FUT[tipoRif];
+    };
+    const tot = { delta: 0, gamma: 0, vega: 0, theta: 0 };
+
+    COLONNE_FUT.forEach(col => {
+      const res = rc[col];
+      if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
+        tot.delta += (res.qtaNetta / divLotto) * scala(res.tipo);
+      }
+    });
+
+    (scheda.opzioni || []).forEach(opz => {
+      if (opz.attivo === false || opz.stato === 'CHIUSA') return;
+      if (mondoOpzione(opz) !== mondo) return;
+      const qta = opz.qta || 0;
+      if (qta === 0) return;
+      const K = parseFloat(opz.strike) || 0;
+      const spot = (opz.lato === 'BACK') ? S + basis : S;
+      const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
+      if (!(K > 0) || !(spot > 0) || T == null) return;
+      const vol = volPerOpzione(opz);
+      const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
+      const azione = (opz.strumento || 'MES') === 'AZIONI';
+      const modello = t => azione
+        ? blackScholes(spot, K, Math.max(0, t), vol, tipo, r, q)
+        : black76(spot, K, Math.max(0, t), vol, tipo, r);
+      const g = modello(T);
+      const theta = T > 0 ? modello(T - 1 / 365).price - g.price : g.theta;
+      const segno = opz.pos === 'SELL' ? -1 : 1;
+      if (isFinite(g.delta)) tot.delta += segno * qta * g.delta * scala(opz.strumento || 'MES');
+      if (isFinite(g.gamma)) tot.gamma += segno * qta * g.gamma;
+      if (isFinite(g.vega))  tot.vega  += segno * qta * g.vega;
+      if (isFinite(theta))   tot.theta += segno * qta * theta;
+    });
+    return tot;
+  }
+
+  // ============================================================
   // DELTA NETTO (v28)
   // ============================================================
   // Mondo FUT: delta nell'unità del contratto di taglia maggiore della scheda
@@ -419,7 +478,8 @@ let rotellaZoomAttiva = false;
         ruolo: 'precedente',
         colore: COLORE_PRECEDENTE,
         pts: buildPayoffPoints(prec, minS, maxS, rc),
-        rc
+        rc,
+        scheda: prec
       });
     }
     const att = schedaAttiva();
@@ -429,7 +489,8 @@ let rotellaZoomAttiva = false;
       ruolo: 'corrente',
       colore: COLORE_CORRENTE,
       pts: buildPayoffPoints(att, minS, maxS, rc),
-      rc
+      rc,
+      scheda: att
     });
     return sets;
   }
@@ -959,6 +1020,27 @@ let rotellaZoomAttiva = false;
       // il Now della corrente resta tratteggiato come prima.
       const dashCorrente = precedente ? '' : ' stroke-dasharray="5,4"';
       svgContent += `<path d="${pathFrom(corrente.pts, 'pnlNow')}" fill="none" stroke="${corrente.colore}" stroke-width="1.2"${dashCorrente} opacity="0.85"/>`;
+    }
+    // Greche di posizione (scheda corrente, Now): stesso riquadro del payoff.
+    // Lo zero di ogni greca coincide con lo zero del P&L; la scala è adattata
+    // (solo graficamente) per riempire l'80% dello spazio disponibile sopra/sotto lo zero.
+    const grecheAttive = GRECHE_GRAFICO.filter(g => el(g.chk) && el(g.chk).checked);
+    if (grecheAttive.length && corrente.scheda && corrente.rc) {
+      const gtot = corrente.pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc));
+      grecheAttive.forEach(gr => {
+        const vals = gtot.map(g => g[gr.key]);
+        const gMax = Math.max(0, ...vals), gMin = Math.min(0, ...vals);
+        if (!(gMax > 0 || gMin < 0)) return; // greca nulla: niente da disegnare
+        const kUp = gMax > 0 ? (yMax * 0.8) / gMax : Infinity;
+        const kDn = gMin < 0 ? (-yMin * 0.8) / (-gMin) : Infinity;
+        const k = Math.min(kUp, kDn);
+        if (!isFinite(k)) return;
+        const d = corrente.pts.map((p, i) =>
+          `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(vals[i] * k).toFixed(1)}`).join(' ');
+        svgContent += `<path d="${d}" fill="none" stroke="${gr.colore}" stroke-width="1.6" stroke-linejoin="round" opacity="0.95"/>`;
+        const ly = Math.min(H - padB - 4, Math.max(padT + 10, yPix(vals[vals.length - 1] * k) - 5));
+        svgContent += `<text x="${W - padR - 4}" y="${ly}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${gr.label}</text>`;
+      });
     }
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
     if (showBEFlag) breakevens.forEach((be) => {

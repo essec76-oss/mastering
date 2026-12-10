@@ -124,6 +124,9 @@ if (el('showNowPrecedente'))    el('showNowPrecedente').addEventListener('change
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
+['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta'].forEach(id => {
+  if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
+});
 
 // ============================================================
 // GESTIONE TICKER / SOTTOTITOLO
