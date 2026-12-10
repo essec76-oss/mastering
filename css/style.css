@@ -1963,3 +1963,8 @@ body.modo-azioni .columns { grid-template-columns: 1fr; }
 .avviso-vol-back { margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
   color: var(--yellow); background: var(--yellow-soft); border: 1px solid rgba(241,196,15,.35); }
 .avviso-vol-back:empty { display: none; }
+
+/* Vol ATM e Vol ATM back impilate nella barra parametri */
+.price-bar .vol-stack { display: flex; flex-direction: column; gap: 6px; }
+.price-bar .vol-stack .param-group { justify-content: space-between; }
+body.modo-azioni #volAtmBackGroup { display: none; }

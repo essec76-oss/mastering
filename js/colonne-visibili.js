@@ -6,7 +6,7 @@
 // - Una colonna con righe (aperte o chiuse) è bloccata 🔒 e non si nasconde:
 //   il suo P&L entra nei totali. Per toglierla: P&L in cash e righe cancellate.
 // - Il Back è bloccato anche se ci sono opzioni Back o righe nel Back 2,
-//   perché nel suo header ci sono basis e vol ATM back.
+//   perché nel suo header c'è il basis.
 // - Sequenza: Front 2 si apre solo con Front visibile, Back 2 solo con Back;
 //   Front e Back non si nascondono mentre Front 2 / Back 2 sono visibili.
 // - Avviso se ci sono opzioni Back aperte e la Vol ATM back è vuota.
@@ -42,7 +42,7 @@
   function motivoBlocco(s, col) {
     if (righe(s, col) > 0) return nomeDi(col) + ' ha posizioni: porta il P&L in cash e cancella le righe per nasconderla';
     if (col === 'MES' && (s.opzioni || []).some(o => o && o.lato === 'BACK')) {
-      return 'Back serve alle opzioni Back (basis e vol ATM back)';
+      return 'Back serve alle opzioni Back (basis)';
     }
     if (SECONDA[col] && secondaVisibile(s, SECONDA[col])) {
       return nomeDi(col) + ' serve a ' + nomeDi(SECONDA[col]) + ': nascondi prima ' + nomeDi(SECONDA[col]);
@@ -125,7 +125,7 @@
     const manca = haBack && String(inp.value).trim() === '';
     inp.classList.toggle('input-warning', manca);
     box.textContent = manca
-      ? '⚠ Ci sono opzioni Back ma la Vol ATM back è vuota: inseriscila nell\'header Back, altrimenti il calcolo usa vol 0 dove la riga non ha una vol propria'
+      ? '⚠ Ci sono opzioni Back ma la Vol ATM back è vuota: inseriscila sotto Vol ATM, altrimenti il calcolo usa vol 0 dove la riga non ha una vol propria'
       : '';
   }
 
