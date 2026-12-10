@@ -198,7 +198,7 @@
     const sens = delta * molt;
     if (!isFinite(sens)) return null;
     const sign = sens >= 0 ? '+' : '−';
-    return `(${sign}${Math.abs(sens).toLocaleString('it-IT',
+    return `(${sign}${Math.abs(sens).toLocaleString('en-US',
       { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per punto)`;
   }
 
@@ -532,7 +532,7 @@ let rotellaZoomAttiva = false;
     const beSupSigEl = el('beSupSigma');
     if (!beInfEl || !beSupEl) return;
 
-    const fmtNum = (v) => v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtNum = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     // Valore del breakeven (prezzo assoluto)
     const fmtVal = (v) => (v == null || !isFinite(v)) ? '—' : fmtNum(v);
@@ -558,7 +558,7 @@ let rotellaZoomAttiva = false;
       const sig = beSigmaDistance(v, spot);
       if (sig === null || !isFinite(sig)) return '—';
       const sign = sig >= 0 ? '+' : '−';
-      return `${sign}${Math.abs(sig).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}σ`;
+      return `${sign}${Math.abs(sig).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}σ`;
     };
 
     const setBlock = (valEl, ptsEl, pctEl, sigEl, v) => {
@@ -622,8 +622,8 @@ let rotellaZoomAttiva = false;
     // Valori correnti già scritti nel riepilogo da calcolaTutto / updatePOPLabel
     const parseEuroTxt = (txt) => {
       if (!txt || txt === '—') return NaN;
-      // formatEuro usa separatore migliaia it-IT e virgola decimale
-      const n = parseFloat(String(txt).replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
+      // formatEuro usa separatore migliaia en-US (virgola) e punto decimale
+      const n = parseFloat(String(txt).replace(/,/g, '').replace(/[^\d.-]/g, ''));
       return isFinite(n) ? n : NaN;
     };
     const pnlNowC = el('pnlNowTot') ? parseEuroTxt(el('pnlNowTot').textContent) : NaN;
@@ -653,19 +653,19 @@ let rotellaZoomAttiva = false;
     let popC = NaN;
     const popTxt = el('popValue') ? el('popValue').textContent : '';
     if (popTxt && popTxt !== '—') {
-      const n = parseFloat(popTxt.replace(/\./g, '').replace(',', '.').replace('%', '').trim());
+      const n = parseFloat(popTxt.replace(/,/g, '').replace('%', '').trim());
       if (isFinite(n)) popC = n / 100;
     }
     const popPrev = (typeof prec.popUltima === 'number') ? prec.popUltima : NaN;
     const fmtPop = (v) => isFinite(v)
-      ? (v * 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
+      ? (v * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
       : '—';
     let deltaPopHtml = '';
     if (isFinite(popC) && isFinite(popPrev)) {
       const dPts = (popC - popPrev) * 100; // punti percentuali
       const cls = dPts > 0 ? 'pos' : (dPts < 0 ? 'neg' : '');
       const sign = dPts > 0 ? '+' : '';
-      deltaPopHtml = ` <span class="rg-cmp-delta ${cls}">Δ ${sign}${dPts.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pt</span>`;
+      deltaPopHtml = ` <span class="rg-cmp-delta ${cls}">Δ ${sign}${dPts.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pt</span>`;
     }
     if (elPop) {
       elPop.style.display = '';
@@ -895,7 +895,7 @@ let rotellaZoomAttiva = false;
       svgContent += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#2a2f3a" stroke-dasharray="3,3"/>`;
       // Su mobile scala compatta (es. -4,7k) per lasciare più spazio al grafico
       const yTxt = (stretto && Math.abs(y) >= 1000)
-        ? (y / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + 'k'
+        ? (y / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k'
         : y.toFixed(0);
       svgContent += `<text x="${padL - (stretto ? 4 : 6)}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
     }
@@ -1097,7 +1097,7 @@ let rotellaZoomAttiva = false;
       }
     }
 
-    const fmt = v => (v >= 0 ? '+' : '') + v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmt = v => (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     const righe = [];
     righe.push({ tipo: 'prezzo', testo: `Prezzo  ${nearestC.S.toFixed(2)}` });
