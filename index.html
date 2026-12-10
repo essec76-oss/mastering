@@ -162,6 +162,10 @@
     </div>
   </div>
 </div>
+<div class="colonne-bar" id="colonneBar" hidden>
+  <button type="button" class="toggle-pill" id="btnColonne" aria-haspopup="true" aria-expanded="false" title="Scegli quali colonne futures mostrare (solo visualizzazione)">Colonne <span id="colonneConta">—</span> ▾</button>
+  <div class="colonne-menu" id="colonneMenu" role="menu" hidden></div>
+</div>
 <div class="columns">
   <div class="column" id="colNES">
     <div class="col-header">
@@ -664,6 +668,7 @@
 <script src="js/storage.js"></script>
 <script src="js/parametri-scheda.js"></script>
 <script src="js/eventi.js"></script>
+<script src="js/colonne-visibili.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),
