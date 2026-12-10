@@ -139,14 +139,14 @@
     const pnlEl = el('csPnl' + col);
     if (pnlEl) {
       pnlEl.textContent = formatEuro(pnlRealizzatoTot);
-      pnlEl.className = 'value ' + (pnlRealizzatoTot === 0 ? 'muted' : (pnlRealizzatoTot >= 0 ? 'green' : 'red'));
+      pnlEl.className = 'value ' + (pnlRealizzatoTot === 0 ? 'yellow' : (pnlRealizzatoTot >= 0 ? 'green' : 'red'));
     }
 
     // P&L NON RLZD
     const pnlNonRlzdEl = el('plNonRlzd' + col);
     if (pnlNonRlzdEl) {
       pnlNonRlzdEl.textContent = formatEuro(pnlNonRealizzatoTot);
-      pnlNonRlzdEl.className = 'value ' + (pnlNonRealizzatoTot === 0 ? 'muted' : (pnlNonRealizzatoTot >= 0 ? 'green' : 'red'));
+      pnlNonRlzdEl.className = 'value ' + (pnlNonRealizzatoTot === 0 ? 'yellow' : (pnlNonRealizzatoTot >= 0 ? 'green' : 'red'));
     }
 
     // P&L POSIZIONE (TOTALE: Realizzato + Non Realizzato)
@@ -154,7 +154,7 @@
     if (pnlPosEl) {
       const pnlPosizioneComplessivo = pnlRealizzatoTot + pnlNonRealizzatoTot;
       pnlPosEl.textContent = formatEuro(pnlPosizioneComplessivo);
-      pnlPosEl.className = 'value ' + (pnlPosizioneComplessivo === 0 ? 'muted' : (pnlPosizioneComplessivo >= 0 ? 'green' : 'red'));
+      pnlPosEl.className = 'value ' + (pnlPosizioneComplessivo === 0 ? 'yellow' : (pnlPosizioneComplessivo >= 0 ? 'green' : 'red'));
     }
 
     // 6. FEE TOTALI della colonna (apertura + chiusura)

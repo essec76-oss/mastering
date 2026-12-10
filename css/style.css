@@ -1163,6 +1163,7 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
 .col-footer .value.green { color: var(--green); }
 .col-footer .value.red { color: var(--red); }
 .col-footer .value.muted { color: var(--muted); }
+.col-footer .value.yellow { color: var(--yellow); }
 
 .delta-tot { display: none; }
 
