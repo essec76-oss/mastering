@@ -698,27 +698,6 @@ if (el('fileImporta')) el('fileImporta').addEventListener('change', e => {
   e.target.value = '';
 });
 
-// Altezza del grafico: compatto (predefinito) o grande. La scelta resta salvata sul dispositivo.
-const CHIAVE_ALTEZZA_GRAFICO = 'mastering_altezza_grafico';
-function impostaAltezzaGrafico(grande) {
-  const pannello = el('payoffPanel');
-  const btn = el('btnAltezzaGrafico');
-  if (!pannello || !btn) return;
-  pannello.classList.toggle('grafico-grande', grande);
-  btn.textContent = grande ? 'Grafico: grande' : 'Grafico: compatto';
-}
-try {
-  impostaAltezzaGrafico(localStorage.getItem(CHIAVE_ALTEZZA_GRAFICO) === 'grande');
-} catch (e) { /* memoria del browser non disponibile: resta compatto */ }
-if (el('btnAltezzaGrafico')) el('btnAltezzaGrafico').addEventListener('click', () => {
-  const grande = !el('payoffPanel').classList.contains('grafico-grande');
-  impostaAltezzaGrafico(grande);
-  try {
-    localStorage.setItem(CHIAVE_ALTEZZA_GRAFICO, grande ? 'grande' : 'compatto');
-  } catch (e) { /* la scelta vale solo fino alla chiusura della pagina */ }
-  scheduleChartRedraw();
-});
-
 const btnModalitaZoom = el('btnModalitaZoom');
 if (btnModalitaZoom) btnModalitaZoom.addEventListener('click', () => {
   rotellaZoomAttiva = !rotellaZoomAttiva;

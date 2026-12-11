@@ -1120,13 +1120,10 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
   background: #0c0e12;
   border-radius: 6px;
 }
-/* Altezza del grafico su desktop e tablet: compatta (predefinita) o grande, a tutta larghezza.
+/* Su desktop e tablet il grafico, con i suoi comandi, sta intero nella finestra, a tutta larghezza.
    Il disegno si adatta in grafico.js (--altezza-adattiva). Sui telefoni resta tutto invariato. */
-#btnAltezzaGrafico { display: none; }
 @media (min-width: 801px) and (min-height: 501px), (min-width: 801px) and (pointer: fine) {
-  #btnAltezzaGrafico { display: inline-flex; }
-  #payoffChart { --altezza-adattiva: 1; max-height: max(52vh, 320px); }
-  #payoffPanel.grafico-grande #payoffChart { max-height: max(calc(100vh - 240px), 420px); }
+  #payoffChart { --altezza-adattiva: 1; max-height: max(calc(100vh - 240px), 420px); }
 }
 .chart-legend {
   display: flex;
