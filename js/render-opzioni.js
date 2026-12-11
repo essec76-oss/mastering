@@ -255,7 +255,12 @@
         : 'Nascondi riga: resta visibile ma è esclusa da conteggi, valori e grafico';
       btnStato.setAttribute('aria-label', isNascosta ? 'Mostra riga' : 'Nascondi riga');
       btnStato.addEventListener('click', () => {
-        opzioniScheda[idx].attivo = opzioniScheda[idx].attivo === false;
+        const nascosta = opzioniScheda[idx].attivo === false;
+        // Mostrare di nuovo una riga non deve aggirare la regola sulle scadenze
+        const errore = nascosta &&
+          erroreOrdineScadenze(opzioniScheda, idx, opzioniScheda[idx].scadenza);
+        if (errore) { alert(errore); return; }
+        opzioniScheda[idx].attivo = nascosta;
         renderOpzioni();
         calcolaTutto();
       });
@@ -355,16 +360,34 @@
       tdVol.appendChild(inVol); tr.appendChild(tdVol);
       aggiornaAvvisoVol(tr, opz);
 
-      // Scadenza: libera per entrambi i lati (il lato lo decide il pulsante Front/Back)
+      // Scadenza: libera, salvo che una Back non può essere più corta di una Front
       const tdScad = document.createElement('td');
       tdScad.dataset.label = 'Scadenza';
       const inScad = document.createElement('input');
       inScad.type = 'date';
       inScad.value = opz.scadenza || '';
-      inScad.addEventListener('change', e => {
-        opzioniScheda[idx].scadenza = e.target.value;
+      // Scritta da tastiera la data passa da valori intermedi (anno 0002, 0020…):
+      // si conferma con Invio o uscendo dal campo; dal calendario è immediata.
+      let daTastiera = false;
+      const confermaScadenza = () => {
+        const opzCorrente = opzioniScheda[idx];
+        if (!opzCorrente || inScad.value === (opzCorrente.scadenza || '')) return;
+        const errore = erroreOrdineScadenze(opzioniScheda, idx, inScad.value);
+        if (errore) {
+          inScad.value = opzCorrente.scadenza || ''; // rifiutata: resta la precedente
+          alert(errore);
+          return;
+        }
+        opzCorrente.scadenza = inScad.value;
         aggiornaRigaOpzione(idx); calcolaTutto();
+      };
+      inScad.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { daTastiera = false; confermaScadenza(); }
+        else if (/^([0-9]|Arrow(Up|Down)|Backspace|Delete)$/.test(e.key)) daTastiera = true;
       });
+      inScad.addEventListener('pointerdown', () => { daTastiera = false; });
+      inScad.addEventListener('change', () => { if (!daTastiera) confermaScadenza(); });
+      inScad.addEventListener('blur', () => { daTastiera = false; confermaScadenza(); });
       tdScad.appendChild(inScad); tr.appendChild(tdScad);
 
       // DTE (ex GG)

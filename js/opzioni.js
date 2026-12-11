@@ -17,6 +17,26 @@
     return opz.lato === 'BACK' ? spotFront + basis : spotFront;
   }
 
+  // Unica regola sulle scadenze: un'opzione Back non può avere meno DTE di una
+  // Front (stessa data ammessa). Confronta la riga idx, con la scadenza indicata,
+  // con le righe del lato opposto che entrano nei conteggi.
+  // Restituisce il messaggio di errore, oppure null.
+  function erroreOrdineScadenze(opzioni, idx, scadenzaIso) {
+    if (!scadenzaIso) return null;
+    const back = opzioni[idx].lato === 'BACK';
+    const altre = opzioni
+      .filter((o, i) => i !== idx && o.attivo !== false && o.stato !== 'CHIUSA' &&
+        o.scadenza && (o.lato === 'BACK') !== back)
+      .map(o => o.scadenza)
+      .sort(); // date ISO: l'ordine alfabetico è quello cronologico
+    const limite = back ? altre[altre.length - 1] : altre[0];
+    if (!limite || (back ? scadenzaIso >= limite : scadenzaIso <= limite)) return null;
+    const it = iso => iso.split('-').reverse().join('/');
+    return back
+      ? `Errore: l'opzione Back (${it(scadenzaIso)}) non può scadere prima dell'opzione Front (${it(limite)}).`
+      : `Errore: l'opzione Front (${it(scadenzaIso)}) non può scadere dopo l'opzione Back (${it(limite)}).`;
+  }
+
   function calcolaPnlOpzione(opz) {
     if (opz.attivo === false) return 0;
     if (opz.stato === 'CHIUSA') return 0;
