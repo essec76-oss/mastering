@@ -117,14 +117,16 @@
     else if (v < 0) inp.classList.add('neg');
   }
 
-  // Box "Escludi cash" eliminato: il cash entra sempre nei conteggi
-  function cashAttivo() {
-    const c = (typeof stato.cash === 'number') ? stato.cash : 0;
-    return c;
+  // Box "Escludi cash" eliminato: il cash entra sempre nei conteggi.
+  // Ogni scheda usa solo il PROPRIO cash: la attiva quello del campo a video,
+  // le altre (es. la precedente in comparazione) quello salvato nei loro parametri.
+  function cashScheda(scheda) {
+    if (scheda === schedaAttiva()) return (typeof stato.cash === 'number') ? stato.cash : 0;
+    return parseFloat(scheda && scheda.par && scheda.par.cash) || 0;
   }
 
   function pnlCombinatoAt(scheda, S, mode, rc) {
-    let tot = cashAttivo();
+    let tot = cashScheda(scheda);
     // FIX BASIS: l'ascissa S è in unità Front (spot Front).
     // Il Back ha prezzi in unità Back → per valutarlo, S va portato a livello Back sommando il basis.
     const basisBack = parseFloat(scheda.basis) || 0;
