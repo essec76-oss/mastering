@@ -264,8 +264,10 @@
     if (mondoAttivo() === 'AZIONI') {
       molt = 100;
     } else {
-      const tipoRif = tipoRiferimentoFut(schedaAttiva());
-      molt = (tipoRif && MOLTIPLICATORI[tipoRif]) || MOLTIPLICATORI['MES'] || 5;
+      // Indici: contratto di riferimento NES/MES/ES. Commodities: nessuna taglia
+      // di riferimento, vale il moltiplicatore del ticker della scheda.
+      const scheda = schedaAttiva();
+      molt = MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda.tipoNES] || 0;
     }
     const sens = delta * molt;
     if (!isFinite(sens)) return null;
