@@ -156,17 +156,8 @@
     { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' }
   ];
 
-  // Delta sul grafico: totale (opzioni + futures) oppure solo opzioni (menu #deltaModo)
-  function deltaSoloOpzioni() {
-    const m = el('deltaModo');
-    return !!m && m.value === 'opzioni';
-  }
-  function etichettaGreca(gr) {
-    return (gr.key === 'delta' && deltaSoloOpzioni()) ? 'Delta opz.' : gr.label;
-  }
-
   // Greche totali della scheda con sottostante Front = S (Back = S + basis).
-  // Delta: opzioni + futures (stessa scala di deltaNettoTotale), oppure solo opzioni.
+  // Delta: opzioni + futures (stessa scala di deltaNettoTotale).
   // Gamma / vega / theta: solo opzioni (i futures non hanno convessità né vega).
   function grecheTotaliAt(scheda, S, rc) {
     const mondo = mondoAttivo();
@@ -181,14 +172,12 @@
     };
     const tot = { delta: 0, gamma: 0, vega: 0, theta: 0 };
 
-    if (!deltaSoloOpzioni()) {
-      COLONNE_FUT.forEach(col => {
-        const res = rc[col];
-        if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
-          tot.delta += (res.qtaNetta / divLotto) * scala(res.tipo);
-        }
-      });
-    }
+    COLONNE_FUT.forEach(col => {
+      const res = rc[col];
+      if (colonnaNelMondo(res) && res && res.qtaNetta !== 0) {
+        tot.delta += (res.qtaNetta / divLotto) * scala(res.tipo);
+      }
+    });
 
     (scheda.opzioni || []).forEach(opz => {
       if (opz.attivo === false || opz.stato === 'CHIUSA') return;
@@ -1093,12 +1082,12 @@ let rotellaZoomAttiva = false;
           svgContent += `<text x="${W - padR - 4}" y="${y}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${testo}</text>`;
         };
         if (grecaSolaReale) {
-          scritta(Math.min(H - padB - 4, Math.max(padT + 10, gy(vals[vals.length - 1]) - 5)), etichettaGreca(gr));
+          scritta(Math.min(H - padB - 4, Math.max(padT + 10, gy(vals[vals.length - 1]) - 5)), gr.label);
         } else {
           // Estremi: con più greche le scritte si impilano per non sovrapporsi
           const num = v => v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
-          scritta(gy(gMax) - 5 + n * 12, `${etichettaGreca(gr)} ${num(gMax)}`);
-          scritta(gy(gMin) - 5 - n * 12, `${etichettaGreca(gr)} ${num(gMin)}`);
+          scritta(gy(gMax) - 5 + n * 12, `${gr.label} ${num(gMax)}`);
+          scritta(gy(gMin) - 5 - n * 12, `${gr.label} ${num(gMin)}`);
         }
       });
     }
@@ -1305,7 +1294,7 @@ let rotellaZoomAttiva = false;
           const txt = (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
           // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
           const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v) : null;
-          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${etichettaGreca(gr)}  ${txt}`,
+          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`,
             extra: sens ? sens.replace(/[()]/g, '') : '' });
           if (refYGreca === null) refYGreca = gh.y[gr.key](v);
         });
