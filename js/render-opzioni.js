@@ -50,15 +50,16 @@
     }
   }
 
-  // Avviso visivo: opzione Back con vol di riga mancante → campo Vol% rosso.
+  // Avviso visivo: opzione (Front o Back) con vol di riga mancante → campo Vol% rosso.
   // Il salvataggio è automatico, quindi non c'è un vero blocco: è solo un
   // promemoria per inserire la vol letta dalla piattaforma.
   function aggiornaAvvisoVol(tr, opz) {
     const input = tr.querySelector('td[data-label="Vol%"] input');
     if (!input) return;
-    const mancante = opzioneSuBack(opz) && !(parseFloat(opz.vol) > 0);
+    const mancante = !(parseFloat(opz.vol) > 0);
     input.classList.toggle('input-warning', mancante);
-    input.title = mancante ? 'Opzione Back: inserisci la vol di riga letta dalla piattaforma' : '';
+    const lato = stato.modalita === 'azioni' ? '' : (opzioneSuBack(opz) ? ' Back' : ' Front');
+    input.title = mancante ? `Opzione${lato}: inserisci la vol di riga letta dalla piattaforma` : '';
   }
 
   function aggiornaExtraOpzione(tr, opz) {
@@ -255,7 +256,12 @@
         : 'Nascondi riga: resta visibile ma è esclusa da conteggi, valori e grafico';
       btnStato.setAttribute('aria-label', isNascosta ? 'Mostra riga' : 'Nascondi riga');
       btnStato.addEventListener('click', () => {
-        opzioniScheda[idx].attivo = opzioniScheda[idx].attivo === false;
+        const nascosta = opzioniScheda[idx].attivo === false;
+        // Mostrare di nuovo una riga non deve aggirare la regola sulle scadenze
+        const errore = nascosta &&
+          erroreOrdineScadenze(opzioniScheda, idx, opzioniScheda[idx].scadenza);
+        if (errore) { alert(errore); return; }
+        opzioniScheda[idx].attivo = nascosta;
         renderOpzioni();
         calcolaTutto();
       });
@@ -355,25 +361,34 @@
       tdVol.appendChild(inVol); tr.appendChild(tdVol);
       aggiornaAvvisoVol(tr, opz);
 
-      // Scadenza: il lato è fissato, quindi la data deve restare coerente con esso
+      // Scadenza: libera, salvo che una Back non può essere più corta di una Front
       const tdScad = document.createElement('td');
       tdScad.dataset.label = 'Scadenza';
       const inScad = document.createElement('input');
       inScad.type = 'date';
       inScad.value = opz.scadenza || '';
-      inScad.addEventListener('change', e => {
-        const nuova = e.target.value;
+      // Scritta da tastiera la data passa da valori intermedi (anno 0002, 0020…):
+      // si conferma con Invio o uscendo dal campo; dal calendario è immediata.
+      let daTastiera = false;
+      const confermaScadenza = () => {
         const opzCorrente = opzioniScheda[idx];
-        const errore = erroreScadenzaLato(opzCorrente.lato, nuova);
+        if (!opzCorrente || inScad.value === (opzCorrente.scadenza || '')) return;
+        const errore = erroreOrdineScadenze(opzioniScheda, idx, inScad.value);
         if (errore) {
+          inScad.value = opzCorrente.scadenza || ''; // rifiutata: resta la precedente
           alert(errore);
-          // Rifiuta il valore: torna all'ultima scadenza valida
-          e.target.value = opzCorrente.scadenza || '';
           return;
         }
-        opzCorrente.scadenza = nuova;
+        opzCorrente.scadenza = inScad.value;
         aggiornaRigaOpzione(idx); calcolaTutto();
+      };
+      inScad.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { daTastiera = false; confermaScadenza(); }
+        else if (/^([0-9]|Arrow(Up|Down)|Backspace|Delete)$/.test(e.key)) daTastiera = true;
       });
+      inScad.addEventListener('pointerdown', () => { daTastiera = false; });
+      inScad.addEventListener('change', () => { if (!daTastiera) confermaScadenza(); });
+      inScad.addEventListener('blur', () => { daTastiera = false; confermaScadenza(); });
       tdScad.appendChild(inScad); tr.appendChild(tdScad);
 
       // DTE (ex GG)

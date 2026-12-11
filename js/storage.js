@@ -656,7 +656,8 @@ function reset(senzaConferma) {
     tipofront_2: '-', tipoback_2: '-', front_2: [], back_2: [],
     chiusureNES: [], chiusureMES: [], chiusurefront_2: [], chiusureback_2: [],
     opzioni: [],
-    strumentoOpzioni: '',
+    strumentoOpzioni: '-',
+    colonneVisibili: { NES: false, front_2: false, MES: false, back_2: false },
     tickerCommodity: '',
     moltiplicatoreCommodity: null,
     basis: 0,
@@ -674,9 +675,6 @@ function reset(senzaConferma) {
   if (el('basisInput')) el('basisInput').value = 0;
   if (el('volAtmBack')) el('volAtmBack').value = '';
   if (el('soloAperteToggle')) el('soloAperteToggle').checked = false;
-  if (el('scadenzaFront') && typeof prossimaScadenzaFront === 'function') {
-    el('scadenzaFront').value = dateToIso(prossimaScadenzaFront());
-  }
   if (el('divYield')) el('divYield').value = 0;
   el('cash').value = 0;
   stato.cash = 0;

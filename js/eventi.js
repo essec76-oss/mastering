@@ -133,6 +133,7 @@ if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFrom
 // GESTIONE TICKER / SOTTOTITOLO
 // ============================================================
 function descriviCommodity(ticker) {
+  if (ticker === '-') return 'Futures su commodities — scegli il ticker';
   const c = COMMODITIES[ticker];
   if (!c) return ticker + ' futures — metodo prezzo medio (IBKR)';
   return ticker + ' — ' + c.nome + ' futures (×' + c.molt + ') — metodo prezzo medio (IBKR)';
@@ -287,30 +288,35 @@ function applicaModalita(mod) {
       { value: 'MES', label: 'MES' },
       { value: 'ES', label: 'ES' }
     ];
-    const curNES = (scheda.tipoNES === 'X' || COMMODITIES[scheda.tipoNES]) ? 'NES' : (scheda.tipoNES || 'NES');
-    const curMES = (scheda.tipoMES === 'X' || COMMODITIES[scheda.tipoMES]) ? 'MES' : (scheda.tipoMES || 'MES');
+    // Nessun ticker preimpostato: lo sceglie l'utente
+    const curNES = (scheda.tipoNES === 'X' || COMMODITIES[scheda.tipoNES]) ? '-' : (scheda.tipoNES || '-');
+    const curMES = (scheda.tipoMES === 'X' || COMMODITIES[scheda.tipoMES]) ? '-' : (scheda.tipoMES || '-');
     _riempiSelectTipo(selNES, optsIndici, curNES);
     _riempiSelectTipo(selMES, optsIndici, curMES);
     if (selNES) selNES.disabled = false;
     if (selMES) selMES.disabled = false;
     if (selOpz) {
-      selOpz.innerHTML = '<option value="MES">MES</option><option value="ES">ES</option>';
-      const curOpz = (scheda.strumentoOpzioni === 'AZIONI') ? 'MES' : (scheda.strumentoOpzioni || 'MES');
-      selOpz.value = (curOpz === 'ES') ? 'ES' : 'MES';
+      selOpz.innerHTML = '<option value="-">-</option><option value="MES">MES</option><option value="ES">ES</option>';
+      // Se ci sono già opzioni ma manca lo strumento, usa il loro: non devono sparire
+      const validi = ['MES', 'ES'];
+      const dalleOpzioni = (scheda.opzioni || []).map(o => o.strumento || 'MES').find(t => validi.includes(t));
+      selOpz.value = validi.includes(scheda.strumentoOpzioni) ? scheda.strumentoOpzioni : (dalleOpzioni || '-');
       selOpz.disabled = false;
     }
-    scheda.tipoNES = selNES ? selNES.value : 'NES';
-    scheda.tipoMES = selMES ? selMES.value : 'MES';
-    scheda.strumentoOpzioni = selOpz ? selOpz.value : 'MES';
+    scheda.tipoNES = selNES ? selNES.value : '-';
+    scheda.tipoMES = selMES ? selMES.value : '-';
+    scheda.strumentoOpzioni = selOpz ? selOpz.value : '-';
     if (sub) sub.textContent = 'NES / MES / ES — Nano, Micro & E-mini futures ES500 — metodo prezzo medio (IBKR)';
 
   } else if (stato.modalita === 'futures-commodities') {
-    const optsComm = Object.keys(COMMODITIES).map(k => ({
+    const optsComm = [{ value: '-', label: '-' }].concat(Object.keys(COMMODITIES).map(k => ({
       value: k, label: k + ' (×' + COMMODITIES[k].molt + ')'
-    }));
+    })));
 
-    // Se il ticker corrente non è una commodity valida, fallback a ZW
-    const curTicker = (COMMODITIES[scheda.tipoNES] && scheda.tipoNES !== 'X') ? scheda.tipoNES : 'ZW';
+    // Nessun ticker preimpostato: vale quello già presente nella scheda, altrimenti '-'
+    const curTicker = [scheda.tipoNES, scheda.tipoMES, scheda.strumentoOpzioni]
+      .concat((scheda.opzioni || []).map(o => o.strumento))
+      .find(t => COMMODITIES[t]) || '-';
 
     _riempiSelectTipo(selNES, optsComm, curTicker);
     _riempiSelectTipo(selMES, optsComm, curTicker);
@@ -517,6 +523,11 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
         return;
       }
     }
+    // Senza ticker non c'è il moltiplicatore: prima si sceglie lo strumento
+    if ((schedaAttiva()['tipo' + col] || '-') === '-') {
+      alert('Scegli prima il ticker in testa alla colonna.');
+      return;
+    }
     schedaAttiva()[col].push(nuovoMovimentoFutures('LONG'));
     renderMovimenti(col); calcolaTutto();
   });
@@ -525,8 +536,13 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
 // Crea una nuova opzione con il lato scelto dal pulsante (Front o Back).
 // Il lato è fissato alla creazione e non è modificabile dalla riga.
 function creaOpzione(lato) {
+  const strumento = strumentoOpzSelezionato();
+  if (!strumento || strumento === '-') {
+    alert('Scegli prima il ticker delle opzioni.');
+    return;
+  }
   schedaAttiva().opzioni.push({
-    attivo: true, strumento: strumentoOpzSelezionato(),
+    attivo: true, strumento: strumento,
     lato: lato,
 pos: 'SELL', tipo: 'PUT', qta: '', assgn: false,
 strike: '', rlzd: '', premio: '', vol: '',
@@ -542,7 +558,8 @@ if (el('btnAddOpzioneBack')) {
 }
 
 el('btnCreaComp').addEventListener('click', creaComparazione);
-el('btnReset').addEventListener('click', reset);
+// reset() senza argomenti: chiede sempre conferma (l'evento del click non deve contare come «salta»)
+el('btnReset').addEventListener('click', () => reset());
 
 if (el('btnSalvaCome')) el('btnSalvaCome').addEventListener('click', () => salvaConNome(el('nomeStrategia').value));
 if (el('nomeStrategia')) el('nomeStrategia').addEventListener('input', e => {
@@ -722,81 +739,3 @@ if (el('margineInput')) {
   });
 }
 
-// ============================================================
-// SCADENZA FRONT — terzo venerdì della prossima scadenza trimestrale
-// (mesi di scadenza: marzo, giugno, settembre, dicembre)
-// ============================================================
-function terzoVenerdi(anno, meseIdx) {
-  const primo = new Date(anno, meseIdx, 1);
-  const offset = (5 - primo.getDay() + 7) % 7; // 5 = venerdì
-  return new Date(anno, meseIdx, 1 + offset + 14);
-}
-
-function prossimaScadenzaFront(oggi = new Date()) {
-  const oggiGiorno = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
-  const mesiTrimestrali = [2, 5, 8, 11];
-  for (let anno = oggi.getFullYear(); anno <= oggi.getFullYear() + 1; anno++) {
-    for (const m of mesiTrimestrali) {
-      const tv = terzoVenerdi(anno, m);
-      if (tv >= oggiGiorno) return tv;
-    }
-  }
-  return null;
-}
-
-function dateToIso(d) {
-  if (!d) return '';
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-if (el('scadenzaFront')) {
-  el('scadenzaFront').value = dateToIso(prossimaScadenzaFront());
-  el('scadenzaFront').addEventListener('change', () => {
-    calcolaTutto();
-  });
-}
-
-// ============================================================
-// REGOLE SCADENZA OPZIONE vs SCADENZA FRONT
-// Front: scadenza <= scadenza Front. Back: scadenza > scadenza Front.
-// Confronto su stringhe ISO (YYYY-MM-DD), già ordinabili.
-// ============================================================
-function scadenzaFrontIso() {
-  // Azioni: non esiste una scadenza Front, nessun vincolo sulle opzioni
-  if (stato.modalita === 'azioni') return '';
-  const f = el('scadenzaFront');
-  return (f && f.value) ? f.value : '';
-}
-
-// Restituisce il messaggio di errore, oppure null se la scadenza è coerente
-function erroreScadenzaLato(lato, scadenzaIso) {
-  const front = scadenzaFrontIso();
-  if (!scadenzaIso || !front) return null;
-  if (lato === 'FRONT' && scadenzaIso > front) {
-    return 'La scadenza è successiva alla scadenza Front: usa Aggiungi opzione Back';
-  }
-  if (lato === 'BACK' && scadenzaIso <= front) {
-    return 'La scadenza è uguale o precedente alla scadenza Front: usa Aggiungi opzione Front';
-  }
-  return null;
-}
-
-// Data di partenza coerente con il lato (per il nuovo inserimento)
-function scadenzaDefaultPerLato(lato) {
-  const d = dataAnalisiDate();
-  d.setDate(d.getDate() + 30);
-  let iso = dateToIso(d);
-  const front = scadenzaFrontIso();
-  if (front) {
-    if (lato === 'FRONT' && iso > front) iso = front;
-    if (lato === 'BACK' && iso <= front) {
-      const f = new Date(front + 'T00:00:00');
-      f.setDate(f.getDate() + 1);
-      iso = dateToIso(f);
-    }
-  }
-  return iso;
-}

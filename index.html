@@ -192,10 +192,6 @@
         </div>
       </div>
       <div class="col-header-row col-header-row-controls">
-        <div class="scad-front-wrap" title="Scadenza del futures Front: data di riferimento per il lato delle opzioni (Front se la scadenza è uguale o precedente, Back se successiva)">
-          <span class="scad-front-label">Scad. Front</span>
-          <input type="date" id="scadenzaFront" class="scad-front-input">
-        </div>
         <button type="button" class="toggle-pill compress-btn" id="btnComprimiChiuseNES" data-col="NES" data-kind="chiuse" title="Nasconde le righe completamente chiuse (P&amp;L realizzato resta nei totali)">Comprimi chiuse</button>
         <button type="button" class="toggle-pill compress-btn" id="btnComprimiAperteNES" data-col="NES" data-kind="aperte" title="Riduce le posizioni aperte a una sola riga con prezzo medio di carico (come in testata)">Comprimi aperte</button>
       </div>
@@ -496,12 +492,14 @@
     <div class="title-wrap">
       <span class="title">Opzioni</span>
       <select id="strumentoOpzioni" title="Strumento della scheda opzioni" disabled>
+        <option value="-" selected>-</option>
         <option value="MES">MES</option>
         <option value="ES">ES</option>
-        <option value="AZIONI" selected>AZIONI</option>
+        <option value="AZIONI">AZIONI</option>
       </select>
     </div>
   </div>
+  <div id="avvisoVolFront" class="avviso-vol-back"></div>
   <div id="avvisoVolBack" class="avviso-vol-back"></div>
   <div class="movimenti">
     <div class="table-scroll">
