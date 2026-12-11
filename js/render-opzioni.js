@@ -50,15 +50,16 @@
     }
   }
 
-  // Avviso visivo: opzione Back con vol di riga mancante → campo Vol% rosso.
+  // Avviso visivo: opzione (Front o Back) con vol di riga mancante → campo Vol% rosso.
   // Il salvataggio è automatico, quindi non c'è un vero blocco: è solo un
   // promemoria per inserire la vol letta dalla piattaforma.
   function aggiornaAvvisoVol(tr, opz) {
     const input = tr.querySelector('td[data-label="Vol%"] input');
     if (!input) return;
-    const mancante = opzioneSuBack(opz) && !(parseFloat(opz.vol) > 0);
+    const mancante = !(parseFloat(opz.vol) > 0);
     input.classList.toggle('input-warning', mancante);
-    input.title = mancante ? 'Opzione Back: inserisci la vol di riga letta dalla piattaforma' : '';
+    const lato = stato.modalita === 'azioni' ? '' : (opzioneSuBack(opz) ? ' Back' : ' Front');
+    input.title = mancante ? `Opzione${lato}: inserisci la vol di riga letta dalla piattaforma` : '';
   }
 
   function aggiornaExtraOpzione(tr, opz) {

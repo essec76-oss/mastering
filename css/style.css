@@ -1699,7 +1699,7 @@ body.modalita-locked #btnReset {
 }
 
 /* ============================================================
-   AVVISO VOL MANCANTE (opzioni Back senza vol di riga)
+   AVVISO VOL MANCANTE (vol di riga o Vol ATM)
    ============================================================ */
 .input-warning {
   border-color: var(--red) !important;
