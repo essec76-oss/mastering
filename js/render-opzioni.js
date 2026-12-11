@@ -355,23 +355,14 @@
       tdVol.appendChild(inVol); tr.appendChild(tdVol);
       aggiornaAvvisoVol(tr, opz);
 
-      // Scadenza: il lato è fissato, quindi la data deve restare coerente con esso
+      // Scadenza: libera per entrambi i lati (il lato lo decide il pulsante Front/Back)
       const tdScad = document.createElement('td');
       tdScad.dataset.label = 'Scadenza';
       const inScad = document.createElement('input');
       inScad.type = 'date';
       inScad.value = opz.scadenza || '';
       inScad.addEventListener('change', e => {
-        const nuova = e.target.value;
-        const opzCorrente = opzioniScheda[idx];
-        const errore = erroreScadenzaLato(opzCorrente.lato, nuova);
-        if (errore) {
-          alert(errore);
-          // Rifiuta il valore: torna all'ultima scadenza valida
-          e.target.value = opzCorrente.scadenza || '';
-          return;
-        }
-        opzCorrente.scadenza = nuova;
+        opzioniScheda[idx].scadenza = e.target.value;
         aggiornaRigaOpzione(idx); calcolaTutto();
       });
       tdScad.appendChild(inScad); tr.appendChild(tdScad);

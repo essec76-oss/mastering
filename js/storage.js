@@ -675,9 +675,6 @@ function reset(senzaConferma) {
   if (el('basisInput')) el('basisInput').value = 0;
   if (el('volAtmBack')) el('volAtmBack').value = '';
   if (el('soloAperteToggle')) el('soloAperteToggle').checked = false;
-  if (el('scadenzaFront') && typeof prossimaScadenzaFront === 'function') {
-    el('scadenzaFront').value = dateToIso(prossimaScadenzaFront());
-  }
   if (el('divYield')) el('divYield').value = 0;
   el('cash').value = 0;
   stato.cash = 0;
