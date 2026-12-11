@@ -62,6 +62,13 @@
     input.title = mancante ? `Opzione${lato}: inserisci la vol di riga letta dalla piattaforma` : '';
   }
 
+  // Riga oscurata (occhio): esclusa da totali, grafico e payoff, ma i suoi
+  // valori di riga restano visibili. Copia "come attiva" usata solo per la
+  // visualizzazione della singola riga; i calcoli aggregati non la vedono.
+  function comeAttiva(opz) {
+    return opz && opz.attivo === false ? Object.assign({}, opz, { attivo: true }) : opz;
+  }
+
   function aggiornaExtraOpzione(tr, opz) {
     const setG = (f, val, dig) => {
       const cell = tr.querySelector(`[data-field="${f}"]`);
@@ -93,7 +100,7 @@
     const sc = tr.querySelector('[data-field="pnlScad"]');
     if (sc) {
       const spotFront = parseFloat(el('prezzoSpot').value) || 0;
-      const pnlScad = pnlOpzioneSuScheda(schedaAttiva(), opz, spotFront, 'expiry', firstExpiryOpzioni(schedaAttiva()));
+      const pnlScad = pnlOpzioneSuScheda(schedaAttiva(), comeAttiva(opz), spotFront, 'expiry', firstExpiryOpzioni(schedaAttiva()));
       sc.textContent = formatEuro(pnlScad);
       sc.classList.remove('green', 'red', 'muted');
       sc.classList.add(pnlScad >= 0 ? 'green' : 'red');
@@ -112,7 +119,7 @@
 
     const tdPnl = tr.querySelector('.pnl-riga[data-label="P&L NOW ($)"]');
     if (tdPnl) {
-      const pnl = calcolaPnlOpzione(opz);
+      const pnl = calcolaPnlOpzione(comeAttiva(opz));
       tdPnl.textContent = formatEuro(pnl);
       tdPnl.classList.remove('green', 'red', 'muted');
       tdPnl.classList.add(pnl >= 0 ? 'green' : 'red');
@@ -538,7 +545,7 @@
           tdPnl.classList.remove('green', 'red');
           tdPnl.classList.add('muted');
         } else {
-          const pnl = calcolaPnlOpzione(opz);
+          const pnl = calcolaPnlOpzione(comeAttiva(opz));
           tdPnl.textContent = formatEuro(pnl);
           tdPnl.classList.remove('green', 'red', 'muted');
           tdPnl.classList.add(pnl >= 0 ? 'green' : 'red');

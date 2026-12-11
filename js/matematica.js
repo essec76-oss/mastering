@@ -400,7 +400,7 @@
     const mCell = tr.querySelector('[data-field="ms"]');
     const sCell = tr.querySelector('[data-field="msSigma"]');
     if (!mCell || !sCell) return;
-    if (opz.attivo === false) { mCell.textContent = '—'; mCell.style.color = ''; sCell.textContent = ''; return; }
+    // Riga oscurata: esclusa dai calcoli, ma la moneyness resta visibile.
     const m = moneynessOpzione(opz);
     if (!m) { mCell.textContent = '—'; mCell.style.color = ''; sCell.textContent = ''; return; }
     mCell.textContent = m.label;
