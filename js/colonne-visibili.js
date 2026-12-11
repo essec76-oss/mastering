@@ -10,7 +10,7 @@
 //   perché nel suo header c'è il basis.
 // - Sequenza: Front 2 si apre solo con Front visibile, Back 2 solo con Back;
 //   Front e Back non si nascondono mentre Front 2 / Back 2 sono visibili.
-// - Avviso se ci sono opzioni Back aperte e la Vol ATM back è vuota.
+// - Avviso se ci sono opzioni aperte e manca la Vol ATM del loro lato (Front o Back).
 // - La scelta è salvata nella scheda (scheda.colonneVisibili); le comparazioni
 //   la ereditano dalla scheda di partenza.
 (function () {
@@ -108,20 +108,28 @@
     if (!el('colonneMenu').hidden) disegnaMenu();
   }
 
-  // Opzioni Back aperte con Vol ATM back vuota: bordo rosso e messaggio
-  function controllaVolBack() {
+  // Opzioni aperte senza la Vol ATM del loro lato: bordo rosso e messaggio.
+  // Front → «Vol ATM %», Back → «Vol ATM back %» (le azioni hanno solo la prima).
+  function controllaVolAtm() {
     const s = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
-    const inp = el('volAtmBack');
-    if (!s || !inp) return;
-    const box = el('avvisoVolBack');
-    if (!box) return;
-    const haBack = stato.modalita !== 'azioni' && (s.opzioni || [])
-      .some(o => o && o.lato === 'BACK' && o.stato !== 'CHIUSA');
-    const manca = haBack && String(inp.value).trim() === '';
+    if (!s) return;
+    const aperte = (s.opzioni || []).filter(o => o && o.stato !== 'CHIUSA');
+    const azioni = stato.modalita === 'azioni';
+    const coda = ', altrimenti il calcolo usa vol 0 dove la riga non ha una vol propria';
+    segnalaVol('volAtm', 'avvisoVolFront', aperte.some(o => azioni || o.lato !== 'BACK'),
+      (azioni ? '⚠ Ci sono opzioni ma la Vol ATM è vuota: inseriscila'
+        : '⚠ Ci sono opzioni Front ma la Vol ATM front è vuota: inseriscila in «Vol ATM %»') + coda);
+    segnalaVol('volAtmBack', 'avvisoVolBack', !azioni && aperte.some(o => o.lato === 'BACK'),
+      '⚠ Ci sono opzioni Back ma la Vol ATM back è vuota: inseriscila in «Vol ATM back %»' + coda);
+  }
+
+  function segnalaVol(idCampo, idAvviso, serve, testo) {
+    const inp = el(idCampo);
+    const box = el(idAvviso);
+    if (!inp || !box) return;
+    const manca = serve && !(parseFloat(inp.value) > 0); // vuota o zero
     inp.classList.toggle('input-warning', manca);
-    box.textContent = manca
-      ? '⚠ Ci sono opzioni Back ma la Vol ATM back è vuota: inseriscila sotto Vol ATM, altrimenti il calcolo usa vol 0 dove la riga non ha una vol propria'
-      : '';
+    box.textContent = manca ? testo : '';
   }
 
   function disegnaMenu() {
@@ -182,7 +190,7 @@
     window.calcolaTutto = function () {
       const r = _ct.apply(this, arguments);
       try { aggiorna(); } catch (e) { console.error('colonne-visibili', e); }
-      try { controllaVolBack(); } catch (e) { console.error('avviso vol back', e); }
+      try { controllaVolAtm(); } catch (e) { console.error('avviso vol ATM', e); }
       return r;
     };
   }
