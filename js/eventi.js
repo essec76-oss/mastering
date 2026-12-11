@@ -69,16 +69,17 @@ if (el('dataAnalisi')) el('dataAnalisi').addEventListener('change', () => {
 });
 
 // ============================================================
-// MOBILE: ridisegna il grafico se cambia la larghezza (rotazione, finestra)
+// Ridisegna il grafico se cambiano le dimensioni del riquadro (rotazione, finestra)
 // ============================================================
 (function () {
-  let ultimaLarghezza = 0, t = null;
+  let ultimaMisura = '', t = null;
   window.addEventListener('resize', () => {
     clearTimeout(t);
     t = setTimeout(() => {
       const svg = el('payoffChart');
-      const w = svg ? Math.round(svg.getBoundingClientRect().width) : 0;
-      if (w && w !== ultimaLarghezza) { ultimaLarghezza = w; calcolaTutto(); }
+      const r = svg ? svg.getBoundingClientRect() : null;
+      const misura = r && r.width ? Math.round(r.width) + 'x' + Math.round(r.height) : '';
+      if (misura && misura !== ultimaMisura) { ultimaMisura = misura; calcolaTutto(); }
     }, 200);
   });
 })();
@@ -695,6 +696,27 @@ if (el('fileImporta')) el('fileImporta').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
   if (f) importaDaInputFile(f);
   e.target.value = '';
+});
+
+// Altezza del grafico: compatto (predefinito) o grande. La scelta resta salvata sul dispositivo.
+const CHIAVE_ALTEZZA_GRAFICO = 'mastering_altezza_grafico';
+function impostaAltezzaGrafico(grande) {
+  const pannello = el('payoffPanel');
+  const btn = el('btnAltezzaGrafico');
+  if (!pannello || !btn) return;
+  pannello.classList.toggle('grafico-grande', grande);
+  btn.textContent = grande ? 'Grafico: grande' : 'Grafico: compatto';
+}
+try {
+  impostaAltezzaGrafico(localStorage.getItem(CHIAVE_ALTEZZA_GRAFICO) === 'grande');
+} catch (e) { /* memoria del browser non disponibile: resta compatto */ }
+if (el('btnAltezzaGrafico')) el('btnAltezzaGrafico').addEventListener('click', () => {
+  const grande = !el('payoffPanel').classList.contains('grafico-grande');
+  impostaAltezzaGrafico(grande);
+  try {
+    localStorage.setItem(CHIAVE_ALTEZZA_GRAFICO, grande ? 'grande' : 'compatto');
+  } catch (e) { /* la scelta vale solo fino alla chiusura della pagina */ }
+  scheduleChartRedraw();
 });
 
 const btnModalitaZoom = el('btnModalitaZoom');

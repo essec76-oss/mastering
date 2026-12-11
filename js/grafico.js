@@ -920,8 +920,15 @@ let rotellaZoomAttiva = false;
     // con il viewBox fisso 920×570 i testi diventavano di 3-4 px.
     const box = svg.getBoundingClientRect();
     const stretto = box.width > 0 && box.width < 700;
-    const W = stretto ? Math.round(box.width) : 920;
-    const H = stretto ? Math.round(box.height > 0 ? box.height : 400) : 570;
+    // Su desktop l'altezza la decide il CSS (compatto/grande): il disegno segue il riquadro.
+    // Scala di base = larghezza su 920 unità, ridotta se il riquadro è basso, così restano
+    // almeno 250 unità in altezza (ci sta il tooltip anche con tutte le greche).
+    const adatta = !stretto && box.height > 0 &&
+      getComputedStyle(svg).getPropertyValue('--altezza-adattiva').trim() === '1';
+    const scala = adatta ? Math.min(box.width / 920, box.height / 250) : 1;
+    const W = stretto ? Math.round(box.width) : (adatta ? Math.round(box.width / scala) : 920);
+    const H = stretto ? Math.round(box.height > 0 ? box.height : 400)
+      : (adatta ? Math.round(box.height / scala) : 570);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const padL = stretto ? 40 : 58, padR = stretto ? 8 : 18, padT = 28, padB = 32;
     const plotW = W - padL - padR;
