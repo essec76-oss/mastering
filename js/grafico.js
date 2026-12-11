@@ -1296,16 +1296,21 @@ let rotellaZoomAttiva = false;
           const v = vG[gr.key];
           if (!isFinite(v)) return;
           const txt = (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
-          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${etichettaGreca(gr)}  ${txt}` });
+          // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
+          const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v) : null;
+          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${etichettaGreca(gr)}  ${txt}`,
+            extra: sens ? sens.replace(/[()]/g, '') : '' });
           if (refYGreca === null) refYGreca = gh.y[gr.key](v);
         });
       }
     }
 
-    const boxW = 210;
+    // Riquadro più largo se una riga è lunga (delta con valore per punto)
+    const boxW = Math.max(210, ...righe.map(r => 28 + 6 * (r.testo.length + (r.extra ? r.extra.length : 0))));
     const boxH = 8 + righe.length * 15;
     let boxX = px + 12;
     if (boxX + boxW > W - padR) boxX = px - boxW - 12;
+    boxX = Math.max(2, boxX); // su schermi stretti non esce dal grafico
     const refY = (vis.corrente.expiry || vis.corrente.now)
       ? (vis.corrente.expiry ? yPix(nearestC.pnlExpiry) : yPix(nearestC.pnlNow))
       : (refYGreca !== null ? refYGreca : yPix(0));
@@ -1352,6 +1357,13 @@ let rotellaZoomAttiva = false;
         t.setAttribute('x', boxX + (hasPallino ? 22 : 10));
         t.setAttribute('y', boxY + 16 + i * 15);
         t.textContent = r.testo.replace(/^[●○]\s*/, '');
+        if (r.extra) {
+          const ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+          ts.setAttribute('dx', '10');
+          ts.setAttribute('fill', '#ffffff');
+          ts.textContent = r.extra;
+          t.appendChild(ts);
+        }
         if (r.tipo === 'prezzo') t.setAttribute('fill', '#a8b0c0');
         else if (r.tipo === 'corrente') t.setAttribute('fill', chartGeom.activeColor);
         else if (r.tipo === 'greca') t.setAttribute('fill', r.colore);
