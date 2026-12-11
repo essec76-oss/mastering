@@ -1112,6 +1112,9 @@ let rotellaZoomAttiva = false;
     svgContent += `
       <g id="hoverLayer" style="pointer-events:none;">
         <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#7d8590" stroke-width="1" stroke-dasharray="3,3" style="display:none"/>
+        <line id="hoverLineH" x1="${padL}" y1="0" x2="${W - padR}" y2="0" stroke="#7d8590" stroke-width="1" stroke-dasharray="3,3" style="display:none"/>
+        <rect id="hoverYBox" x="1" y="0" width="${padL - 2}" height="16" rx="3" fill="#0f1115" stroke="#7d8590" stroke-width="1" style="display:none"/>
+        <text id="hoverYText" x="${padL - (stretto ? 4 : 6)}" y="0" fill="#e6e8ee" font-size="10" text-anchor="end" style="display:none"></text>
         <circle id="hoverDotCorrente" cx="0" cy="0" r="4" fill="${corrente.colore}" stroke="#0c0e12" stroke-width="1.5" style="display:none"/>
         <circle id="hoverDotPrecedente" cx="0" cy="0" r="4" fill="${precedente ? precedente.colore : '#fb923c'}" stroke="#0c0e12" stroke-width="1.5" style="display:none"/>
         <rect id="hoverBox" x="0" y="0" width="200" height="72" rx="5" fill="#0f1115" stroke="#2a2f3a" stroke-width="1" style="display:none"/>
@@ -1134,6 +1137,11 @@ let rotellaZoomAttiva = false;
       nomePrecedente: precedente ? precedente.nome : null,
       vis,
       activeColor: corrente.colore,
+      // Valore scritto sull'asse accanto alla linea orizzontale (null = asse senza valori)
+      etichettaY: asseYNascosto ? null : v => {
+        if (grecaSolaReale) return v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
+        return (stretto && Math.abs(v) >= 1000) ? (v / 1000).toFixed(2) + 'k' : String(Math.round(v));
+      },
       greche: gtot ? { attive: grecheAttive.filter(g => grecheY[g.key]), valori: gtot, y: grecheY } : null
     };
 
@@ -1141,7 +1149,7 @@ let rotellaZoomAttiva = false;
   }
 
   function clearChartHover() {
-    ['hoverLine', 'hoverDotCorrente', 'hoverDotPrecedente', 'hoverBox',
+    ['hoverLine', 'hoverLineH', 'hoverYBox', 'hoverYText', 'hoverDotCorrente', 'hoverDotPrecedente', 'hoverBox',
      'hoverPallinoC', 'hoverPallinoP',
      'hoverTextPrezzo', 'hoverTextCorrente', 'hoverTextPrecedente'].forEach(id => {
       const e = document.getElementById(id);
@@ -1194,6 +1202,25 @@ let rotellaZoomAttiva = false;
     line.setAttribute('x1', px);
     line.setAttribute('x2', px);
     line.style.display = '';
+
+    // Linea orizzontale all'altezza del cursore, con il valore sull'asse
+    const lineH = document.getElementById('hoverLineH');
+    if (lineH) {
+      lineH.setAttribute('y1', svgPt.y);
+      lineH.setAttribute('y2', svgPt.y);
+      lineH.style.display = '';
+    }
+    const yBox = document.getElementById('hoverYBox');
+    const yText = document.getElementById('hoverYText');
+    if (yBox && yText && chartGeom.etichettaY) {
+      const { yMin, yMax } = chartGeom;
+      const valY = yMin + (1 - (svgPt.y - padT) / (H - padT - padB)) * (yMax - yMin);
+      yText.textContent = chartGeom.etichettaY(valY);
+      yText.setAttribute('y', svgPt.y + 3.5);
+      yBox.setAttribute('y', svgPt.y - 8);
+      yBox.style.display = '';
+      yText.style.display = '';
+    }
 
     const dotC = document.getElementById('hoverDotCorrente');
     const dotP = document.getElementById('hoverDotPrecedente');
