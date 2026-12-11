@@ -975,28 +975,43 @@ let rotellaZoomAttiva = false;
 
     let svgContent = '';
 
-    const nGridY = 9;
-    for (let i = 0; i <= nGridY; i++) {
-      const y = yMin + (i / nGridY) * (yMax - yMin);
-      const py = yPix(y);
-      svgContent += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#2a2f3a" stroke-dasharray="3,3"/>`;
-      // Su mobile scala compatta (es. -4,7k) per lasciare più spazio al grafico
-      const decY = (grecaSolaReale && (yMax - yMin) < 20)
-        ? Math.min(8, Math.max(0, Math.ceil(-Math.log10((yMax - yMin) / nGridY)) + 1)) : 0;
-      const yTxt = asseYNascosto ? '' : ((stretto && Math.abs(y) >= 1000)
-        ? (y / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k'
-        : y.toFixed(decY));
-      svgContent += `<text x="${padL - (stretto ? 4 : 6)}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
-    }
+    // Quadrettatura su numeri tondi: linee principali (con valore) e, a metà, sottogriglia leggera.
+    // maxRighe = numero massimo indicativo di intervalli principali sull'asse.
+    const griglia = (min, max, maxRighe) => {
+      const grezzo = (max - min) / maxRighe || 1;
+      const base = Math.pow(10, Math.floor(Math.log10(grezzo)));
+      const passo = [1, 2, 2.5, 5, 10].map(m => m * base).find(v => v >= grezzo * 0.999999);
+      let dec = 0; // decimali necessari per scrivere il passo (es. 0.25 → 2)
+      while (dec < 8 && Math.abs(passo * 10 ** dec - Math.round(passo * 10 ** dec)) > 1e-6) dec++;
+      const mezzo = passo / 2;
+      const linee = [];
+      for (let k = Math.ceil(min / mezzo); k * mezzo <= max; k++) {
+        linee.push({ v: k * mezzo, principale: k % 2 === 0, dec });
+      }
+      return linee;
+    };
+    const stileGriglia = principale => 'stroke="#2a2f3a" ' + (principale ? 'stroke-dasharray="3,3"' : 'stroke-opacity="0.45"');
 
-    const nGridX = stretto ? 6 : 12; // su mobile meno etichette per non sovrapporle
-    for (let i = 0; i <= nGridX; i++) {
-      const x = xMin + (i / nGridX) * (xMax - xMin);
-      const px = xPix(x);
-      // Su mobile la prima e l'ultima etichetta si allineano ai bordi per non essere tagliate
-      const anc = !stretto ? 'middle' : (i === 0 ? 'start' : (i === nGridX ? 'end' : 'middle'));
-      svgContent += `<text x="${px}" y="${H - padB + 16}" fill="#8b93a7" font-size="10" text-anchor="${anc}">${Math.round(x)}</text>`;
-    }
+    griglia(yMin, yMax, 8).forEach(({ v, principale, dec }) => {
+      const py = yPix(v);
+      svgContent += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" ${stileGriglia(principale)}/>`;
+      if (!principale || asseYNascosto) return;
+      // Su mobile scala compatta (es. -4.5k) per lasciare più spazio al grafico
+      const yTxt = (stretto && Math.abs(v) >= 1000)
+        ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }) + 'k'
+        : v.toFixed(dec);
+      svgContent += `<text x="${padL - (stretto ? 4 : 6)}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
+    });
+
+    // Su mobile meno etichette per non sovrapporle
+    griglia(xMin, xMax, stretto ? 6 : 12).forEach(({ v, principale, dec }) => {
+      const px = xPix(v);
+      svgContent += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${H - padB}" ${stileGriglia(principale)}/>`;
+      if (!principale) return;
+      // Vicino ai bordi l'etichetta si allinea verso l'interno per non essere tagliata
+      const anc = px < padL + 14 ? 'start' : (px > W - padR - 14 ? 'end' : 'middle');
+      svgContent += `<text x="${px}" y="${H - padB + 16}" fill="#8b93a7" font-size="10" text-anchor="${anc}">${v.toFixed(dec)}</text>`;
+    });
 
     const nSDsel = el('nSD');
     const nSD = nSDsel ? Math.max(1, Math.min(10, parseInt(nSDsel.value) || 2)) : 2;
