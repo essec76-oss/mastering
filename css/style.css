@@ -1120,6 +1120,11 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
   background: #0c0e12;
   border-radius: 6px;
 }
+/* Su desktop e tablet il grafico, con i suoi comandi, sta intero nella finestra, a tutta larghezza.
+   Il disegno si adatta in grafico.js (--altezza-adattiva). Sui telefoni resta tutto invariato. */
+@media (min-width: 801px) and (min-height: 501px), (min-width: 801px) and (pointer: fine) {
+  #payoffChart { --altezza-adattiva: 1; max-height: max(calc(100vh - 240px), 420px); }
+}
 .chart-legend {
   display: flex;
   flex-wrap: wrap;

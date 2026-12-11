@@ -69,16 +69,17 @@ if (el('dataAnalisi')) el('dataAnalisi').addEventListener('change', () => {
 });
 
 // ============================================================
-// MOBILE: ridisegna il grafico se cambia la larghezza (rotazione, finestra)
+// Ridisegna il grafico se cambiano le dimensioni del riquadro (rotazione, finestra)
 // ============================================================
 (function () {
-  let ultimaLarghezza = 0, t = null;
+  let ultimaMisura = '', t = null;
   window.addEventListener('resize', () => {
     clearTimeout(t);
     t = setTimeout(() => {
       const svg = el('payoffChart');
-      const w = svg ? Math.round(svg.getBoundingClientRect().width) : 0;
-      if (w && w !== ultimaLarghezza) { ultimaLarghezza = w; calcolaTutto(); }
+      const r = svg ? svg.getBoundingClientRect() : null;
+      const misura = r && r.width ? Math.round(r.width) + 'x' + Math.round(r.height) : '';
+      if (misura && misura !== ultimaMisura) { ultimaMisura = misura; calcolaTutto(); }
     }, 200);
   });
 })();
