@@ -133,6 +133,7 @@ if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFrom
 // GESTIONE TICKER / SOTTOTITOLO
 // ============================================================
 function descriviCommodity(ticker) {
+  if (ticker === '-') return 'Futures su commodities — scegli il ticker';
   const c = COMMODITIES[ticker];
   if (!c) return ticker + ' futures — metodo prezzo medio (IBKR)';
   return ticker + ' — ' + c.nome + ' futures (×' + c.molt + ') — metodo prezzo medio (IBKR)';
@@ -287,30 +288,35 @@ function applicaModalita(mod) {
       { value: 'MES', label: 'MES' },
       { value: 'ES', label: 'ES' }
     ];
-    const curNES = (scheda.tipoNES === 'X' || COMMODITIES[scheda.tipoNES]) ? 'NES' : (scheda.tipoNES || 'NES');
-    const curMES = (scheda.tipoMES === 'X' || COMMODITIES[scheda.tipoMES]) ? 'MES' : (scheda.tipoMES || 'MES');
+    // Nessun ticker preimpostato: lo sceglie l'utente
+    const curNES = (scheda.tipoNES === 'X' || COMMODITIES[scheda.tipoNES]) ? '-' : (scheda.tipoNES || '-');
+    const curMES = (scheda.tipoMES === 'X' || COMMODITIES[scheda.tipoMES]) ? '-' : (scheda.tipoMES || '-');
     _riempiSelectTipo(selNES, optsIndici, curNES);
     _riempiSelectTipo(selMES, optsIndici, curMES);
     if (selNES) selNES.disabled = false;
     if (selMES) selMES.disabled = false;
     if (selOpz) {
-      selOpz.innerHTML = '<option value="MES">MES</option><option value="ES">ES</option>';
-      const curOpz = (scheda.strumentoOpzioni === 'AZIONI') ? 'MES' : (scheda.strumentoOpzioni || 'MES');
-      selOpz.value = (curOpz === 'ES') ? 'ES' : 'MES';
+      selOpz.innerHTML = '<option value="-">-</option><option value="MES">MES</option><option value="ES">ES</option>';
+      // Se ci sono già opzioni ma manca lo strumento, usa il loro: non devono sparire
+      const validi = ['MES', 'ES'];
+      const dalleOpzioni = (scheda.opzioni || []).map(o => o.strumento || 'MES').find(t => validi.includes(t));
+      selOpz.value = validi.includes(scheda.strumentoOpzioni) ? scheda.strumentoOpzioni : (dalleOpzioni || '-');
       selOpz.disabled = false;
     }
-    scheda.tipoNES = selNES ? selNES.value : 'NES';
-    scheda.tipoMES = selMES ? selMES.value : 'MES';
-    scheda.strumentoOpzioni = selOpz ? selOpz.value : 'MES';
+    scheda.tipoNES = selNES ? selNES.value : '-';
+    scheda.tipoMES = selMES ? selMES.value : '-';
+    scheda.strumentoOpzioni = selOpz ? selOpz.value : '-';
     if (sub) sub.textContent = 'NES / MES / ES — Nano, Micro & E-mini futures ES500 — metodo prezzo medio (IBKR)';
 
   } else if (stato.modalita === 'futures-commodities') {
-    const optsComm = Object.keys(COMMODITIES).map(k => ({
+    const optsComm = [{ value: '-', label: '-' }].concat(Object.keys(COMMODITIES).map(k => ({
       value: k, label: k + ' (×' + COMMODITIES[k].molt + ')'
-    }));
+    })));
 
-    // Se il ticker corrente non è una commodity valida, fallback a ZW
-    const curTicker = (COMMODITIES[scheda.tipoNES] && scheda.tipoNES !== 'X') ? scheda.tipoNES : 'ZW';
+    // Nessun ticker preimpostato: vale quello già presente nella scheda, altrimenti '-'
+    const curTicker = [scheda.tipoNES, scheda.tipoMES, scheda.strumentoOpzioni]
+      .concat((scheda.opzioni || []).map(o => o.strumento))
+      .find(t => COMMODITIES[t]) || '-';
 
     _riempiSelectTipo(selNES, optsComm, curTicker);
     _riempiSelectTipo(selMES, optsComm, curTicker);
@@ -517,6 +523,11 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
         return;
       }
     }
+    // Senza ticker non c'è il moltiplicatore: prima si sceglie lo strumento
+    if ((schedaAttiva()['tipo' + col] || '-') === '-') {
+      alert('Scegli prima il ticker in testa alla colonna.');
+      return;
+    }
     schedaAttiva()[col].push(nuovoMovimentoFutures('LONG'));
     renderMovimenti(col); calcolaTutto();
   });
@@ -525,8 +536,13 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
 // Crea una nuova opzione con il lato scelto dal pulsante (Front o Back).
 // Il lato è fissato alla creazione e non è modificabile dalla riga.
 function creaOpzione(lato) {
+  const strumento = strumentoOpzSelezionato();
+  if (!strumento || strumento === '-') {
+    alert('Scegli prima il ticker delle opzioni.');
+    return;
+  }
   schedaAttiva().opzioni.push({
-    attivo: true, strumento: strumentoOpzSelezionato(),
+    attivo: true, strumento: strumento,
     lato: lato,
 pos: 'SELL', tipo: 'PUT', qta: '', assgn: false,
 strike: '', rlzd: '', premio: '', vol: '',

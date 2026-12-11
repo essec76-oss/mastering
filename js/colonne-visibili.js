@@ -2,7 +2,8 @@
 // futures mostrare (Front, Front 2, Back, Back 2). Solo visualizzazione:
 // i calcoli includono sempre tutte le righe.
 // Regole:
-// - Futures indici: 4 colonne; Commodities: solo Front e Back; Azioni: nessun pulsante.
+// - Futures indici: 4 colonne; Commodities: solo Front e Back; Azioni: la sola colonna «Azioni».
+// - Struttura nuova (avvio o Reset): tutte le colonne chiuse (0/n), si aprono da qui.
 // - Una colonna con righe (aperte o chiuse) è bloccata 🔒 e non si nasconde:
 //   il suo P&L entra nei totali. Per toglierla: P&L in cash e righe cancellate.
 // - Il Back è bloccato anche se ci sono opzioni Back o righe nel Back 2,
@@ -19,11 +20,13 @@
     { col: 'MES', nome: 'Back' },
     { col: 'back_2', nome: 'Back 2' }
   ];
-  const nomeDi = c => (ORDINE.find(o => o.col === c) || {}).nome || c;
+  const nomeDi = c => (c === 'NES' && stato.modalita === 'azioni')
+    ? 'Azioni' : (ORDINE.find(o => o.col === c) || {}).nome || c;
 
   function disponibili() {
     if (stato.modalita === 'futures-indici') return ['NES', 'front_2', 'MES', 'back_2'];
     if (stato.modalita === 'futures-commodities') return ['NES', 'MES'];
+    if (stato.modalita === 'azioni') return ['NES'];
     return [];
   }
 
@@ -79,12 +82,11 @@
     const wrap = document.querySelector('.columns');
     if (!s || !bar || !wrap) return;
     const disp = disponibili();
-    const azioni = stato.modalita === 'azioni';
     bar.hidden = disp.length === 0;
-    if (azioni || !stato.modalita) {
-      // Azioni: ci pensa la regola body.modo-azioni; nessuna modalità: UI bloccata
-      ORDINE.forEach(({ col }) => { const c = el('col' + col); if (c) c.classList.remove('col-nascosta'); });
-      wrap.classList.remove('una-colonna', 'nessuna-colonna');
+    if (!stato.modalita) {
+      // Nessun asset scelto: nessuna colonna futures aperta
+      wrap.classList.remove('una-colonna');
+      wrap.classList.add('nessuna-colonna');
       chiudiMenu();
       return;
     }
@@ -185,4 +187,5 @@
     };
   }
   window.aggiornaColonneVisibili = aggiorna;
+  aggiorna(); // all'avvio senza asset non parte nessun ricalcolo: chiudi subito le colonne
 })();
