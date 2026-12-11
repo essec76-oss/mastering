@@ -955,7 +955,7 @@ let rotellaZoomAttiva = false;
     const gtot = (grecheAttive.length && corrente.scheda && corrente.rc)
       ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
-    // Payoff visibile (o più greche insieme): scala adattata al payoff come prima.
+    // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
     const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
     const asseYNascosto = !!gtot && !payoffVisibile && grecheAttive.length > 1;
     if (grecaSolaReale) ys = gtot.map(g => g[grecheAttive[0].key]).filter(v => isFinite(v));
@@ -1065,24 +1065,32 @@ let rotellaZoomAttiva = false;
       svgContent += `<path d="${pathFrom(corrente.pts, 'pnlNow')}" fill="none" stroke="${corrente.colore}" stroke-width="1.2"${dashCorrente} opacity="0.85"/>`;
     }
     // Greche di posizione (scheda corrente, Now): stesso riquadro del payoff.
-    // Lo zero di ogni greca coincide con lo zero del P&L; la scala è adattata
-    // (solo graficamente) per riempire l'80% dello spazio disponibile sopra/sotto lo zero.
-    const grecheK = {};
+    // Ogni greca ha una scala propria (solo grafica) a tutta altezza: minimo in basso,
+    // massimo in alto, zero sempre compreso. Lo zero NON coincide con quello del P&L:
+    // i due estremi sono scritti a destra, il valore esatto è nel tooltip.
+    const grecheY = {}; // per ogni greca disegnata: valore → pixel
     if (gtot) {
-      grecheAttive.forEach(gr => {
+      grecheAttive.forEach((gr, n) => {
         const vals = gtot.map(g => g[gr.key]);
         const gMax = Math.max(0, ...vals), gMin = Math.min(0, ...vals);
         if (!(gMax > 0 || gMin < 0)) return; // greca nulla: niente da disegnare
-        const kUp = gMax > 0 ? (yMax * 0.8) / gMax : Infinity;
-        const kDn = gMin < 0 ? (-yMin * 0.8) / (-gMin) : Infinity;
-        const k = grecaSolaReale ? 1 : Math.min(kUp, kDn);
-        if (!isFinite(k)) return;
-        grecheK[gr.key] = k;
+        // Payoff nascosto e una sola greca: vale l'asse Y reale
+        const gy = grecaSolaReale ? yPix : v => padT + plotH * (0.08 + 0.84 * (1 - (v - gMin) / (gMax - gMin)));
+        grecheY[gr.key] = gy;
         const d = corrente.pts.map((p, i) =>
-          `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(vals[i] * k).toFixed(1)}`).join(' ');
+          `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${gy(vals[i]).toFixed(1)}`).join(' ');
         svgContent += `<path d="${d}" fill="none" stroke="${gr.colore}" stroke-width="1.6" stroke-linejoin="round" opacity="0.95"/>`;
-        const ly = Math.min(H - padB - 4, Math.max(padT + 10, yPix(vals[vals.length - 1] * k) - 5));
-        svgContent += `<text x="${W - padR - 4}" y="${ly}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${etichettaGreca(gr)}</text>`;
+        const scritta = (y, testo) => {
+          svgContent += `<text x="${W - padR - 4}" y="${y}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${testo}</text>`;
+        };
+        if (grecaSolaReale) {
+          scritta(Math.min(H - padB - 4, Math.max(padT + 10, gy(vals[vals.length - 1]) - 5)), etichettaGreca(gr));
+        } else {
+          // Estremi: con più greche le scritte si impilano per non sovrapporsi
+          const num = v => v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
+          scritta(gy(gMax) - 5 + n * 12, `${etichettaGreca(gr)} ${num(gMax)}`);
+          scritta(gy(gMin) - 5 - n * 12, `${etichettaGreca(gr)} ${num(gMin)}`);
+        }
       });
     }
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
@@ -1126,7 +1134,7 @@ let rotellaZoomAttiva = false;
       nomePrecedente: precedente ? precedente.nome : null,
       vis,
       activeColor: corrente.colore,
-      greche: gtot ? { attive: grecheAttive.filter(g => grecheK[g.key] != null), valori: gtot, k: grecheK } : null
+      greche: gtot ? { attive: grecheAttive.filter(g => grecheY[g.key]), valori: gtot, y: grecheY } : null
     };
 
     bindChartHover();
@@ -1260,7 +1268,7 @@ let rotellaZoomAttiva = false;
           if (!isFinite(v)) return;
           const txt = (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
           righe.push({ tipo: 'greca', colore: gr.colore, testo: `${etichettaGreca(gr)}  ${txt}` });
-          if (refYGreca === null) refYGreca = yPix(v * gh.k[gr.key]);
+          if (refYGreca === null) refYGreca = gh.y[gr.key](v);
         });
       }
     }
