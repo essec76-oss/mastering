@@ -104,36 +104,6 @@ function dataAnalisiInizialeMatrice(matrice) {
   return el('dataAnalisi') ? el('dataAnalisi').value : dataOggiIso();
 }
 
-// Giorni totali dell'operazione: dalla data analisi INIZIALE della MATRICE
-// alla PRIMA scadenza tra le opzioni attive della Matrice.
-// Il risultato è la durata COMPLETA originaria (es. 180 gg), a prescindere
-// dal tempo trascorso, dalla data attuale e dalla scheda in cui ti trovi.
-function giorniTotaliMatrice() {
-  const matrice = stato.schede[0];
-  if (!matrice || !Array.isArray(matrice.opzioni)) return 0;
-  const scadenze = matrice.opzioni
-    .filter(o => o && o.attivo !== false && o.scadenza)
-    .map(o => new Date(o.scadenza + 'T00:00:00'))
-    .filter(d => !isNaN(d.getTime()));
-  if (!scadenze.length) return 0;
-  const prima = new Date(Math.min(...scadenze));
-  const iniziale = new Date(dataAnalisiInizialeMatrice(matrice) + 'T00:00:00');
-  return Math.max(0, Math.round((prima - iniziale) / 86400000));
-}
-
-// v29 — La Matrice ha almeno un'opzione attiva (non nascosta, non chiusa)
-// con una scadenza valida? È la condizione di visibilità del PmG in
-// QUALSIASI modalità (azioni, futures indici, futures commodities):
-// il PmG si innesca solo quando esiste almeno un'opzione, perché è la
-// scadenza delle opzioni a fare da riferimento temporale.
-function matriceHaOpzioniAttive() {
-  const matrice = stato.schede[0];
-  if (!matrice || !Array.isArray(matrice.opzioni)) return false;
-  return matrice.opzioni.some(o =>
-    o && o.attivo !== false && o.stato !== 'CHIUSA' && o.scadenza
-  );
-}
-
 // PmG = PL a scadenza della MATRICE
 //        / giorni totali dell'operazione della MATRICE.
 // Tutto è calcolato sulla Matrice (stato.schede[0]): in qualunque
