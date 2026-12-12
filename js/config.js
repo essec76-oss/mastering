@@ -168,3 +168,8 @@ const stato = {
 function schedaAttiva() { return stato.schede[stato.attiva] || stato.schede[0]; }
 
 const el = id => document.getElementById(id);
+
+// Scenario what-if in corso di calcolo (null = nessuno). Lo imposta solo
+// conScenarioWhatIf (what-if.js) mentre disegna le curve dello scenario:
+// { giorni, dvStrike, dvAtm } — giorni in avanti, variazioni di vol in punti assoluti.
+let scenarioWhatIf = null;

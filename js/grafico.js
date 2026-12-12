@@ -1080,9 +1080,28 @@ let rotellaZoomAttiva = false;
       ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
+    // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
+    // vol e tempo spostati (what-if.js); POP dello scenario per il tooltip.
+    const scenari = (typeof window.whatIfAttivi === 'function' && corrente.scheda && corrente.rc)
+      ? window.whatIfAttivi().map(sc => window.conScenarioWhatIf(sc, () => {
+          const popSc = calcolaPOP(corrente.scheda, spot, breakevens, corrente.rc);
+          return {
+            nome: sc.nome, colore: sc.colore, dash: sc.dash,
+            pnl: pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)),
+            greche: grecheAttive.length ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null,
+            pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
+          };
+        }))
+      : [];
+    if (payoffVisibile) scenari.forEach(sc => { ys = ys.concat(sc.pnl.filter(v => isFinite(v))); });
+
     const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
     const asseYNascosto = !!gtot && !payoffVisibile && grecheAttive.length > 1;
-    if (grecaSolaReale) ys = gtot.map(g => g[grecheAttive[0].key]).filter(v => isFinite(v));
+    if (grecaSolaReale) {
+      const k = grecheAttive[0].key;
+      ys = gtot.map(g => g[k]).filter(v => isFinite(v));
+      scenari.forEach(sc => { if (sc.greche) ys = ys.concat(sc.greche.map(g => g[k]).filter(v => isFinite(v))); });
+    }
     if (!ys.length) ys = [0];
 
     const xMin = Math.min(...xs), xMax = Math.max(...xs);
@@ -1188,6 +1207,13 @@ let rotellaZoomAttiva = false;
       const dashCorrente = precedente ? '' : ' stroke-dasharray="5,4"';
       svgContent += `<path d="${pathFrom(corrente.pts, 'pnlNow')}" fill="none" stroke="${corrente.colore}" stroke-width="1.2"${dashCorrente} opacity="0.85"/>`;
     }
+    // Scenari what-if: P&L Now con vol e tempo spostati, nel colore e stile dello scenario
+    if (payoffVisibile) scenari.forEach(sc => {
+      const d = corrente.pts.map((p, i) =>
+        `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(sc.pnl[i]).toFixed(1)}`).join(' ');
+      const tratto = sc.dash ? ` stroke-dasharray="${sc.dash}" stroke-linecap="round"` : '';
+      svgContent += `<path d="${d}" fill="none" stroke="${sc.colore}" stroke-width="1.7"${tratto} opacity="0.95"/>`;
+    });
     // Greche di posizione (scheda corrente, Now): stesso riquadro del payoff.
     // Ogni greca ha una scala propria (solo grafica) a tutta altezza: minimo in basso,
     // massimo in alto, zero sempre compreso. Lo zero NON coincide con quello del P&L:
@@ -1196,7 +1222,10 @@ let rotellaZoomAttiva = false;
     if (gtot) {
       grecheAttive.forEach((gr, n) => {
         const vals = gtot.map(g => g[gr.key]);
-        const gMax = Math.max(0, ...vals), gMin = Math.min(0, ...vals);
+        // Versioni what-if della greca: stessa scala della greca base
+        const valsSc = scenari.filter(sc => sc.greche).map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }));
+        const tutti = vals.concat(...valsSc.map(o => o.v)).filter(v => isFinite(v));
+        const gMax = Math.max(0, ...tutti), gMin = Math.min(0, ...tutti);
         if (!(gMax > 0 || gMin < 0)) return; // greca nulla: niente da disegnare
         // Payoff nascosto e una sola greca: vale l'asse Y reale
         const gy = grecaSolaReale ? yPix : v => padT + plotH * (0.08 + 0.84 * (1 - (v - gMin) / (gMax - gMin)));
@@ -1204,6 +1233,11 @@ let rotellaZoomAttiva = false;
         const d = corrente.pts.map((p, i) =>
           `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${gy(vals[i]).toFixed(1)}`).join(' ');
         svgContent += `<path d="${d}" fill="none" stroke="${gr.colore}" stroke-width="1.6" stroke-linejoin="round" opacity="0.95"/>`;
+        valsSc.forEach(o => {
+          const dS = corrente.pts.map((p, i) =>
+            `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${gy(o.v[i]).toFixed(1)}`).join(' ');
+          svgContent += `<path d="${dS}" fill="none" stroke="${o.sc.colore}" stroke-width="1.3" stroke-dasharray="4,3" opacity="0.9"/>`;
+        });
         const scritta = (y, testo) => {
           svgContent += `<text x="${W - padR - 4}" y="${y}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${testo}</text>`;
         };
@@ -1266,8 +1300,19 @@ let rotellaZoomAttiva = false;
         if (grecaSolaReale) return v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
         return (stretto && Math.abs(v) >= 1000) ? (v / 1000).toFixed(2) + 'k' : String(Math.round(v));
       },
-      greche: gtot ? { attive: grecheAttive.filter(g => grecheY[g.key]), valori: gtot, y: grecheY } : null
+      greche: gtot ? { attive: grecheAttive.filter(g => grecheY[g.key]), valori: gtot, y: grecheY } : null,
+      scenari,
+      payoffVisibile
     };
+
+    // Legenda degli scenari what-if accesi (nomi generati dall'app: solo numeri)
+    const legWI = el('legendWhatIf');
+    if (legWI) {
+      legWI.innerHTML = scenari.map(sc => {
+        const bordo = sc.dash ? (sc.dash.startsWith('1') ? 'dotted' : 'dashed') : 'solid';
+        return `<span><i style="background:none;height:0;border-top:2px ${bordo} ${sc.colore};width:18px;"></i> What-if ${sc.nome}</span>`;
+      }).join('');
+    }
 
     bindChartHover();
   }
@@ -1407,6 +1452,15 @@ let rotellaZoomAttiva = false;
       }
     }
 
+    // Scenari what-if: P&L Now dello scenario al prezzo del cursore, POP dello scenario accanto
+    const iC = ptsCorrente.indexOf(nearestC);
+    if (iC >= 0 && chartGeom.payoffVisibile) (chartGeom.scenari || []).forEach(sc => {
+      const v = sc.pnl[iC];
+      if (!isFinite(v)) return;
+      righe.push({ tipo: 'greca', colore: sc.colore, testo: `${sc.nome}  ${fmt(v)}`,
+        extra: sc.pop !== null ? 'POP ' + (sc.pop * 100).toFixed(1) + '%' : '' });
+    });
+
     // Greche accese: valore reale (non scalato) al prezzo del cursore
     const gh = chartGeom.greche;
     let refYGreca = null;
@@ -1422,6 +1476,13 @@ let rotellaZoomAttiva = false;
           const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v) : null;
           righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`,
             extra: sens ? sens.replace(/[()]/g, '') : '' });
+          // Stessa greca negli scenari what-if accesi
+          (chartGeom.scenari || []).forEach(sc => {
+            const vs = sc.greche && sc.greche[iG] ? sc.greche[iG][gr.key] : NaN;
+            if (!isFinite(vs)) return;
+            righe.push({ tipo: 'greca', colore: sc.colore,
+              testo: `${gr.label} · ${sc.nome}  ${(vs >= 0 ? '+' : '') + vs.toLocaleString('en-US', { maximumSignificantDigits: 4 })}` });
+          });
           if (refYGreca === null) refYGreca = gh.y[gr.key](v);
         });
       }
