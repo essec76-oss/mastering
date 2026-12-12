@@ -94,18 +94,20 @@
 <body>
 <div class="top-bar">
   <div>
+    <div class="top-riga">
     <select id="modalitaGlobale" title="Scegli l'asset su cui lavorare prima di inserire dati">
       <option value="" selected>Scegli asset</option>
       <option value="azioni">Azioni</option>
       <option value="futures-indici">Futures su indici</option>
       <option value="futures-commodities">Futures su commodities</option>
     </select>
+    <button class="btn" id="btnCreaComp" title="Clona la scheda attuale in una nuova scheda di comparazione: modificala e confrontala con la Matrice sul grafico">+ Crea comparazione</button>
+    <button class="btn danger" id="btnReset">Reset</button>
+    </div>
     <h1>Mastering</h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
   </div>
   <div class="actions">
-    <button class="btn" id="btnCreaComp" title="Clona la scheda attuale in una nuova scheda di comparazione: modificala e confrontala con la Matrice sul grafico">+ Crea comparazione</button>
-    <button class="btn danger" id="btnReset">Reset</button>
     <span class="save-status" id="saveStatus">✓ Salvato</span>
   </div>
 </div>
