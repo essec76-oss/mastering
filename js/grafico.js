@@ -70,6 +70,11 @@
 
   function premioCarico(opz, basis) {
     if (opz.premio && opz.premio !== 0) return opz.premio;
+    // Premio vuoto: vale il teorico di oggi allo spot, sempre SENZA scenario
+    // (calcolato dentro lo scenario ne annullerebbe l'effetto sul P&L)
+    if (scenarioWhatIf && window.conScenarioWhatIf) {
+      return window.conScenarioWhatIf(null, () => premioCarico(opz, basis));
+    }
     const spotFront = parseFloat(el('prezzoSpot').value) || 0;
     const spot = spotFront + (opzioneSuBack(opz) ? (basis || 0) : 0);
     if (!(spot > 0)) return 0;
@@ -886,13 +891,13 @@ let rotellaZoomAttiva = false;
     const parts = [`sa:${scheda.soloAperte ? 1 : 0}`, `pmc:${JSON.stringify(scheda.pmcOverride || {})}`];
     COLONNE_FUT.forEach(col => {
       const res = calcolaColonna(scheda, col);
-      parts.push(`${res.qtaNetta}:${res.mediaPulita || 0}:${res.pnlRealizzato || 0}`);
+      parts.push(`${res.tipo}:${res.qtaNetta}:${res.mediaPulita || 0}:${res.pnlRealizzato || 0}`);
       (scheda[col] || []).forEach(m => {
         parts.push(`${m.attivo !== false ? 1 : 0}:${m.direzione}:${m.quantita}:${m.prezzoPulito}:${m.stato || 'APERTA'}:${m.chQta || 0}:${m.chPxQ || 0}:${m.chFee || 0}:${m.chCosto || ''}`);
       });
     });
     (scheda.opzioni || []).forEach(o => {
-      parts.push(`${o.attivo !== false ? 1 : 0}:${o.pos}:${o.tipo}:${o.qta}:${o.strike}:${o.premio}:${o.stato}:${o.vol}:${o.scadenza}:${o.rlzd}:${o.strumento || 'MES'}`);
+      parts.push(`${o.attivo !== false ? 1 : 0}:${o.pos}:${o.tipo}:${o.qta}:${o.strike}:${o.premio}:${o.stato}:${o.vol}:${o.scadenza}:${o.rlzd}:${o.strumento || 'MES'}:${o.lato || 'FRONT'}`);
     });
     return parts.join('|');
   }

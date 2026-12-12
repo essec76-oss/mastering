@@ -56,9 +56,13 @@
   function calcolaPOP(scheda, spot, breakevens, rc, scanMin, scanMax, pnlFn) {
     // Regola di scelta: solo opzioni Back → vol ATM Back su S back (spot + basis);
     // altrimenti (solo Front, o Front e Back insieme) → vol ATM Front su spot Front.
-    // Solo posizioni aperte e visibili (non chiuse, non nascoste)
+    // Solo posizioni aperte e visibili (non chiuse, non nascoste) del mondo attivo:
+    // le opzioni dell'altro mondo (azioni ↔ futures) e le righe ancora vuote
+    // (senza quantità o strike) non decidono la vol Front/Back
+    const mondoPop = mondoAttivo();
     const opzs = ((scheda && Array.isArray(scheda.opzioni)) ? scheda.opzioni : [])
-      .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA');
+      .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && mondoOpzione(o) === mondoPop
+        && (parseFloat(o.qta) || 0) !== 0 && parseFloat(o.strike) > 0);
     const haFront = opzs.some(o => o && o.lato !== 'BACK');
     const haBack = opzs.some(o => o && o.lato === 'BACK');
     const soloBack = haBack && !haFront;
@@ -109,8 +113,12 @@
         : (lo + hi) / 2;
       const midS = mid <= 0 ? 0.01 : mid;
       const pnl = pnlFn ? pnlFn(midS) : pnlCombinatoAt(scheda, midS, 'expiry', rc);
-      const cdfHi = hi === Infinity ? 1 : lognormalCDF(hi + shift, spotDist, vol, T, mu);
-      const cdfLo = lognormalCDF((lo <= 0 ? 0.0001 : lo) + shift, spotDist, vol, T, mu);
+      // Senza BE il primo e l'ultimo tratto arrivano fino a 0 e all'infinito:
+      // le code fuori dal range scansionato hanno lo stesso segno del P&L
+      const primo = !bes.length && i === 0;
+      const ultimo = !bes.length && i === bounds.length - 2;
+      const cdfHi = (hi === Infinity || ultimo) ? 1 : lognormalCDF(hi + shift, spotDist, vol, T, mu);
+      const cdfLo = primo ? 0 : lognormalCDF((lo <= 0 ? 0.0001 : lo) + shift, spotDist, vol, T, mu);
       const pZone = Math.max(0, cdfHi - cdfLo);
       const profitable = pnl > 0;
       if (profitable) prob += pZone;

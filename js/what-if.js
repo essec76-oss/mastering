@@ -118,7 +118,8 @@
   // Esegue fn con lo scenario attivo; dopo, l'app torna a calcolare normalmente
   window.conScenarioWhatIf = function (sc, fn) {
     const prima = scenarioWhatIf;
-    scenarioWhatIf = { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0 };
+    // sc null: calcolo senza scenario (es. premio di carico delle opzioni senza premio)
+    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0 } : null;
     try { return fn(); } finally { scenarioWhatIf = prima; }
   };
 

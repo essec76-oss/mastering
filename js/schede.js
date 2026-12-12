@@ -97,6 +97,9 @@ function creaComparazione() {
   if (iniziale) {
     clone.par = { ...(clone.par || {}), dataAnalisiIniziale: iniziale };
   }
+  // Cash: ogni scheda mostra solo il cash inserito in quella scheda,
+  // la comparazione nasce senza cash (non si importa da altre schede)
+  clone.par = { ...(clone.par || {}), cash: '0' };
 
   (clone.opzioni || []).forEach((o, i) => {
     const vuoto = o.premio === '' || o.premio === null || o.premio === undefined || Number(o.premio) === 0;

@@ -158,6 +158,7 @@
         aggiorna();
         // Colonna appena aperta e vuota: si crea subito la prima riga (o appena scelto il ticker)
         if (typeof colonnaFuturesAperta === 'function') colonnaFuturesAperta(col, vis[col]);
+        autosalva(); // colonne aperte/chiuse restano anche chiudendo la pagina
       });
       menu.appendChild(b);
     });

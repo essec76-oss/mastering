@@ -62,7 +62,9 @@ function carica() {
 function deduciModalita(schedaODati) {
   const s = schedaODati || {};
   const t = s.tipoNES || s.tipoMES || '';
-  if (t === 'ZW' || t === 'custom') return 'futures-commodities';
+  // Tutti i ticker del catalogo commodities (non solo ZW): COMMODITIES è in eventi.js,
+  // già caricato quando si apre un salvataggio
+  if (t === 'custom' || (typeof COMMODITIES !== 'undefined' && COMMODITIES[t])) return 'futures-commodities';
   if (t === 'NES' || t === 'MES' || t === 'ES') return 'futures-indici';
   if (t === 'X' || s.strumentoOpzioni === 'AZIONI') return 'azioni';
   return MODALITA_DEFAULT;
@@ -453,9 +455,10 @@ async function caricaSalvato(nome) {
   mostraStatus('✓ "' + nome + '" caricata');
 }
 
+// Ritorna true solo se la strategia è stata eliminata (false se l'utente annulla)
 async function eliminaSalvato(nome) {
-  if (!nome) return;
-  if (!confirm('Eliminare la strategia salvata "' + nome + '"?\n\n(Il lavoro corrente a video non cambia.)')) return;
+  if (!nome) return false;
+  if (!confirm('Eliminare la strategia salvata "' + nome + '"?\n\n(Dopo l\'eliminazione la pagina di lavoro viene azzerata, come con «Reset».)')) return false;
 
   const map = leggiSalvatiLocal();
   delete map[nome];
@@ -474,6 +477,7 @@ async function eliminaSalvato(nome) {
     mostraStatus('✓ "' + nome + '" eliminata');
   }
   await renderListaSalvate();
+  return true;
 }
 
 // ============================================================

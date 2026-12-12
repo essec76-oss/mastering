@@ -43,14 +43,9 @@ function calcolaTutto() {
   // Va chiamato qui, dopo che pnlScad è stato definito.
   aggiornaROI(pnlScad);
 
-  // v29 — PmG (Profitto medio giornaliero): esteso a TUTTE le modalità
-  // (azioni, futures su indici, futures su commodities). Visibile ogni
-  // volta che la Matrice ha almeno un'opzione attiva con scadenza.
-  // Riferimento SEMPRE la Matrice (stato.schede[0]): sia i giorni totali
-  // (data analisi iniziale → prima scadenza opzioni attive) sia il PL a
-  // scadenza di TUTTI i totali combinati (azioni/futures + opzioni + cash),
-  // con come tempo di riferimento la scadenza delle opzioni. In qualunque
-  // scheda ti trovi il PmG resta quello dell'operazione della Matrice.
+  // PmG (Profitto medio giornaliero), in tutte le modalità: calcolato
+  // scheda per scheda (non sulla Matrice) e visibile solo se la scheda
+  // attiva ha almeno un'opzione attiva con scadenza (mai sui soli futures).
   aggiornaPmG();
 
   function aggiornaROI(pnlScad) {
@@ -104,16 +99,12 @@ function dataAnalisiInizialeMatrice(matrice) {
   return el('dataAnalisi') ? el('dataAnalisi').value : dataOggiIso();
 }
 
-// PmG = PL a scadenza della MATRICE
-//        / giorni totali dell'operazione della MATRICE.
-// Tutto è calcolato sulla Matrice (stato.schede[0]): in qualunque
-// scheda ti trovi il valore resta quello dell'operazione della Matrice.
+// PmG = PL a scadenza della scheda attiva / giorni totali dell'operazione
+// (data analisi iniziale → prima scadenza delle opzioni attive).
 // Il PL a scadenza combina TUTTI i totali della scheda: colonne
 // azioni/futures (P&L realizzato + aperto al prezzo medio), opzioni
 // (intrinseco alla prima scadenza + teorico residuo per le calendar)
-// e cash. Mostra «—» se la Matrice non ha opzioni attive con scadenza.
-// v30 — PmG per scheda: visibile solo con opzioni attive con scadenza;
-// giorni e PL a scadenza calcolati sulla scheda attiva (non sulla Matrice).
+// e cash. Mostra «—» se la scheda non ha opzioni attive con scadenza.
 function schedaHaOpzioniAttive(scheda) {
   if (!scheda || !Array.isArray(scheda.opzioni)) return false;
   return scheda.opzioni.some(o =>
