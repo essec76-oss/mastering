@@ -15,27 +15,6 @@
   function normCDF(x) { return 0.5 * (1 + erf(x / Math.SQRT2)); }
   function normPDF(x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); }
 
-  // Probabilità che il sottostante (GBM, drift nullo) tocchi il livello H
-  // prima della scadenza T (in anni), con volatilità vol (frazione).
-  // Identica alla funzione del Calcolatore Payoff (formula della riflessione).
-  function touchProbability(S0, H, vol, T) {
-    if (!(S0 > 0) || !(H > 0) || !(vol > 0) || !(T > 0)) return null;
-    const b = Math.log(H / S0);
-    if (Math.abs(b) < 1e-12) return 1;
-    const nu = -0.5 * vol * vol;
-    const sqrtT = Math.sqrt(T);
-    const denom = vol * sqrtT;
-    let p;
-    if (b > 0) {
-      const m = b;
-      p = normCDF((nu * T - m) / denom) + Math.exp((2 * nu * m) / (vol * vol)) * normCDF((-nu * T - m) / denom);
-    } else {
-      const m = -b;
-      p = normCDF((-nu * T - m) / denom) + Math.exp((-2 * nu * m) / (vol * vol)) * normCDF((nu * T - m) / denom);
-    }
-    return Math.min(1, Math.max(0, p));
-  }
-
   // CDF lognormale del sottostante a scadenza T (anni), vol ATM in frazione
   // mu = drift del sottostante (0 per futures / Black-76, r per azioni)
   function lognormalCDF(S, S0, vol, T, mu) {

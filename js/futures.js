@@ -35,10 +35,6 @@
     };
   }
 
-  function direzioneInversa(d) {
-    return d === 'LONG' ? 'SHORT' : 'LONG';
-  }
-
   // ============================================================
   // CHIUSURE FIFO (come Interactive Brokers)
   // ============================================================

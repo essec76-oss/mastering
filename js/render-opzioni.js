@@ -74,12 +74,6 @@
       const cell = tr.querySelector(`[data-field="${f}"]`);
       if (cell) cell.textContent = formatGreek(val, dig);
     };
-    const setPct = (f, p) => {
-      const cell = tr.querySelector(`[data-field="${f}"]`);
-      if (!cell) return;
-      if (p === null || !isFinite(p)) { cell.textContent = '—'; return; }
-      cell.textContent = (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
-    };
 
     // CHIUSA: nasconde i valori calcolati.
     // NASCOSTA (attivo === false): continua a mostrare i dati, solo esclusa dai totali.
