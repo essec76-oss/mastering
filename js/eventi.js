@@ -125,8 +125,16 @@ if (el('showNowPrecedente'))    el('showNowPrecedente').addEventListener('change
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
-['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta'].forEach(id => {
+['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
+});
+// Spiegazione delle greche: se il pulsante è vicino al bordo destro
+// il riquadro si apre verso sinistra, così non esce dallo schermo.
+document.querySelectorAll('.toggle-pill[data-tip]').forEach(pill => {
+  pill.addEventListener('mouseenter', () => {
+    const r = pill.getBoundingClientRect();
+    pill.classList.toggle('tip-sinistra', r.left + 330 > window.innerWidth);
+  });
 });
 
 // ============================================================
