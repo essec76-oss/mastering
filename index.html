@@ -103,17 +103,6 @@
     </select>
     <button class="btn" id="btnCreaComp" title="Clona la scheda attuale in una nuova scheda di comparazione: modificala e confrontala con la Matrice sul grafico">+ Crea comparazione</button>
     <button class="btn danger" id="btnReset">Reset</button>
-    <div class="whatif-wrap">
-      <span class="whatif-btn">
-        <button type="button" class="btn" id="btnWhatIf" aria-haspopup="true" aria-expanded="false" title="Scenari what-if: curve P&amp;L e greche con volatilità e tempo spostati">What-if ▾</button>
-        <button type="button" class="btn whatif-x" id="btnWhatIfX" hidden aria-label="Spegni tutti gli scenari what-if" title="Spegni tutti gli scenari">×</button>
-      </span>
-      <div class="whatif-menu" id="whatIfMenu" hidden>
-        <div class="wi-head"><strong>What-if</strong><button type="button" class="wi-link" id="btnWhatIfAzzera">Azzera</button></div>
-        <div id="whatIfVoci"></div>
-        <button type="button" class="wi-aggiungi" id="btnWhatIfAggiungi">+ Aggiungi what-if…</button>
-      </div>
-    </div>
     </div>
     <h1>Mastering</h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
@@ -735,8 +724,19 @@
     <label class="toggle-pill" data-tip="VANNA — solo opzioni&#10;Di quanto cambia il Delta se la volatilità implicita sale di 1 punto, a prezzo fermo.&#10;Scala: contratti di delta per punto di vol, stessa unità del Delta (es. −0.05 = il delta scende di 0.05 se la vol sale di 1 punto).&#10;Serve a capire come si sposta l&#39;esposizione direzionale quando la vol si muove."><input type="checkbox" id="showGrecaVanna"> <span style="color:#38bdf8">●</span> Vanna</label>
     <label class="toggle-pill" data-tip="CHARM — solo opzioni&#10;Di quanto cambia il Delta in 1 giorno, a prezzo e vol fermi.&#10;Scala: contratti di delta al giorno, stessa unità del Delta (es. +0.03 = domani il delta è più alto di 0.03 senza che il prezzo si muova).&#10;Cresce avvicinandosi alla scadenza, soprattutto vicino agli strike."><input type="checkbox" id="showGrecaCharm"> <span style="color:#f87171">●</span> Charm</label>
   </div>
-  <div class="chart-controls" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
+  <div class="chart-controls zoom-riga" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
     <span style="display:inline-flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;">
+      <div class="whatif-wrap">
+        <span class="whatif-btn">
+          <button type="button" class="btn" id="btnWhatIf" aria-haspopup="true" aria-expanded="false" title="Scenari what-if: curve P&amp;L e greche con volatilità e tempo spostati">What-if ▾</button>
+          <button type="button" class="btn whatif-x" id="btnWhatIfX" hidden aria-label="Spegni tutti gli scenari what-if" title="Spegni tutti gli scenari">×</button>
+        </span>
+        <div class="whatif-menu" id="whatIfMenu" hidden>
+          <div class="wi-head"><strong>What-if</strong><button type="button" class="wi-link" id="btnWhatIfAzzera">Azzera</button></div>
+          <div id="whatIfVoci"></div>
+          <button type="button" class="wi-aggiungi" id="btnWhatIfAggiungi">+ Aggiungi what-if…</button>
+        </div>
+      </div>
       <button type="button" class="btn" id="btnModalitaZoom" title="OFF: la rotella scorre la pagina (zoom con Ctrl/⌘ + rotella). ON: la rotella fa zoom sul grafico">Scroll zoom: OFF</button>
       <button type="button" class="btn" id="btnZoomOut" title="Zoom −" style="padding:6px 12px;font-size:16px;min-width:42px;">−</button>
       <button type="button" class="btn primary" id="btnFitView" title="Centra sull'operazione" style="padding:6px 12px;font-size:12px;">Centra</button>

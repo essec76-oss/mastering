@@ -1082,18 +1082,21 @@ let rotellaZoomAttiva = false;
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
     // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
     // vol e tempo spostati (what-if.js); POP dello scenario per il tooltip.
+    // La P&L Now dello scenario segue il pulsante «Now (teorico)»: spento il Now
+    // originale, sparisce anche quella (le greche seguono i propri pulsanti).
+    const pnlScenari = !!vis.corrente.now;
     const scenari = (typeof window.whatIfAttivi === 'function' && corrente.scheda && corrente.rc)
       ? window.whatIfAttivi().map(sc => window.conScenarioWhatIf(sc, () => {
           const popSc = calcolaPOP(corrente.scheda, spot, breakevens, corrente.rc);
           return {
             nome: sc.nome, dash: sc.dash,
-            pnl: pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)),
+            pnl: pnlScenari ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,
             greche: grecheAttive.length ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null,
             pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
           };
         }))
       : [];
-    if (payoffVisibile) scenari.forEach(sc => { ys = ys.concat(sc.pnl.filter(v => isFinite(v))); });
+    if (pnlScenari) scenari.forEach(sc => { ys = ys.concat(sc.pnl.filter(v => isFinite(v))); });
 
     const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
     const asseYNascosto = !!gtot && !payoffVisibile && grecheAttive.length > 1;
@@ -1207,7 +1210,7 @@ let rotellaZoomAttiva = false;
     }
     // Scenari what-if: P&L Now con vol e tempo spostati, stesso colore del P&L Now
     // originale, tratteggiato (il tipo di tratteggio distingue gli scenari tra loro)
-    if (payoffVisibile) scenari.forEach(sc => {
+    if (pnlScenari) scenari.forEach(sc => {
       const d = corrente.pts.map((p, i) =>
         `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(sc.pnl[i]).toFixed(1)}`).join(' ');
       svgContent += `<path d="${d}" fill="none" stroke="${corrente.colore}" stroke-width="1.4" stroke-dasharray="${sc.dash}" stroke-linecap="round" opacity="0.95"/>`;
@@ -1308,7 +1311,9 @@ let rotellaZoomAttiva = false;
     // (colori: quelli del P&L Now e delle greche). Nomi generati dall'app: solo numeri.
     const legWI = el('legendWhatIf');
     if (legWI) {
-      legWI.innerHTML = scenari.map(sc =>
+      // Solo se almeno una curva degli scenari è disegnata (P&L Now o una greca accesa)
+      const scenariDisegnati = pnlScenari || !!(chartGeom.greche && chartGeom.greche.attive.length);
+      legWI.innerHTML = !scenariDisegnati ? '' : scenari.map(sc =>
         `<span><svg width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="${sc.dash}" stroke-linecap="round"/></svg> What-if ${sc.nome}</span>`
       ).join('');
     }
@@ -1453,8 +1458,8 @@ let rotellaZoomAttiva = false;
 
     // Scenari what-if: P&L Now dello scenario al prezzo del cursore, POP dello scenario accanto
     const iC = ptsCorrente.indexOf(nearestC);
-    if (iC >= 0 && chartGeom.payoffVisibile) (chartGeom.scenari || []).forEach(sc => {
-      const v = sc.pnl[iC];
+    if (iC >= 0 && vis.corrente.now) (chartGeom.scenari || []).forEach(sc => {
+      const v = sc.pnl ? sc.pnl[iC] : NaN;
       if (!isFinite(v)) return;
       righe.push({ tipo: 'greca', colore: chartGeom.activeColor, testo: `${sc.nome}  ${fmt(v)}`,
         extra: sc.pop !== null ? 'POP ' + (sc.pop * 100).toFixed(1) + '%' : '' });
