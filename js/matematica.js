@@ -63,7 +63,9 @@
     const haBack = opzs.some(o => o && o.lato === 'BACK');
     const soloBack = haBack && !haFront;
     const idVol = soloBack ? 'volAtmBack' : 'volAtm';
-    const volPct = parseFloat(el(idVol) && el(idVol).value) || 0;
+    const volBase = parseFloat(el(idVol) && el(idVol).value) || 0;
+    // Scenario what-if: + variazione VI ATM in punti assoluti
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
     const vol = volPct / 100;
     // Distribuzione lognormale sullo spot del lato scelto; le soglie (in unità Front) vanno portate a quel lato
     const shift = soloBack ? (parseFloat(scheda.basis) || 0) : 0;
@@ -280,12 +282,14 @@
   function anniAllaScadenza(iso) {
     const s = istanteScadenza(iso);
     if (s === null) return null;
+    // Scenario what-if: la data di analisi avanza di N giorni (tempo residuo più corto)
+    const avanti = (scenarioWhatIf && scenarioWhatIf.giorni > 0) ? scenarioWhatIf.giorni / 365 : 0;
     if (!usaOraAnalisi()) {
       const scad = parseDataLocal(iso);
       const gg = scad ? Math.round((scad - dataAnalisiDate()) / 86400000) : 0;
-      if (gg >= 1) return gg / 365;
+      if (gg >= 1) return gg / 365 - avanti;
     }
-    return (s - istanteAnalisi()) / MS_ANNO;
+    return (s - istanteAnalisi()) / MS_ANNO - avanti;
   }
 
   // Ore e minuti residui (per lo 0 DTE in tabella); null se scaduta o senza data
@@ -339,19 +343,27 @@
 
   // Vol ATM del lato dell'opzione: Front → header Vol ATM, Back → Vol ATM Back.
   // Usata come fallback quando la riga non ha una vol propria.
-  function volAtmPerLato(opz) {
+  function volAtmBasePerLato(opz) {
     const id = (opz && opz.lato === 'BACK') ? 'volAtmBack' : 'volAtm';
     const e = el(id);
     return (parseFloat(e && e.value) || 0) / 100;
+  }
+  // Scenario what-if: + variazione VI ATM in punti assoluti (pesa sul POP)
+  function volAtmPerLato(opz) {
+    const v = volAtmBasePerLato(opz);
+    if (!scenarioWhatIf || !(v > 0)) return v;
+    return Math.max(0.0001, v + (scenarioWhatIf.dvAtm || 0) / 100);
   }
 
   // Vol effettiva di una riga, in frazione.
   // Priorità: vol letta dalla piattaforma sulla riga (opz.vol).
   // Fallback: Vol ATM del lato (vedi volAtmPerLato).
+  // Scenario what-if: + variazione VI strike in punti assoluti (pesa su prezzi, P&L e greche)
   function volPerOpzione(opz) {
     const vRiga = parseFloat(opz && opz.vol) || 0;
-    if (vRiga > 0) return vRiga / 100;
-    return volAtmPerLato(opz);
+    const v = vRiga > 0 ? vRiga / 100 : volAtmBasePerLato(opz);
+    if (!scenarioWhatIf || !(v > 0)) return v;
+    return Math.max(0.0001, v + (scenarioWhatIf.dvStrike || 0) / 100);
   }
 
   // Moneyness: ATM solo se S === K, altrimenti puro ITM/OTM

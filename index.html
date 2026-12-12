@@ -139,6 +139,40 @@
     </div>
   </div>
 </div>
+<div class="modal-overlay" id="whatIfOverlay" style="display:none;" aria-hidden="true">
+  <div class="modal-strategie wi-dialog" role="dialog" aria-modal="true" aria-labelledby="whatIfTitolo">
+    <div class="modal-header">
+      <h3 id="whatIfTitolo">Aggiungi scenario</h3>
+      <p class="modal-sub">Variazioni di volatilità in punti assoluti (es. 16% con +10 → 26%). Le curve dello scenario hanno il colore del P&amp;L Now e delle greche originali, tratteggiate.</p>
+    </div>
+    <div class="wi-form">
+      <label for="wiGiorni">Scostamento temporale</label>
+      <span class="wi-campo"><input type="number" lang="en-US" id="wiGiorni" min="0" step="1" placeholder="0"> giorni</span>
+      <label for="wiStrike">Variazione VI strike</label>
+      <span class="wi-campo"><input type="number" lang="en-US" id="wiStrike" step="0.5" placeholder="0"> punti</span>
+      <span class="wi-nota">Prezzi delle opzioni: curva P&amp;L Now e greche</span>
+      <label for="wiAtm">Variazione VI ATM</label>
+      <span class="wi-campo"><input type="number" lang="en-US" id="wiAtm" step="0.5" placeholder="0"> punti</span>
+      <span class="wi-nota">Distribuzione del sottostante: POP dello scenario</span>
+      <label for="wiPrezzo">Movimento di prezzo</label>
+      <span class="wi-campo"><input type="number" lang="en-US" id="wiPrezzo" step="0.1" placeholder="0">
+        <select id="wiPrezzoUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select></span>
+      <span class="wi-nota">Nuovo prezzo segnato sul grafico con il P&amp;L Now; POP calcolato da lì</span>
+      <label for="wiStile">Stile linea</label>
+      <select id="wiStile">
+        <option value="tratteggio">Tratteggio</option>
+        <option value="punto">Punto</option>
+        <option value="trattopunto">Tratto-punto</option>
+        <option value="lungo">Tratteggio lungo</option>
+        <option value="fitto">Tratteggio fitto</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="wiAnnulla">Annulla</button>
+      <button type="button" class="btn primary" id="wiSalva">Salva</button>
+    </div>
+  </div>
+</div>
 <div class="price-bar">
   <span class="label">Prezzo Spot</span>
   <input type="number" lang="en-US" id="prezzoSpot" value="7700" step="0.25">
@@ -695,8 +729,19 @@
     <label class="toggle-pill" data-tip="VANNA — solo opzioni&#10;Di quanto cambia il Delta se la volatilità implicita sale di 1 punto, a prezzo fermo.&#10;Scala: contratti di delta per punto di vol, stessa unità del Delta (es. −0.05 = il delta scende di 0.05 se la vol sale di 1 punto).&#10;Serve a capire come si sposta l&#39;esposizione direzionale quando la vol si muove."><input type="checkbox" id="showGrecaVanna"> <span style="color:#38bdf8">●</span> Vanna</label>
     <label class="toggle-pill" data-tip="CHARM — solo opzioni&#10;Di quanto cambia il Delta in 1 giorno, a prezzo e vol fermi.&#10;Scala: contratti di delta al giorno, stessa unità del Delta (es. +0.03 = domani il delta è più alto di 0.03 senza che il prezzo si muova).&#10;Cresce avvicinandosi alla scadenza, soprattutto vicino agli strike."><input type="checkbox" id="showGrecaCharm"> <span style="color:#f87171">●</span> Charm</label>
   </div>
-  <div class="chart-controls" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
+  <div class="chart-controls zoom-riga" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
     <span style="display:inline-flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;">
+      <div class="whatif-wrap">
+        <span class="whatif-btn">
+          <button type="button" class="btn" id="btnWhatIf" aria-haspopup="true" aria-expanded="false" title="Scenari: P&amp;L Now, greche e POP con volatilità, tempo o prezzo spostati">Scenario ▾</button>
+          <button type="button" class="btn whatif-x" id="btnWhatIfX" hidden aria-label="Spegni tutti gli scenari" title="Spegni tutti gli scenari">×</button>
+        </span>
+        <div class="whatif-menu" id="whatIfMenu" hidden>
+          <div class="wi-head"><strong>Scenario</strong><button type="button" class="wi-link" id="btnWhatIfAzzera">Azzera</button></div>
+          <div id="whatIfVoci"></div>
+          <button type="button" class="wi-aggiungi" id="btnWhatIfAggiungi">+ Aggiungi scenario…</button>
+        </div>
+      </div>
       <button type="button" class="btn" id="btnModalitaZoom" title="OFF: la rotella scorre la pagina (zoom con Ctrl/⌘ + rotella). ON: la rotella fa zoom sul grafico">Scroll zoom: OFF</button>
       <button type="button" class="btn" id="btnZoomOut" title="Zoom −" style="padding:6px 12px;font-size:16px;min-width:42px;">−</button>
       <button type="button" class="btn primary" id="btnFitView" title="Centra sull'operazione" style="padding:6px 12px;font-size:12px;">Centra</button>
@@ -707,8 +752,9 @@
   <svg id="payoffChart" viewBox="0 0 920 570" preserveAspectRatio="xMidYMid meet" style="cursor:crosshair;touch-action:none;width:100%;"></svg>
   <div class="chart-legend">
     <span id="legendSchede" style="display:contents;"></span>
-<span><i style="background:#ffffff;"></i> P&L a scadenza (corrente: linea piena)</span>
-<span><i style="background:#ffffff;height:0;border-top:2px dashed #ffffff;width:18px;"></i> P&L Now (in comparazione: corrente piena, precedente tratteggiata)</span>
+    <span id="legendWhatIf" style="display:contents;"></span>
+<span><i style="background:#ffffff;"></i> P&L a scadenza (corrente: linea piena spessa)</span>
+<span><i style="background:none;height:0;border-top:1px solid #ffffff;width:18px;"></i> P&L Now (corrente: linea piena sottile; precedente e scenari: tratteggiati)</span>
     <span><i style="background:var(--accent);"></i> Spot</span>
     <span><i style="background:#f1c40f;"></i> Breakeven</span>
     <span><i style="background:#2ecc71;opacity:0.4;"></i> Dev. standard</span>
@@ -729,6 +775,7 @@
 <script src="js/parametri-scheda.js"></script>
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>
+<script src="js/what-if.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),
