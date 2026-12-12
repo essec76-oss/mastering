@@ -1086,7 +1086,7 @@ let rotellaZoomAttiva = false;
       ? window.whatIfAttivi().map(sc => window.conScenarioWhatIf(sc, () => {
           const popSc = calcolaPOP(corrente.scheda, spot, breakevens, corrente.rc);
           return {
-            nome: sc.nome, colore: sc.colore, dash: sc.dash,
+            nome: sc.nome, dash: sc.dash,
             pnl: pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)),
             greche: grecheAttive.length ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null,
             pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
@@ -1201,18 +1201,16 @@ let rotellaZoomAttiva = false;
       svgContent += `<path d="${pathFrom(corrente.pts, 'pnlExpiry')}" fill="none" stroke="${corrente.colore}" stroke-width="1.8"/>`;
     }
     if (vis.corrente.now) {
-      // In comparazione: la scheda corrente è SEMPRE continua (sia Now che Scadenza);
-      // il tratteggio distingue solo la scheda precedente. Fuori comparazione
-      // il Now della corrente resta tratteggiato come prima.
-      const dashCorrente = precedente ? '' : ' stroke-dasharray="5,4"';
-      svgContent += `<path d="${pathFrom(corrente.pts, 'pnlNow')}" fill="none" stroke="${corrente.colore}" stroke-width="1.2"${dashCorrente} opacity="0.85"/>`;
+      // P&L Now della scheda corrente: SEMPRE linea continua (più sottile della scadenza).
+      // Il tratteggio è riservato agli scenari what-if (stesso colore) e alla scheda precedente.
+      svgContent += `<path d="${pathFrom(corrente.pts, 'pnlNow')}" fill="none" stroke="${corrente.colore}" stroke-width="1.2" opacity="0.85"/>`;
     }
-    // Scenari what-if: P&L Now con vol e tempo spostati, nel colore e stile dello scenario
+    // Scenari what-if: P&L Now con vol e tempo spostati, stesso colore del P&L Now
+    // originale, tratteggiato (il tipo di tratteggio distingue gli scenari tra loro)
     if (payoffVisibile) scenari.forEach(sc => {
       const d = corrente.pts.map((p, i) =>
         `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${yPix(sc.pnl[i]).toFixed(1)}`).join(' ');
-      const tratto = sc.dash ? ` stroke-dasharray="${sc.dash}" stroke-linecap="round"` : '';
-      svgContent += `<path d="${d}" fill="none" stroke="${sc.colore}" stroke-width="1.7"${tratto} opacity="0.95"/>`;
+      svgContent += `<path d="${d}" fill="none" stroke="${corrente.colore}" stroke-width="1.4" stroke-dasharray="${sc.dash}" stroke-linecap="round" opacity="0.95"/>`;
     });
     // Greche di posizione (scheda corrente, Now): stesso riquadro del payoff.
     // Ogni greca ha una scala propria (solo grafica) a tutta altezza: minimo in basso,
@@ -1236,7 +1234,8 @@ let rotellaZoomAttiva = false;
         valsSc.forEach(o => {
           const dS = corrente.pts.map((p, i) =>
             `${i === 0 ? 'M' : 'L'} ${xPix(p.S).toFixed(1)} ${gy(o.v[i]).toFixed(1)}`).join(' ');
-          svgContent += `<path d="${dS}" fill="none" stroke="${o.sc.colore}" stroke-width="1.3" stroke-dasharray="4,3" opacity="0.9"/>`;
+          // Greca dello scenario: stesso colore della greca, tratteggio dello scenario
+          svgContent += `<path d="${dS}" fill="none" stroke="${gr.colore}" stroke-width="1.3" stroke-dasharray="${o.sc.dash}" stroke-linecap="round" opacity="0.9"/>`;
         });
         const scritta = (y, testo) => {
           svgContent += `<text x="${W - padR - 4}" y="${y}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">${testo}</text>`;
@@ -1305,13 +1304,13 @@ let rotellaZoomAttiva = false;
       payoffVisibile
     };
 
-    // Legenda degli scenari what-if accesi (nomi generati dall'app: solo numeri)
+    // Legenda degli scenari what-if accesi: il tratteggio dello scenario
+    // (colori: quelli del P&L Now e delle greche). Nomi generati dall'app: solo numeri.
     const legWI = el('legendWhatIf');
     if (legWI) {
-      legWI.innerHTML = scenari.map(sc => {
-        const bordo = sc.dash ? (sc.dash.startsWith('1') ? 'dotted' : 'dashed') : 'solid';
-        return `<span><i style="background:none;height:0;border-top:2px ${bordo} ${sc.colore};width:18px;"></i> What-if ${sc.nome}</span>`;
-      }).join('');
+      legWI.innerHTML = scenari.map(sc =>
+        `<span><svg width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="${sc.dash}" stroke-linecap="round"/></svg> What-if ${sc.nome}</span>`
+      ).join('');
     }
 
     bindChartHover();
@@ -1457,7 +1456,7 @@ let rotellaZoomAttiva = false;
     if (iC >= 0 && chartGeom.payoffVisibile) (chartGeom.scenari || []).forEach(sc => {
       const v = sc.pnl[iC];
       if (!isFinite(v)) return;
-      righe.push({ tipo: 'greca', colore: sc.colore, testo: `${sc.nome}  ${fmt(v)}`,
+      righe.push({ tipo: 'greca', colore: chartGeom.activeColor, testo: `${sc.nome}  ${fmt(v)}`,
         extra: sc.pop !== null ? 'POP ' + (sc.pop * 100).toFixed(1) + '%' : '' });
     });
 
@@ -1480,7 +1479,7 @@ let rotellaZoomAttiva = false;
           (chartGeom.scenari || []).forEach(sc => {
             const vs = sc.greche && sc.greche[iG] ? sc.greche[iG][gr.key] : NaN;
             if (!isFinite(vs)) return;
-            righe.push({ tipo: 'greca', colore: sc.colore,
+            righe.push({ tipo: 'greca', colore: gr.colore,
               testo: `${gr.label} · ${sc.nome}  ${(vs >= 0 ? '+' : '') + vs.toLocaleString('en-US', { maximumSignificantDigits: 4 })}` });
           });
           if (refYGreca === null) refYGreca = gh.y[gr.key](v);

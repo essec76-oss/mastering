@@ -154,7 +154,7 @@
   <div class="modal-strategie wi-dialog" role="dialog" aria-modal="true" aria-labelledby="whatIfTitolo">
     <div class="modal-header">
       <h3 id="whatIfTitolo">Aggiungi what-if</h3>
-      <p class="modal-sub">Variazioni di volatilità in punti assoluti (es. 16% con +10 → 26%)</p>
+      <p class="modal-sub">Variazioni di volatilità in punti assoluti (es. 16% con +10 → 26%). Le curve dello scenario hanno il colore del P&amp;L Now e delle greche originali, tratteggiate.</p>
     </div>
     <div class="wi-form">
       <label for="wiGiorni">Scostamento temporale</label>
@@ -167,9 +167,10 @@
       <span class="wi-nota">Distribuzione del sottostante: POP dello scenario</span>
       <label for="wiStile">Stile linea</label>
       <select id="wiStile">
-        <option value="punto">Punto</option>
         <option value="tratteggio">Tratteggio</option>
-        <option value="continua">Tinta unita</option>
+        <option value="punto">Punto</option>
+        <option value="trattopunto">Tratto-punto</option>
+        <option value="lungo">Tratteggio lungo</option>
       </select>
     </div>
     <div class="modal-actions">
@@ -747,8 +748,8 @@
   <div class="chart-legend">
     <span id="legendSchede" style="display:contents;"></span>
     <span id="legendWhatIf" style="display:contents;"></span>
-<span><i style="background:#ffffff;"></i> P&L a scadenza (corrente: linea piena)</span>
-<span><i style="background:#ffffff;height:0;border-top:2px dashed #ffffff;width:18px;"></i> P&L Now (in comparazione: corrente piena, precedente tratteggiata)</span>
+<span><i style="background:#ffffff;"></i> P&L a scadenza (corrente: linea piena spessa)</span>
+<span><i style="background:none;height:0;border-top:1px solid #ffffff;width:18px;"></i> P&L Now (corrente: linea piena sottile; precedente e scenari what-if: tratteggiati)</span>
     <span><i style="background:var(--accent);"></i> Spot</span>
     <span><i style="background:#f1c40f;"></i> Breakeven</span>
     <span><i style="background:#2ecc71;opacity:0.4;"></i> Dev. standard</span>

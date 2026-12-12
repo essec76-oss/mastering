@@ -4,20 +4,23 @@
 // - scostamento temporale: la data di analisi avanza di N giorni;
 // - variazione VI strike: + punti assoluti alla vol di ogni riga (prezzi, P&L, greche);
 // - variazione VI ATM: + punti assoluti alla vol ATM (distribuzione → POP dello scenario).
+// Le curve dello scenario hanno lo stesso colore del P&L Now e delle greche originali
+// (che restano continue) e sono tratteggiate: il tipo di tratteggio distingue gli scenari.
 // I calcoli usano scenarioWhatIf (config.js), letto da anniAllaScadenza,
 // volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js), solo dentro
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
 // Gli scenari (e quali sono accesi) sono salvati su questo dispositivo.
 (function () {
   const CHIAVE = 'mastering_whatif_v1';
-  // Colori diversi dalla scheda corrente (azzurro), dalla precedente (arancio) e dalle greche
-  const COLORI = ['#e879f9', '#facc15', '#cbd5e1', '#fca5a5', '#86efac', '#fdba74'];
-  const TRATTI = { punto: '1.5,3.5', tratteggio: '7,4', continua: '' };
+  // Gli scenari usano gli stessi colori del P&L Now e delle greche originali (linee continue):
+  // sono sempre tratteggiati e il tipo di tratteggio li distingue tra loro.
+  const TRATTI = { tratteggio: '7,4', punto: '1.5,3.5', trattopunto: '9,3,1.5,3', lungo: '14,6' };
+  const STILE_BASE = { 'base-piu': 'tratteggio', 'base-meno': 'punto' };
 
   function predefiniti() {
     return [
-      { id: 'base-piu', base: true, giorni: 0, dvStrike: 10, dvAtm: 10, stile: 'punto' },
-      { id: 'base-meno', base: true, giorni: 0, dvStrike: -10, dvAtm: -10, stile: 'punto' }
+      { id: 'base-piu', base: true, giorni: 0, dvStrike: 10, dvAtm: 10, stile: STILE_BASE['base-piu'] },
+      { id: 'base-meno', base: true, giorni: 0, dvStrike: -10, dvAtm: -10, stile: STILE_BASE['base-meno'] }
     ];
   }
 
@@ -28,6 +31,17 @@
       stato_wi = { lista: salvato.lista, attivi: Array.isArray(salvato.attivi) ? salvato.attivi : [] };
     }
   } catch (e) { /* dati non leggibili: restano i predefiniti */ }
+  // Primo tratteggio non ancora usato da nessuno scenario (così, a parità di colore,
+  // gli scenari si distinguono); se sono tutti usati, Tratteggio.
+  function stileLibero() {
+    const usati = new Set(stato_wi.lista.map(s => s.stile));
+    return Object.keys(TRATTI).find(k => !usati.has(k)) || 'tratteggio';
+  }
+  // Stili: i preimpostati non modificati prendono il tratteggio predefinito;
+  // uno stile non più previsto (es. «Tinta unita», ora riservata all'originale)
+  // prende il primo tratteggio libero.
+  stato_wi.lista.forEach(s => { if (s.base && STILE_BASE[s.id]) s.stile = STILE_BASE[s.id]; });
+  stato_wi.lista.forEach(s => { if (!TRATTI[s.stile]) { s.stile = null; s.stile = stileLibero(); } });
 
   function salva() {
     try { localStorage.setItem(CHIAVE, JSON.stringify(stato_wi)); } catch (e) { /* memoria piena o non disponibile */ }
@@ -48,13 +62,11 @@
     return parti.length ? parti.join(', ') : 'Nessuna variazione';
   }
 
-  function coloreDi(s) { return COLORI[Math.max(0, stato_wi.lista.indexOf(s)) % COLORI.length]; }
-
   // Scenari accesi, pronti per il grafico
   window.whatIfAttivi = function () {
     return stato_wi.lista.filter(s => stato_wi.attivi.includes(s.id)).map(s => ({
       giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0,
-      nome: nomeScenario(s), colore: coloreDi(s), dash: TRATTI[s.stile] !== undefined ? TRATTI[s.stile] : TRATTI.punto
+      nome: nomeScenario(s), dash: TRATTI[s.stile] || TRATTI.tratteggio
     }));
   };
 
@@ -93,10 +105,15 @@
       if (chk.checked) stato_wi.attivi.push(s.id);
       ridisegna();
     });
-    const sw = document.createElement('span');
-    sw.className = 'wi-colore';
-    sw.style.borderTopColor = coloreDi(s);
-    sw.style.borderTopStyle = s.stile === 'continua' ? 'solid' : (s.stile === 'tratteggio' ? 'dashed' : 'dotted');
+    // Campione del tratteggio dello scenario
+    const NS = 'http://www.w3.org/2000/svg';
+    const sw = document.createElementNS(NS, 'svg');
+    sw.setAttribute('class', 'wi-tratto');
+    sw.setAttribute('width', '22'); sw.setAttribute('height', '6'); sw.setAttribute('aria-hidden', 'true');
+    const ln = document.createElementNS(NS, 'line');
+    [['x1', '1'], ['y1', '3'], ['x2', '21'], ['y2', '3'], ['stroke', 'currentColor'], ['stroke-width', '2'],
+     ['stroke-linecap', 'round'], ['stroke-dasharray', TRATTI[s.stile] || TRATTI.tratteggio]].forEach(([k, v]) => ln.setAttribute(k, v));
+    sw.appendChild(ln);
     const nome = document.createElement('span');
     nome.textContent = nomeScenario(s);
     lab.append(chk, sw, nome);
@@ -155,7 +172,7 @@
     el('wiGiorni').value = s && s.giorni ? s.giorni : '';
     el('wiStrike').value = s && s.dvStrike ? s.dvStrike : '';
     el('wiAtm').value = s && s.dvAtm ? s.dvAtm : '';
-    el('wiStile').value = s ? (s.stile || 'punto') : 'punto';
+    el('wiStile').value = s && TRATTI[s.stile] ? s.stile : stileLibero();
     const ov = el('whatIfOverlay');
     ov.style.display = 'flex';
     ov.setAttribute('aria-hidden', 'false');
