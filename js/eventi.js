@@ -181,6 +181,7 @@ function propagaTickerCommodity(ticker, sourceCol) {
   sel.addEventListener('change', e => {
     schedaAttiva()['tipo' + col] = e.target.value;
     renderMovimenti(col); calcolaTutto();
+    completaRigheFuturesInAttesa();
   });
 });
 
@@ -190,6 +191,7 @@ el('tipoNES').addEventListener('change', e => {
     propagaTickerCommodity(e.target.value, 'NES');
   }
   renderMovimenti('NES'); renderMovimenti('front_2'); calcolaTutto();
+  completaRigheFuturesInAttesa();
 });
 
 el('tipoMES').addEventListener('change', e => {
@@ -198,6 +200,7 @@ el('tipoMES').addEventListener('change', e => {
     propagaTickerCommodity(e.target.value, 'MES');
   }
   renderMovimenti('MES'); renderMovimenti('back_2'); calcolaTutto();
+  completaRigheFuturesInAttesa();
 });
 
 el('strumentoOpzioni').addEventListener('change', e => {
@@ -207,6 +210,7 @@ el('strumentoOpzioni').addEventListener('change', e => {
   }
   renderOpzioni();
   calcolaTutto();
+  completaRigheFuturesInAttesa();
 });
 
 // ============================================================
@@ -476,6 +480,7 @@ if (el('toggleFrontBack')) {
     scheda.toggleBackView = !(scheda.toggleBackView !== false);
     syncFrontBackUI();
     renderMovimenti('MES'); renderMovimenti('back_2');
+    completaRigheFuturesInAttesa();
   });
 }
 
@@ -552,6 +557,35 @@ document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
     renderMovimenti(col); calcolaTutto();
   });
 });
+
+// Apertura di una colonna futures dal menu «Colonne»: se è vuota si crea subito
+// la prima riga (come «+ Aggiungi movimento»). Senza ticker la riga resta
+// in attesa e si crea appena si sceglie il ticker. Valgono le stesse regole
+// del pulsante (ticker obbligatorio, Back solo con toggle su Back).
+const righeFuturesInAttesa = new WeakMap(); // scheda → Set di colonne in attesa
+function rigaAutomaticaFutures(col) {
+  const s = schedaAttiva();
+  if (!s || !Array.isArray(s[col]) || s[col].length > 0) return true;
+  if (isBackCol(col) && s.toggleBackView === false) return false;
+  if ((s['tipo' + col] || '-') === '-') return false;
+  s[col].push(nuovoMovimentoFutures('LONG'));
+  renderMovimenti(col); calcolaTutto();
+  return true;
+}
+function colonnaFuturesAperta(col, aperta) {
+  const s = schedaAttiva();
+  if (!s) return;
+  if (!righeFuturesInAttesa.has(s)) righeFuturesInAttesa.set(s, new Set());
+  const attesa = righeFuturesInAttesa.get(s);
+  if (!aperta) { attesa.delete(col); return; }
+  if (rigaAutomaticaFutures(col)) attesa.delete(col); else attesa.add(col);
+}
+function completaRigheFuturesInAttesa() {
+  const s = schedaAttiva();
+  const attesa = s && righeFuturesInAttesa.get(s);
+  if (!attesa) return;
+  Array.from(attesa).forEach(col => { if (rigaAutomaticaFutures(col)) attesa.delete(col); });
+}
 
 // Crea una nuova opzione con il lato scelto dal pulsante (Front o Back).
 // Il lato è fissato alla creazione e non è modificabile dalla riga.

@@ -156,6 +156,8 @@
         vis[col] = !vis[col];
         el('colonneAvviso').textContent = '';
         aggiorna();
+        // Colonna appena aperta e vuota: si crea subito la prima riga (o appena scelto il ticker)
+        if (typeof colonnaFuturesAperta === 'function') colonnaFuturesAperta(col, vis[col]);
       });
       menu.appendChild(b);
     });
