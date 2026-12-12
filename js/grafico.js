@@ -153,12 +153,17 @@
     { key: 'delta', chk: 'showGrecaDelta', label: 'Delta', colore: '#a78bfa' },
     { key: 'gamma', chk: 'showGrecaGamma', label: 'Gamma', colore: '#f472b6' },
     { key: 'vega',  chk: 'showGrecaVega',  label: 'Vega',  colore: '#2dd4bf' },
-    { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' }
+    { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' },
+    { key: 'vanna', chk: 'showGrecaVanna', label: 'Vanna', colore: '#38bdf8' },
+    { key: 'charm', chk: 'showGrecaCharm', label: 'Charm', colore: '#f87171' }
   ];
 
   // Greche totali della scheda con sottostante Front = S (Back = S + basis).
   // Delta: opzioni + futures (stessa scala di deltaNettoTotale).
   // Gamma / vega / theta: solo opzioni (i futures non hanno convessità né vega).
+  // Vanna: variazione del delta per +1 punto di vol (stessa unità del vega).
+  // Charm: variazione del delta in 1 giorno (stessa unità del theta, come TWS).
+  // Vanna e charm sono variazioni di delta: scalate come il delta (NES/MES/ES).
   function grecheTotaliAt(scheda, S, rc) {
     const mondo = mondoAttivo();
     const basis = parseFloat(scheda.basis) || 0;
@@ -170,7 +175,7 @@
       if (mondo !== 'FUT' || !tipoRif || !TAGLIA_FUT[tipo]) return 1;
       return TAGLIA_FUT[tipo] / TAGLIA_FUT[tipoRif];
     };
-    const tot = { delta: 0, gamma: 0, vega: 0, theta: 0 };
+    const tot = { delta: 0, gamma: 0, vega: 0, theta: 0, vanna: 0, charm: 0 };
 
     COLONNE_FUT.forEach(col => {
       const res = rc[col];
@@ -191,16 +196,27 @@
       const vol = volPerOpzione(opz);
       const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
       const azione = (opz.strumento || 'MES') === 'AZIONI';
-      const modello = t => azione
-        ? blackScholes(spot, K, Math.max(0, t), vol, tipo, r, q)
-        : black76(spot, K, Math.max(0, t), vol, tipo, r);
+      const modello = (t, v = vol) => azione
+        ? blackScholes(spot, K, Math.max(0, t), v, tipo, r, q)
+        : black76(spot, K, Math.max(0, t), v, tipo, r);
       const g = modello(T);
       const theta = T > 0 ? modello(T - 1 / 365).price - g.price : g.theta;
+      // Vanna per +1 punto di vol: differenza centrata (±0.5 punti) sul delta
+      let vanna = 0;
+      if (T > 0 && vol > 0) {
+        const vSu = vol + 0.005, vGiu = Math.max(vol - 0.005, vol / 2);
+        vanna = (modello(T, vSu).delta - modello(T, vGiu).delta) / ((vSu - vGiu) * 100);
+      }
+      // Charm: delta fra 1 giorno meno delta di oggi (a 0 DTE si ferma alla scadenza)
+      const charm = T > 0 ? modello(T - 1 / 365).delta - g.delta : 0;
       const segno = opz.pos === 'SELL' ? -1 : 1;
-      if (isFinite(g.delta)) tot.delta += segno * qta * g.delta * scala(opz.strumento || 'MES');
+      const sc = scala(opz.strumento || 'MES');
+      if (isFinite(g.delta)) tot.delta += segno * qta * g.delta * sc;
       if (isFinite(g.gamma)) tot.gamma += segno * qta * g.gamma;
       if (isFinite(g.vega))  tot.vega  += segno * qta * g.vega;
       if (isFinite(theta))   tot.theta += segno * qta * theta;
+      if (isFinite(vanna))   tot.vanna += segno * qta * vanna * sc;
+      if (isFinite(charm))   tot.charm += segno * qta * charm * sc;
     });
     return tot;
   }

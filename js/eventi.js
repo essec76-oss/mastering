@@ -125,7 +125,7 @@ if (el('showNowPrecedente'))    el('showNowPrecedente').addEventListener('change
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
-['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta'].forEach(id => {
+['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
 });
 
