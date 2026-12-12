@@ -1856,7 +1856,7 @@ body.modalita-locked #btnReset {
   .riepilogo .riepilogo-grid .rg-val { font-size: 12px; padding: 4px 4px; text-overflow: clip; white-space: normal; line-height: 1.25; }
   .riepilogo .riepilogo-grid .rg-val.big { font-size: 16px; padding: 4px 8px; }
   /* P&L e POP: valore su 2 colonne, confronto con la scheda precedente sulle altre 2 */
-  #pnlNowTot, #pnlScadenzaTot, #popValue { grid-column: span 2 !important; }
+  .riepilogo .riepilogo-grid .rg-val { grid-column: span 2 !important; }
   .riepilogo .riepilogo-grid .rg-cmp {
     grid-column: span 2 !important;
     white-space: normal;
@@ -1869,7 +1869,7 @@ body.modalita-locked #btnReset {
   /* PmG, Margine, ROI */
   #pmgValue { grid-column: span 2 !important; }
   .riepilogo .riepilogo-grid .rg-inline { grid-column: span 2 !important; }
-  .riepilogo .riepilogo-grid .rg-inline input.rg-val { width: 100%; font-size: 16px; }
+  #margineInput { width: 100%; font-size: 16px; }
 
   /* ---------- Grafico ---------- */
   .chart-panel { padding: 12px 10px; }

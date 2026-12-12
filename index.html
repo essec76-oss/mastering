@@ -551,65 +551,50 @@
     </div>
 </div>
 <div class="riepilogo">
-  <div class="highlight" style="margin-top:0;">
+  <div class="highlight rg-layout" style="margin-top:0;">
+    <!-- Colonna Valore (invariata: stessi id, stessi calcoli) -->
     <div class="riepilogo-grid">
-      <!-- Intestazioni colonne -->
       <span class="rg-head"></span>
       <span class="rg-head">Valore</span>
-      <span class="rg-head">Punti</span>
-      <span class="rg-head">%</span>
-      <span class="rg-head">σ</span>
       <span class="rg-head"></span>
       <!-- P&L -->
-      <span class="rg-label" style="grid-column:1;" title="Mark-to-market attuale della posizione">PL AT NOW</span>
-      <strong id="pnlNowTot" class="rg-val big" style="grid-column:2;">—</strong>
+      <span class="rg-label" title="Mark-to-market attuale della posizione">PL AT NOW</span>
+      <strong id="pnlNowTot" class="rg-val big">—</strong>
       <span id="pnlNowCmp" class="rg-cmp" style="display:none;" title="Valore della scheda precedente e differenza (corrente − precedente)"></span>
-      <span class="rg-val rg-empty" style="grid-column:4;"></span>
-      <span class="rg-val rg-empty" style="grid-column:5;"></span>
-      <span style="grid-column:6;"></span>
-      <span class="rg-label" style="grid-column:1;" title="Valutato alla scadenza della gamba opzioni più corta: le gambe in scadenza al valore intrinseco, le gambe più lunghe (calendar) al prezzo teorico col tempo residuo a quella data.">PL A SCADENZA</span>
-      <strong id="pnlScadenzaTot" class="rg-val big" style="grid-column:2;">—</strong>
+      <span class="rg-label" title="Valutato alla scadenza della gamba opzioni più corta: le gambe in scadenza al valore intrinseco, le gambe più lunghe (calendar) al prezzo teorico col tempo residuo a quella data.">PL A SCADENZA</span>
+      <strong id="pnlScadenzaTot" class="rg-val big">—</strong>
       <span id="pnlScadCmp" class="rg-cmp" style="display:none;" title="Valore della scheda precedente e differenza (corrente − precedente)"></span>
-      <span class="rg-val rg-empty" style="grid-column:4;"></span>
-      <span class="rg-val rg-empty" style="grid-column:5;"></span>
-      <span style="grid-column:6;"></span>
       <div class="rg-sep"></div>
-      <!-- Breakeven: valore, distanza, %, σ -->
-      <span class="rg-label" title="Breakeven superiore: valore, distanza dallo spot in punti, in percentuale e in deviazioni standard">BE SUPERIORE</span>
+      <!-- Breakeven: valore (distanze nel riquadro Breakeven) -->
+      <span class="rg-label" title="Breakeven superiore (distanze dallo spot nel riquadro Breakeven)">BE SUPERIORE</span>
       <strong id="beSup" class="rg-val">—</strong>
-      <strong id="beSupDist" class="rg-val">—</strong>
-      <strong id="beSupPct" class="rg-val">—</strong>
-      <strong id="beSupSigma" class="rg-val sigma" title="Distanza dallo spot in deviazioni standard (Vol ATM, orizzonte prima scadenza)">—</strong>
-      <span></span>
-      <span class="rg-label" title="Breakeven inferiore: valore, distanza dallo spot in punti, in percentuale e in deviazioni standard">BE INFERIORE</span>
+      <span class="rg-fill"></span>
+      <span class="rg-label" title="Breakeven inferiore (distanze dallo spot nel riquadro Breakeven)">BE INFERIORE</span>
       <strong id="beInf" class="rg-val">—</strong>
-      <strong id="beInfDist" class="rg-val">—</strong>
-      <strong id="beInfPct" class="rg-val">—</strong>
-      <strong id="beInfSigma" class="rg-val sigma" title="Distanza dallo spot in deviazioni standard (Vol ATM, orizzonte prima scadenza)">—</strong>
-      <span></span>
+      <span class="rg-fill"></span>
       <div class="rg-sep"></div>
       <!-- Probabilità di profitto: l'etichetta cambia in base ai breakeven -->
-      <span class="rg-label wrap" id="popLabel" style="grid-column:1;" title="Probabilità che a scadenza il P&L sia positivo (lognormale, Vol ATM, orizzonte prima scadenza)">Probabilità di profitto nell'intervallo</span>
-      <strong id="popValue" class="rg-val pop" style="grid-column:2;">—</strong>
+      <span class="rg-label wrap" id="popLabel" title="Probabilità che a scadenza il P&L sia positivo (lognormale, Vol ATM, orizzonte prima scadenza)">Probabilità di profitto nell'intervallo</span>
+      <strong id="popValue" class="rg-val pop">—</strong>
       <span id="popCmp" class="rg-cmp" style="display:none;" title="POP della scheda precedente e differenza in punti percentuali (corrente − precedente)"></span>
-      <span class="rg-val rg-empty" style="grid-column:4;"></span>
-      <span class="rg-val rg-empty" style="grid-column:5;"></span>
-      <span style="grid-column:6;"></span>      <div class="rg-sep"></div>
+      <div class="rg-sep"></div>
       <!-- Delta totale -->
-      <span class="rg-label" title="Delta netto: azioni equivalenti (mondo AZIONI) o contratti MES equivalenti (mondo FUT). Tra parentesi: quanto muove il P&L per ogni punto di movimento del sottostante">DELTA TOTALE</span>
+      <span class="rg-label" title="Delta netto: azioni equivalenti (mondo AZIONI) o contratti equivalenti del contratto di riferimento (mondo FUT). Sotto: quanto muove il P&L per ogni punto di movimento del sottostante">DELTA TOTALE</span>
       <strong id="deltaTot" class="rg-val">—</strong>
+      <span class="rg-fill"></span>
+      <span class="rg-label"></span>
       <strong id="deltaSens" class="rg-val rg-wide">—</strong>
-      <!-- PmG + Margine + ROI: una sola riga (PmG su etichetta/Valore, Margine sotto Punti, ROI sotto %) -->
-      <span class="rg-label" id="pmgLabel" style="grid-column:1;" title="Profitto medio giornaliero: PL a scadenza di tutti i totali combinati (azioni/futures + opzioni + cash) / giorni totali dell'operazione (dalla Matrice: data analisi iniziale → prima scadenza tra le opzioni attive). Visibile ogni volta che c'è almeno un'opzione attiva, in qualunque modalità.">PmG giornaliero</span>
-      <strong id="pmgValue" class="rg-val" style="grid-column:2;" title="Profitto medio giornaliero (PL a scadenza / giorni totali)">—</strong>
-      <span class="rg-inline" style="grid-column:3;" title="Margine impiegato nell'operazione (lo digiti tu)">
-        <span class="rg-mini">Margine</span>
-        <input type="number" lang="en-US" id="margineInput" class="rg-val" step="1" min="0" placeholder="—" title="Inserisci il margine in uso per l'operazione">
-      </span>
-      <span class="rg-inline" style="grid-column:4;" title="ROI = (PL a scadenza ÷ Margine) × 100">
-        <span class="rg-mini">ROI</span>
-        <strong id="roiValue" class="rg-val">—</strong>
-      </span>
+      <div class="rg-sep"></div>
+      <!-- PmG, Margine, ROI -->
+      <span class="rg-label" id="pmgLabel" title="Profitto medio giornaliero: PL a scadenza di tutti i totali combinati (azioni/futures + opzioni + cash) / giorni totali dell'operazione (dalla Matrice: data analisi iniziale → prima scadenza tra le opzioni attive). Visibile ogni volta che c'è almeno un'opzione attiva, in qualunque modalità.">PmG giornaliero</span>
+      <strong id="pmgValue" class="rg-val" title="Profitto medio giornaliero (PL a scadenza / giorni totali)">—</strong>
+      <span class="rg-fill"></span>
+      <span class="rg-label" title="Margine impiegato nell'operazione (lo digiti tu)">MARGINE</span>
+      <input type="number" lang="en-US" id="margineInput" class="rg-val" step="1" min="0" placeholder="—" title="Inserisci il margine in uso per l'operazione">
+      <span class="rg-fill"></span>
+      <span class="rg-label" title="ROI = (PL a scadenza ÷ Margine) × 100">ROI</span>
+      <strong id="roiValue" class="rg-val">—</strong>
+      <span class="rg-fill"></span>
       <!-- Elementi non visibili, mantenuti per il JS esistente -->
       <div style="display:none;">
         <span id="popZoneWrap"></span>
@@ -618,6 +603,53 @@
         <!-- AGGIUNTI PER FAR PASSARE IL CI -->
         <span id="bePopSup"></span>
         <span id="bePopInf"></span>
+      </div>
+    </div>
+
+    <!-- Riquadri: Breakeven, Greche allo spot, Scenario a scadenza -->
+    <div class="rg-dx">
+      <section class="rg-card">
+        <div class="rg-card-head"><h3>Breakeven</h3><span id="rgBeNota" class="rg-card-nota">distanze dallo spot</span></div>
+        <div class="rg-scroll">
+          <table class="rg-tab">
+            <thead><tr><th scope="col">Livello</th><th scope="col">Prezzo</th><th scope="col">Distanza</th><th scope="col">%</th><th scope="col" title="Distanza dallo spot in deviazioni standard (Vol ATM, orizzonte prima scadenza)">σ</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Superiore</th><td id="beSupTab">—</td><td id="beSupDist">—</td><td id="beSupPct">—</td><td id="beSupSigma" class="sigma">—</td></tr>
+              <tr><th scope="row">Inferiore</th><td id="beInfTab">—</td><td id="beInfDist">—</td><td id="beInfPct">—</td><td id="beInfSigma" class="sigma">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="rgMappa" class="rg-mappa" title="Spot e breakeven rispetto alle bande ±1σ e ±2σ (Vol ATM, orizzonte prima scadenza)"></div>
+      </section>
+      <div class="rg-dx-griglia">
+        <section class="rg-card">
+          <div class="rg-card-head"><h3>Greche allo spot</h3><span class="rg-card-nota">totali della scheda</span></div>
+          <table class="rg-tab rg-tab-2">
+            <thead><tr><th scope="col">Greca</th><th scope="col">Valore</th><th scope="col">Lettura</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><span style="color:#a78bfa">●</span> Delta</th><td id="rgDelta">—</td><td id="rgDeltaL" class="rg-lettura">—</td></tr>
+              <tr><th scope="row"><span style="color:#f472b6">●</span> Gamma</th><td id="rgGamma">—</td><td id="rgGammaL" class="rg-lettura">—</td></tr>
+              <tr><th scope="row"><span style="color:#2dd4bf">●</span> Vega</th><td id="rgVega">—</td><td id="rgVegaL" class="rg-lettura">—</td></tr>
+              <tr><th scope="row"><span style="color:#a3e635">●</span> Theta</th><td id="rgTheta">—</td><td id="rgThetaL" class="rg-lettura">—</td></tr>
+              <tr><th scope="row"><span style="color:#38bdf8">●</span> Vanna</th><td id="rgVanna">—</td><td class="rg-lettura">delta per +1 punto vol</td></tr>
+              <tr><th scope="row"><span style="color:#f87171">●</span> Charm</th><td id="rgCharm">—</td><td class="rg-lettura">delta in 1 giorno</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="rg-card">
+          <div class="rg-card-head"><h3>Scenario a scadenza</h3><span class="rg-card-nota">da cui nascono BE e σ</span></div>
+          <table class="rg-tab rg-tab-2">
+            <thead><tr><th scope="col">Dato</th><th scope="col">Valore</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Spot</th><td id="rgSpot">—</td></tr>
+              <tr><th scope="row">Vol ATM</th><td id="rgVol">—</td></tr>
+              <tr><th scope="row">Prima scadenza</th><td id="rgDte">—</td></tr>
+              <tr><th scope="row">Movimento atteso ±1σ</th><td id="rgMov">—</td></tr>
+              <tr><th scope="row">P&amp;L a scadenza a −1σ</th><td id="rgPnlGiu">—</td></tr>
+              <tr><th scope="row">P&amp;L a scadenza a +1σ</th><td id="rgPnlSu">—</td></tr>
+            </tbody>
+          </table>
+        </section>
       </div>
     </div>
   </div>
