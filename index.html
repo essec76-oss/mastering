@@ -142,7 +142,7 @@
 <div class="modal-overlay" id="whatIfOverlay" style="display:none;" aria-hidden="true">
   <div class="modal-strategie wi-dialog" role="dialog" aria-modal="true" aria-labelledby="whatIfTitolo">
     <div class="modal-header">
-      <h3 id="whatIfTitolo">Aggiungi what-if</h3>
+      <h3 id="whatIfTitolo">Aggiungi scenario</h3>
       <p class="modal-sub">Variazioni di volatilità in punti assoluti (es. 16% con +10 → 26%). Le curve dello scenario hanno il colore del P&amp;L Now e delle greche originali, tratteggiate.</p>
     </div>
     <div class="wi-form">
@@ -154,12 +154,17 @@
       <label for="wiAtm">Variazione VI ATM</label>
       <span class="wi-campo"><input type="number" lang="en-US" id="wiAtm" step="0.5" placeholder="0"> punti</span>
       <span class="wi-nota">Distribuzione del sottostante: POP dello scenario</span>
+      <label for="wiPrezzo">Movimento di prezzo</label>
+      <span class="wi-campo"><input type="number" lang="en-US" id="wiPrezzo" step="0.1" placeholder="0">
+        <select id="wiPrezzoUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select></span>
+      <span class="wi-nota">Nuovo prezzo segnato sul grafico con il P&amp;L Now; POP calcolato da lì</span>
       <label for="wiStile">Stile linea</label>
       <select id="wiStile">
         <option value="tratteggio">Tratteggio</option>
         <option value="punto">Punto</option>
         <option value="trattopunto">Tratto-punto</option>
         <option value="lungo">Tratteggio lungo</option>
+        <option value="fitto">Tratteggio fitto</option>
       </select>
     </div>
     <div class="modal-actions">
@@ -728,13 +733,13 @@
     <span style="display:inline-flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;">
       <div class="whatif-wrap">
         <span class="whatif-btn">
-          <button type="button" class="btn" id="btnWhatIf" aria-haspopup="true" aria-expanded="false" title="Scenari what-if: curve P&amp;L e greche con volatilità e tempo spostati">What-if ▾</button>
-          <button type="button" class="btn whatif-x" id="btnWhatIfX" hidden aria-label="Spegni tutti gli scenari what-if" title="Spegni tutti gli scenari">×</button>
+          <button type="button" class="btn" id="btnWhatIf" aria-haspopup="true" aria-expanded="false" title="Scenari: P&amp;L Now, greche e POP con volatilità, tempo o prezzo spostati">Scenario ▾</button>
+          <button type="button" class="btn whatif-x" id="btnWhatIfX" hidden aria-label="Spegni tutti gli scenari" title="Spegni tutti gli scenari">×</button>
         </span>
         <div class="whatif-menu" id="whatIfMenu" hidden>
-          <div class="wi-head"><strong>What-if</strong><button type="button" class="wi-link" id="btnWhatIfAzzera">Azzera</button></div>
+          <div class="wi-head"><strong>Scenario</strong><button type="button" class="wi-link" id="btnWhatIfAzzera">Azzera</button></div>
           <div id="whatIfVoci"></div>
-          <button type="button" class="wi-aggiungi" id="btnWhatIfAggiungi">+ Aggiungi what-if…</button>
+          <button type="button" class="wi-aggiungi" id="btnWhatIfAggiungi">+ Aggiungi scenario…</button>
         </div>
       </div>
       <button type="button" class="btn" id="btnModalitaZoom" title="OFF: la rotella scorre la pagina (zoom con Ctrl/⌘ + rotella). ON: la rotella fa zoom sul grafico">Scroll zoom: OFF</button>
@@ -749,7 +754,7 @@
     <span id="legendSchede" style="display:contents;"></span>
     <span id="legendWhatIf" style="display:contents;"></span>
 <span><i style="background:#ffffff;"></i> P&L a scadenza (corrente: linea piena spessa)</span>
-<span><i style="background:none;height:0;border-top:1px solid #ffffff;width:18px;"></i> P&L Now (corrente: linea piena sottile; precedente e scenari what-if: tratteggiati)</span>
+<span><i style="background:none;height:0;border-top:1px solid #ffffff;width:18px;"></i> P&L Now (corrente: linea piena sottile; precedente e scenari: tratteggiati)</span>
     <span><i style="background:var(--accent);"></i> Spot</span>
     <span><i style="background:#f1c40f;"></i> Breakeven</span>
     <span><i style="background:#2ecc71;opacity:0.4;"></i> Dev. standard</span>
