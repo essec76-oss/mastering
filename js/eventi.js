@@ -737,7 +737,7 @@ if (el('fileImporta')) el('fileImporta').addEventListener('change', e => {
 const btnModalitaZoom = el('btnModalitaZoom');
 if (btnModalitaZoom) btnModalitaZoom.addEventListener('click', () => {
   rotellaZoomAttiva = !rotellaZoomAttiva;
-  btnModalitaZoom.textContent = rotellaZoomAttiva ? 'Rotella: zoom' : 'Rotella: pagina';
+  btnModalitaZoom.textContent = rotellaZoomAttiva ? 'Scroll zoom: ON' : 'Scroll zoom: OFF';
   btnModalitaZoom.classList.toggle('primary', rotellaZoomAttiva);
 });
 
