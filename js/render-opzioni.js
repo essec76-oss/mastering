@@ -70,6 +70,7 @@
   }
 
   function aggiornaExtraOpzione(tr, opz) {
+    aggiornaPopRiga(tr, opz); // POP indipendente della riga
     const setG = (f, val, dig) => {
       const cell = tr.querySelector(`[data-field="${f}"]`);
       if (cell) cell.textContent = formatGreek(val, dig);
@@ -108,6 +109,40 @@
 
     const dc = tr.querySelector('[data-field="debitcredit"]');
     if (dc) dc.textContent = formatEuro(premioEffettivo(opz) * (opz.qta || 0) * moltOpz(opz));
+  }
+
+  // POP indipendente della riga: probabilità che QUESTA opzione, da sola, chiuda
+  // in profitto alla SUA scadenza. Stesse regole del POP del riepilogo:
+  // lognormale sullo spot del suo lato (Back = spot + basis) con la vol ATM del
+  // suo lato, breakeven = strike ± premio, drift r solo per le azioni.
+  // Righe chiuse: «—». Righe nascoste con l'occhio: il valore resta visibile.
+  function popOpzioneSingola(opz) {
+    if (!opz || opz.stato === 'CHIUSA') return null;
+    const S0 = spotOpzione(opz);
+    const K = parseFloat(opz.strike) || 0;
+    const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : null;
+    const vol = volAtmPerLato(opz);
+    if (!(S0 > 0) || !(K > 0) || !(T > 0) || !(vol > 0)) return null;
+    const premio = premioEffettivo(opz);
+    const call = (opz.tipo || 'PUT').toLowerCase() === 'call';
+    const be = call ? K + premio : K - premio;
+    const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
+    const mu = ((opz.strumento || 'MES') === 'AZIONI') ? rFree : 0;
+    const pSotto = be > 0 ? lognormalCDF(be, S0, vol, T, mu) : 0;
+    // In profitto sopra il BE: call comprata, put venduta. Sotto il BE: put comprata, call venduta.
+    const compra = opz.pos !== 'SELL';
+    const sopra = call === compra;
+    return sopra ? 1 - pSotto : pSotto;
+  }
+
+  function aggiornaPopRiga(tr, opz) {
+    const cell = tr.querySelector('[data-field="pop"]');
+    if (!cell) return;
+    const p = popOpzioneSingola(opz);
+    cell.classList.remove('green', 'red', 'muted');
+    if (p === null || !isFinite(p)) { cell.textContent = '—'; cell.classList.add('muted'); return; }
+    cell.textContent = (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    cell.classList.add(p >= 0.5 ? 'green' : 'red');
   }
 
   function aggiornaRigaOpzione(idx) {
@@ -489,9 +524,11 @@
       spanVintr.style.fontVariantNumeric = 'tabular-nums';
       tdVintr.appendChild(spanVintr); tr.appendChild(tdVintr);
 
-      // POP: cella di riga vuota, il valore (solo opzioni aperte) è nel footer
+      // POP indipendente della riga (aggiornaPopRiga); nel footer il POP di tutte le opzioni aperte
       const tdPop = document.createElement('td');
       tdPop.dataset.label = 'POP';
+      tdPop.dataset.field = 'pop';
+      tdPop.style.fontVariantNumeric = 'tabular-nums';
       tr.appendChild(tdPop);
 
       // P&L SCAD. ($)
