@@ -128,6 +128,14 @@ if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFrom
 ['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
 });
+// Spiegazione delle greche: se il pulsante è vicino al bordo destro
+// il riquadro si apre verso sinistra, così non esce dallo schermo.
+document.querySelectorAll('.toggle-pill[data-tip]').forEach(pill => {
+  pill.addEventListener('mouseenter', () => {
+    const r = pill.getBoundingClientRect();
+    pill.classList.toggle('tip-sinistra', r.left + 330 > window.innerWidth);
+  });
+});
 
 // ============================================================
 // GESTIONE TICKER / SOTTOTITOLO
