@@ -12,31 +12,36 @@
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
 // Gli scenari (e quali sono accesi) sono salvati su questo dispositivo.
 (function () {
-  const CHIAVE = 'mastering_scenari_v1';
-  const CHIAVE_VECCHIA = 'mastering_whatif_v1'; // anteprime precedenti: si recuperano i personalizzati
+  const CHIAVE = 'mastering_scenari_v2';
+  // Anteprime precedenti: se ne recuperano gli scenari personalizzati
+  const CHIAVI_VECCHIE = ['mastering_scenari_v1', 'mastering_whatif_v1'];
   // Gli scenari usano gli stessi colori del P&L Now e delle greche originali (linee continue):
   // sono sempre tratteggiati e il tipo di tratteggio li distingue tra loro.
   const TRATTI = { tratteggio: '7,4', punto: '1.5,3.5', trattopunto: '9,3,1.5,3', lungo: '14,6', fitto: '3,3' };
 
-  // Preimpostati (modificabili ed eliminabili), elencati subito sotto «Scenario»
+  // Le 4 voci fisse sotto «Scenario»: una per tipo, valore modificabile direttamente nel
+  // menu (− / + o digitando, anche negativo; il tempo da 0 in su), tratteggio fisso per tipo.
+  const DIM = {
+    vi:     { etichetta: 'Volatilità implicita', campo: 'dvStrike', unita: 'punti', passo: 1 },
+    atm:    { etichetta: 'Volatilità ATM', campo: 'dvAtm', unita: 'punti', passo: 1 },
+    tempo:  { etichetta: 'Tempo', campo: 'giorni', unita: 'giorni', passo: 1, min: 0, intero: true },
+    prezzo: { etichetta: 'Prezzo', campo: 'dPrezzo', passo: 0.5, passoPunti: 5 } // unità: % o punti
+  };
   function predefiniti() {
-    const p = (id, giorni, dvStrike, dvAtm, dPrezzo, stile) =>
-      ({ id, preset: true, giorni, dvStrike, dvAtm, dPrezzo, unitaPrezzo: 'pct', stile });
+    const p = (id, dim, valori, stile) => Object.assign(
+      { id, dim, preset: true, giorni: 0, dvStrike: 0, dvAtm: 0, dPrezzo: 0, unitaPrezzo: 'pct', stile }, valori);
     return [
-      p('p-vi-piu', 0, 10, 0, 0, 'tratteggio'),
-      p('p-vi-meno', 0, -10, 0, 0, 'punto'),
-      p('p-atm-piu', 0, 0, 10, 0, 'lungo'),
-      p('p-atm-meno', 0, 0, -10, 0, 'fitto'),
-      p('p-tempo', 7, 0, 0, 0, 'trattopunto'),
-      p('p-prezzo-piu', 0, 0, 0, 1, 'lungo'),
-      p('p-prezzo-meno', 0, 0, 0, -1, 'fitto')
+      p('p-vi', 'vi', { dvStrike: 10 }, 'tratteggio'),
+      p('p-atm', 'atm', { dvAtm: 10 }, 'lungo'),
+      p('p-tempo', 'tempo', { giorni: 7 }, 'trattopunto'),
+      p('p-prezzo', 'prezzo', { dPrezzo: 1 }, 'fitto')
     ];
   }
 
   // Scenario con tutti i campi (anche se salvato da una versione precedente)
   function normalizza(s) {
     return {
-      id: s.id, preset: !!s.preset,
+      id: s.id, preset: !!s.preset, dim: s.dim,
       giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0,
       dPrezzo: s.dPrezzo || 0, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct',
       stile: TRATTI[s.stile] ? s.stile : null
@@ -47,14 +52,22 @@
   try {
     const salvato = JSON.parse(localStorage.getItem(CHIAVE) || 'null');
     if (salvato && Array.isArray(salvato.lista)) {
-      stato_wi = { lista: salvato.lista.map(normalizza), attivi: Array.isArray(salvato.attivi) ? salvato.attivi : [] };
+      // Le 4 voci fisse ci sono sempre, con i valori salvati; poi i personalizzati
+      const base = predefiniti().map(d => {
+        const v = salvato.lista.find(s => s && s.id === d.id);
+        return v ? Object.assign(normalizza(v), { preset: true, dim: d.dim, stile: d.stile }) : d;
+      });
+      const pers = salvato.lista.filter(s => s && !s.preset).map(normalizza);
+      stato_wi = { lista: base.concat(pers), attivi: Array.isArray(salvato.attivi) ? salvato.attivi : [] };
     } else {
-      // Prima apertura: preimpostati nuovi + personalizzati creati nelle anteprime precedenti
-      const vecchio = JSON.parse(localStorage.getItem(CHIAVE_VECCHIA) || 'null');
-      if (vecchio && Array.isArray(vecchio.lista)) {
-        const pers = vecchio.lista.filter(s => s && !s.base).map(s => Object.assign(normalizza(s), { preset: false }));
+      // Prima apertura: voci fisse + personalizzati creati nelle anteprime precedenti
+      for (const k of CHIAVI_VECCHIE) {
+        const vecchio = JSON.parse(localStorage.getItem(k) || 'null');
+        if (!vecchio || !Array.isArray(vecchio.lista)) continue;
+        const pers = vecchio.lista.filter(s => s && !s.base && !s.preset).map(s => Object.assign(normalizza(s), { preset: false }));
         stato_wi.lista = stato_wi.lista.concat(pers);
         stato_wi.attivi = (Array.isArray(vecchio.attivi) ? vecchio.attivi : []).filter(id => pers.some(s => s.id === id));
+        break;
       }
     }
   } catch (e) { /* dati non leggibili: restano i preimpostati */ }
@@ -79,6 +92,12 @@
   // «Tempo +20 gg, VI +11». VI = vol di riga (strike): muove P&L Now e greche.
   // VI ATM = vol ATM: muove il POP. Prezzo: nuovo prezzo segnato sul grafico.
   function nomeScenario(s) {
+    if (s.preset && DIM[s.dim]) {
+      if (s.dim === 'vi') return 'VI ' + conSegno(s.dvStrike || 0);
+      if (s.dim === 'atm') return 'VI ATM ' + conSegno(s.dvAtm || 0);
+      if (s.dim === 'tempo') return 'Tempo +' + (s.giorni || 0) + (s.giorni === 1 ? ' g' : ' gg');
+      return 'Prezzo ' + conSegno(s.dPrezzo || 0) + (s.unitaPrezzo === 'pt' ? ' pt' : '%');
+    }
     const parti = [];
     if (s.giorni > 0) parti.push('Tempo +' + s.giorni + (s.giorni === 1 ? ' g' : ' gg'));
     if (s.dvStrike) parti.push('VI ' + conSegno(s.dvStrike));
@@ -102,6 +121,12 @@
     scenarioWhatIf = { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0 };
     try { return fn(); } finally { scenarioWhatIf = prima; }
   };
+
+  function aggiornaSenzaMenu() {
+    salva();
+    aggiornaPulsante();
+    if (typeof redrawChartFromView === 'function') redrawChartFromView();
+  }
 
   function ridisegna() {
     salva();
@@ -141,8 +166,12 @@
      ['stroke-linecap', 'round'], ['stroke-dasharray', TRATTI[s.stile] || TRATTI.tratteggio]].forEach(([k, v]) => ln.setAttribute(k, v));
     sw.appendChild(ln);
     const nome = document.createElement('span');
-    nome.textContent = nomeScenario(s);
+    nome.textContent = (s.preset && DIM[s.dim]) ? DIM[s.dim].etichetta : nomeScenario(s);
     lab.append(chk, sw, nome);
+    if (s.preset && DIM[s.dim]) {
+      riga.append(lab, regolatore(s, chk));
+      return riga;
+    }
     const mod = document.createElement('button');
     mod.type = 'button';
     mod.textContent = '✎';
@@ -163,10 +192,62 @@
     return riga;
   }
 
+  // − valore + (e unità per il prezzo): cambia il valore della voce fissa senza finestre.
+  // Il grafico si aggiorna subito; se la voce era spenta, si accende.
+  function regolatore(s, chk) {
+    const d = DIM[s.dim];
+    const box = document.createElement('span');
+    box.className = 'wi-step';
+    const bottone = (testo, aria) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = testo; b.setAttribute('aria-label', aria);
+      return b;
+    };
+    const meno = bottone('−', 'Diminuisci ' + d.etichetta);
+    const piu = bottone('+', 'Aumenta ' + d.etichetta);
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.setAttribute('lang', 'en-US');
+    inp.setAttribute('aria-label', d.etichetta);
+    if (d.min !== undefined) inp.min = String(d.min);
+    const passo = () => (s.dim === 'prezzo' && s.unitaPrezzo === 'pt') ? d.passoPunti : d.passo;
+    const mostra = () => { inp.value = String(s[d.campo] || 0); inp.step = String(passo()); };
+    const applica = v => {
+      if (!isFinite(v)) return;
+      if (d.min !== undefined) v = Math.max(d.min, v);
+      v = d.intero ? Math.round(v) : Math.round(v * 100) / 100;
+      s[d.campo] = v;
+      if (!stato_wi.attivi.includes(s.id)) { stato_wi.attivi.push(s.id); chk.checked = true; }
+      aggiornaSenzaMenu();
+    };
+    inp.addEventListener('input', () => applica(parseFloat(inp.value)));
+    inp.addEventListener('change', mostra);
+    meno.addEventListener('click', () => { applica((s[d.campo] || 0) - passo()); mostra(); });
+    piu.addEventListener('click', () => { applica((s[d.campo] || 0) + passo()); mostra(); });
+    box.append(meno, inp, piu);
+    if (s.dim === 'prezzo') {
+      const u = document.createElement('select');
+      u.setAttribute('aria-label', 'Unità del movimento di prezzo');
+      [['pct', '%'], ['pt', 'punti']].forEach(([v, t]) => {
+        const o = document.createElement('option'); o.value = v; o.textContent = t; u.appendChild(o);
+      });
+      u.value = s.unitaPrezzo === 'pt' ? 'pt' : 'pct';
+      u.addEventListener('change', () => { s.unitaPrezzo = u.value; mostra(); applica(s[d.campo] || 0); });
+      box.appendChild(u);
+    } else {
+      const u = document.createElement('span');
+      u.className = 'wi-unita';
+      u.textContent = d.unita;
+      box.appendChild(u);
+    }
+    mostra();
+    return box;
+  }
+
   function disegnaMenu() {
     const box = el('whatIfVoci');
     box.innerHTML = '';
-    // Preimpostati subito sotto «Scenario»; quelli creati dall'utente sotto «Personalizzati»
+    // Voci fisse subito sotto «Scenario»; quelli creati dall'utente sotto «Personalizzati»
     stato_wi.lista.filter(s => s.preset).forEach(s => box.appendChild(voce(s)));
     const pers = stato_wi.lista.filter(s => !s.preset);
     if (pers.length) {
