@@ -169,9 +169,9 @@
     tfoot.innerHTML = '';
     const tr = document.createElement('tr');
     tr.className = 'footer-opzioni';
-    // Celle vuote prima dei totali: Nascondi, Lato, Pos, Tipo, Q.tà, Strike, Premio, Vol%, Scadenza → 9
-    // (la colonna DEL è in fondo: cella vuota aggiunta dopo i totali)
-    for (let i = 0; i < 9; i++) {
+    // Celle vuote prima dei totali: Nascondi, Lato, Pos, Tipo, Q.tà, Strike, Vol%, Scadenza → 8
+    // (Premio è dopo M/S: cella vuota tra i totali; la colonna DEL è in fondo)
+    for (let i = 0; i < 8; i++) {
       const td = document.createElement('td');
       if (i === 1) td.className = 'td-lato';
       tr.appendChild(td);
@@ -179,11 +179,12 @@
     const totCells = [
       { key: 'dte',    label: '' },
       { key: 'ms',     label: '' },
+      { key: 'premio', vuota: true },
+      { key: 'price',  label: 'PREZZO ATT.' },
       { key: 'delta',  label: 'DELTA' },
       { key: 'gamma',  label: 'GAMMA' },
       { key: 'vega',   label: 'VEGA' },
       { key: 'theta',  label: 'THETA/gg' },
-      { key: 'price',  label: 'PREZZO ATT.' },
       { key: 'temp',   label: 'VAL. TEMP.' },
       { key: 'intr',   label: 'VAL. INTR.' },
       { key: 'pop',    label: 'POP' },
@@ -193,6 +194,7 @@
     ];
     totCells.forEach(c => {
       const td = document.createElement('td');
+      if (c.vuota) { tr.appendChild(td); return; } // sotto la colonna Premio
       td.dataset.tot = c.key;
       if (c.label) {
         const lbl = document.createElement('span');
@@ -351,7 +353,7 @@
         opzioniScheda[idx].premio = v === '' ? 0 : (parseFloat(v) || 0);
         aggiornaRigaOpzione(idx); calcolaTutto();
       });
-      tdPremio.appendChild(inPremio); tr.appendChild(tdPremio);
+      tdPremio.appendChild(inPremio); // aggiunta alla riga dopo M/S (prima del Delta)
 
       // Vol%
       const tdVol = document.createElement('td');
@@ -421,6 +423,7 @@
       spanMSigma.className = 'ms-sub';
       wrapMS.appendChild(spanM); wrapMS.appendChild(spanMSigma);
       tdMS.appendChild(wrapMS); tr.appendChild(tdMS);
+      tr.appendChild(tdPremio); // Premio subito dopo M/S; poi Prezzo att., poi le greche
       aggiornaMoneyness(tr, opz);
 
       // DELTA
@@ -466,7 +469,7 @@
       spanTeorico.dataset.field = 'teorico';
       spanTeorico.textContent = '—';
       spanTeorico.style.fontVariantNumeric = 'tabular-nums';
-      tdTeorico.appendChild(spanTeorico); tr.appendChild(tdTeorico);
+      tdTeorico.appendChild(spanTeorico); tr.insertBefore(tdTeorico, tdDelta); // dopo Premio, prima del Delta
 
       // VAL. TEMP.
       const tdVtemp = document.createElement('td');
