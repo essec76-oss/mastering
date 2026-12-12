@@ -289,10 +289,23 @@
     return d.getTime();
   }
 
+  // Orario acceso (checkbox #usaOraAnalisi): tempo residuo in ore per tutte le opzioni.
+  // Orario spento: opzioni con 1+ DTE a giorni interi (DTE/365, come le altre piattaforme);
+  // le 0 DTE usano sempre l'orario.
+  function usaOraAnalisi() {
+    const c = el('usaOraAnalisi');
+    return c ? c.checked : true;
+  }
+
   // Anni (frazionari) dall'istante di analisi alla scadenza: negativo se scaduta
   function anniAllaScadenza(iso) {
     const s = istanteScadenza(iso);
     if (s === null) return null;
+    if (!usaOraAnalisi()) {
+      const scad = parseDataLocal(iso);
+      const gg = scad ? Math.round((scad - dataAnalisiDate()) / 86400000) : 0;
+      if (gg >= 1) return gg / 365;
+    }
     return (s - istanteAnalisi()) / MS_ANNO;
   }
 
