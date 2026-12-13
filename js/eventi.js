@@ -437,7 +437,7 @@ function syncFrontBackUI() {
 
   // Blocca inserimento/modifica sul Back se toggle su Front
   ['MES', 'back_2'].forEach(c => {
-    const btnAddBack = document.querySelector(".btn-add[data-col='']");
+    const btnAddBack = document.querySelector(`.btn-add[data-col="${c}"]`);
     if (btnAddBack) {
       btnAddBack.disabled = !onBack;
       btnAddBack.title = onBack
@@ -481,6 +481,7 @@ if (el('toggleFrontBack')) {
     syncFrontBackUI();
     renderMovimenti('MES'); renderMovimenti('back_2');
     completaRigheFuturesInAttesa();
+    autosalva(); // lo stato del toggle resta anche chiudendo la pagina
   });
 }
 
@@ -530,7 +531,8 @@ document.querySelectorAll('.compress-btn').forEach(btn => {
     const key = (kind === 'chiuse' ? 'comprimiChiuse' : 'comprimiAperte') + col;
     scheda[key] = !scheda[key];
     renderMovimenti(col);
-    // Nessun ricalcolo necessario: è solo visuale
+    // Nessun ricalcolo necessario: è solo visuale (ma va salvato)
+    autosalva();
   });
 });
 
@@ -702,7 +704,8 @@ async function _modaleConfermaAzione() {
   const nome = _modaleStrategieSelezione;
   if (!nome) return;
   if (_modaleStrategieModo === 'elimina') {
-    await eliminaSalvato(nome);
+    // Annulla nella conferma: nessuna eliminazione, la pagina resta com'è
+    if (!(await eliminaSalvato(nome))) return;
     chiudiModaleStrategie();
     // azzera la pagina di lavoro come «Reset», senza una seconda conferma
     reset(true);

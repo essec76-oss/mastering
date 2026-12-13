@@ -104,7 +104,8 @@
   }
 
   // Comparazione: la nuova scheda riceve una COPIA dei parametri della scheda di partenza
-  // (inclusa la data analisi iniziale, che resta quella della Matrice)
+  // (inclusa la data analisi iniziale, che resta quella della Matrice), tranne il cash:
+  // ogni scheda ha solo il proprio (vedi creaComparazione in schede.js)
   if (typeof window.creaComparazione === 'function') {
     const _cc = window.creaComparazione;
     window.creaComparazione = function () {
@@ -113,7 +114,7 @@
       const risultato = _cc.apply(this, arguments);
       const nuova = schedaAttiva();
       if (nuova && prev && nuova !== prev) {
-        nuova.par = { ...(prev.par || leggi()) };
+        nuova.par = { ...(prev.par || leggi()), cash: '0' };
       }
       _caricata = null; // forza il ricaricamento dei campi dalla nuova scheda
       applica();

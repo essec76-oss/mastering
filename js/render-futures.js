@@ -186,9 +186,12 @@
     renderRigaTotale(col, res);
 
     const tbody = el('body' + col);
-    tbody.querySelectorAll('tr').forEach((tr, idx) => {
+    // Con «Comprimi chiuse/aperte» alcune righe non sono a video: l'indice del
+    // movimento è sulla riga (data-idx), non la sua posizione nella tabella
+    tbody.querySelectorAll('tr[data-idx]').forEach(tr => {
+      const idx = +tr.dataset.idx;
       const info = res.righe[idx];
-      if (!info) return;
+      if (!info || !scheda[col][idx]) return;
       const isOff = scheda[col][idx].attivo === false;
 
       const tdPnl = tr.querySelector('.pnl-riga');
@@ -228,6 +231,7 @@
     scheda[col].forEach((mov, idx) => {
       const info = res.righe[idx] || { tipo: 'vuota', qAperta: 0, qChiusa: 0, pnlRealizzato: 0, pnlTotale: 0 };
       const tr = document.createElement('tr');
+      tr.dataset.idx = idx;
 
       const isOn = mov.attivo !== false;
       const qAp = mov.quantita || 0;
@@ -601,10 +605,13 @@ function renderBlocchiChiusure(col, res) {
       anteprima.className = 'chiusura-anteprima muted';
       return;
     }
-    // Copia delle righe: la chiusura si simula senza toccare i dati reali
-    const copia = { ...sch, [col]: (sch[col] || []).map(m => ({ ...m })) };
+    // Copia delle righe: la chiusura si simula senza toccare i dati reali.
+    // «Solo aperte» spento sulle copie: con il toggle acceso il realizzato vale
+    // sempre 0 e l'anteprima mostrerebbe 0 qualunque chiusura.
+    const prima = { ...sch, soloAperte: false };
+    const copia = { ...sch, soloAperte: false, [col]: (sch[col] || []).map(m => ({ ...m })) };
     chiudiRighe(copia[col], q, p, f);
-    const pnl = calcolaColonna(copia, col).pnlRealizzato - calcolaColonna(sch, col).pnlRealizzato;
+    const pnl = calcolaColonna(copia, col).pnlRealizzato - calcolaColonna(prima, col).pnlRealizzato;
     anteprima.textContent = 'P&L di chiusura: ' + formatEuro(pnl);
     anteprima.className = 'chiusura-anteprima ' + (pnl > 0 ? 'green' : (pnl < 0 ? 'red' : 'muted'));
   };
