@@ -71,6 +71,8 @@
       }
     }
   } catch (e) { /* dati non leggibili: restano i preimpostati */ }
+  // All'apertura dell'app lo scenario parte sempre spento (restano i valori delle voci)
+  stato_wi.attivi = [];
   // Tratteggio meno usato dagli scenari esistenti (così, a parità di colore,
   // gli scenari si distinguono il più possibile)
   function stileLibero() {
@@ -136,6 +138,27 @@
     if (typeof redrawChartFromView === 'function') redrawChartFromView();
   }
 
+  // Scenario acceso con almeno una variazione diversa da zero
+  function haVariazione(s) {
+    return !!((s.giorni || 0) || (s.dvStrike || 0) || (s.dvAtm || 0) || (s.dPrezzo || 0));
+  }
+
+  // Curve della comparazione (versione precedente): spente in automatico quando inizia
+  // una variazione di scenario; quando lo scenario si azzera tornano come erano prima.
+  let precedentiSalvate = null; // { now, expiry } prima dello scenario; null = nessuna variazione in corso
+  function gestisciComparazione(inCorso) {
+    const now = el('showNowPrecedente'), exp = el('showExpiryPrecedente');
+    if (inCorso && !precedentiSalvate) {
+      precedentiSalvate = { now: now ? now.checked : false, expiry: exp ? exp.checked : false };
+      if (now) now.checked = false;
+      if (exp) exp.checked = false;
+    } else if (!inCorso && precedentiSalvate) {
+      if (now && precedentiSalvate.now) now.checked = true;
+      if (exp && precedentiSalvate.expiry) exp.checked = true;
+      precedentiSalvate = null;
+    }
+  }
+
   function aggiornaPulsante() {
     const accesi = stato_wi.lista.filter(s => stato_wi.attivi.includes(s.id));
     const btn = el('btnWhatIf');
@@ -143,7 +166,26 @@
       : (accesi.length === 1 ? nomeScenario(accesi[0]) + ' ▾' : 'Scenari (' + accesi.length + ') ▾');
     btn.classList.toggle('attivo', accesi.length > 0);
     el('btnWhatIfX').hidden = accesi.length === 0;
+    // Variazione in corso: pulsante giallo acceso ed etichetta con le variazioni attive
+    const variazioni = accesi.filter(haVariazione);
+    const inCorso = variazioni.length > 0;
+    btn.classList.toggle('variazione', inCorso);
+    el('btnWhatIfX').classList.toggle('variazione', inCorso);
+    const st = el('whatIfStato');
+    if (st) {
+      st.hidden = !inCorso;
+      st.textContent = inCorso ? 'Variazione in corso: ' + variazioni.map(nomeScenario).join(' · ') : '';
+    }
+    gestisciComparazione(inCorso);
   }
+
+  // Spegne tutti gli scenari (es. all'apertura di una strategia salvata)
+  window.azzeraScenari = function () {
+    stato_wi.attivi = [];
+    salva();
+    aggiornaPulsante();
+    chiudiMenu();
+  };
 
   function voce(s) {
     const riga = document.createElement('div');

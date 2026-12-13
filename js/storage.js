@@ -80,6 +80,8 @@ function aggiornaHeaderBack(scheda) {
 
 // Applica un oggetto dati (corrente, salvato o importato) ai controlli della pagina
 function applicaDati(dati) {
+    // Una strategia aperta parte sempre senza scenario attivo
+    if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
     if (typeof dati.prezzoSpot === 'number') el('prezzoSpot').value = dati.prezzoSpot;
     if (typeof dati.riskFree === 'number') el('riskFree').value = dati.riskFree;
     if (typeof dati.volAtm === 'number') el('volAtm').value = dati.volAtm || '';
