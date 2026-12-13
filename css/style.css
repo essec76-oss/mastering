@@ -1109,19 +1109,43 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
 .value.green { color: var(--green); }
 .value.red { color: var(--red); }
 
-/* Confronto con scheda precedente */
+/* Riepilogo: P&L verdi se positivi, rossi se negativi, gialli a zero */
+.rg-val.green { color: var(--green); }
+.rg-val.red { color: var(--red); }
+.rg-val.zero { color: var(--yellow); }
+.rg-val.muted { color: var(--muted); }
+
+/* Confronto con scheda precedente: etichetta sopra, valore e Δ in caselle */
 .rg-cmp {
   grid-column: 3 / -1;
   justify-self: start;
   align-self: center;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 12px;
   font-weight: 600;
-  color: #fb923c;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.rg-cmp .rg-cmp-delta.pos { color: var(--green); }
-.rg-cmp .rg-cmp-delta.neg { color: var(--red); }
+.rg-cmp .rg-cmp-nome { font-size: 10px; color: #fb923c; text-transform: uppercase; letter-spacing: .04em; }
+.rg-cmp .rg-cmp-caselle { display: inline-flex; gap: 6px; }
+.rg-cmp .rg-cmp-box {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  text-align: right;
+  min-width: 70px;
+}
+.rg-cmp .rg-cmp-box.green { color: var(--green); }
+.rg-cmp .rg-cmp-box.red { color: var(--red); }
+.rg-cmp .rg-cmp-box.zero { color: var(--yellow); }
+.rg-cmp .rg-cmp-box.muted { color: var(--muted); }
+.rg-cmp .rg-cmp-box.pop { color: var(--purple); border-color: rgba(155, 89, 182, .35); }
 
 /* ============================================================
    CHART / PAYOFF
@@ -1965,6 +1989,8 @@ body.modalita-locked #btnReset {
     font-size: 11px;
     line-height: 1.3;
   }
+  .riepilogo .riepilogo-grid .rg-cmp .rg-cmp-caselle { flex-wrap: wrap; gap: 4px; }
+  .riepilogo .riepilogo-grid .rg-cmp .rg-cmp-box { min-width: 0; font-size: 11px; padding: 3px 6px; }
   /* Delta totale e sensibilità per punto */
   #deltaTot { grid-column: span 2 !important; }
   .riepilogo .riepilogo-grid .rg-wide { grid-column: span 2 !important; justify-self: stretch; white-space: normal; }

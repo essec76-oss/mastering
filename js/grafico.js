@@ -824,15 +824,20 @@ let rotellaZoomAttiva = false;
     const pnlScadC = el('pnlScadenzaTot') ? parseEuroTxt(el('pnlScadenzaTot').textContent) : NaN;
 
     const fmtEuro = (v) => isFinite(v) ? formatEuro(v) : '—';
-    const htmlDeltaEuro = (cur, prev) => {
-      if (!isFinite(cur) || !isFinite(prev)) return '';
-      const d = cur - prev;
-      const cls = d > 0 ? 'pos' : (d < 0 ? 'neg' : '');
-      const sign = d > 0 ? '+' : '';
-      return ` <span class="rg-cmp-delta ${cls}">Δ ${sign}${formatEuro(d)}</span>`;
+    const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    // Etichetta «vs <scheda>» sopra, poi due caselle: valore precedente e Δ (corrente − precedente)
+    const htmlCaselle = (prevTxt, prevCls, deltaTxt, deltaCls) =>
+      `<span class="rg-cmp-nome">vs ${esc(nomePrec)}</span>` +
+      `<span class="rg-cmp-caselle">` +
+        `<span class="rg-cmp-box ${prevCls}" title="Valore della scheda precedente">${prevTxt}</span>` +
+        `<span class="rg-cmp-box ${deltaCls}" title="Differenza: corrente − precedente">${deltaTxt}</span>` +
+      `</span>`;
+    const htmlPnl = (prev, cur) => {
+      const ok = isFinite(cur) && isFinite(prev);
+      const d = ok ? cur - prev : NaN;
+      return htmlCaselle(fmtEuro(prev), classeSegno(prev),
+        ok ? 'Δ ' + (Math.round(d * 100) > 0 ? '+' : '') + formatEuro(d) : 'Δ —', classeSegno(d));
     };
-    const htmlPnl = (prev, cur) =>
-      `vs ${nomePrec}: <strong>${fmtEuro(prev)}</strong>${htmlDeltaEuro(cur, prev)}`;
 
     if (elNow) {
       elNow.style.display = '';
@@ -854,16 +859,16 @@ let rotellaZoomAttiva = false;
     const fmtPop = (v) => isFinite(v)
       ? (v * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
       : '—';
-    let deltaPopHtml = '';
+    let deltaPopTxt = 'Δ —', deltaPopCls = 'muted';
     if (isFinite(popC) && isFinite(popPrev)) {
       const dPts = (popC - popPrev) * 100; // punti percentuali
-      const cls = dPts > 0 ? 'pos' : (dPts < 0 ? 'neg' : '');
-      const sign = dPts > 0 ? '+' : '';
-      deltaPopHtml = ` <span class="rg-cmp-delta ${cls}">Δ ${sign}${dPts.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pt</span>`;
+      deltaPopCls = classeSegno(dPts);
+      const sign = Math.round(dPts * 100) > 0 ? '+' : '';
+      deltaPopTxt = `Δ ${sign}${dPts.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pt`;
     }
     if (elPop) {
       elPop.style.display = '';
-      elPop.innerHTML = `vs ${nomePrec}: <strong>${fmtPop(popPrev)}</strong>${deltaPopHtml}`;
+      elPop.innerHTML = htmlCaselle(fmtPop(popPrev), isFinite(popPrev) ? 'pop' : 'muted', deltaPopTxt, deltaPopCls);
     }
   }
 

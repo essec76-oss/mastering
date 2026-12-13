@@ -4,6 +4,14 @@
 // ============================================================
 // CALCOLA TUTTO
 // ============================================================
+// Colore di un valore nel riepilogo: verde se positivo, rosso se negativo,
+// giallo se zero (arrotondato ai centesimi mostrati), grigio se assente
+function classeSegno(v) {
+  if (!isFinite(v)) return 'muted';
+  const r = Math.round(v * 100) / 100;
+  return r > 0 ? 'green' : (r < 0 ? 'red' : 'zero');
+}
+
 function calcolaTutto() {
   const scheda = schedaAttiva();
 
@@ -38,10 +46,10 @@ function calcolaTutto() {
   const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', rc) : NaN;
   const pnlNowEl = el('pnlNowTot');
   pnlNowEl.textContent = formatEuro(pnlNowVal);
-  pnlNowEl.className = 'rg-val big ' + (!isFinite(pnlNowVal) ? 'muted' : (pnlNowVal >= 0 ? 'green' : 'red'));
+  pnlNowEl.className = 'rg-val big ' + classeSegno(pnlNowVal);
   const pnlScadEl = el('pnlScadenzaTot');
   pnlScadEl.textContent = formatEuro(pnlScad);
-  pnlScadEl.className = 'rg-val big ' + (!isFinite(pnlScad) ? 'muted' : (pnlScad >= 0 ? 'green' : 'red'));
+  pnlScadEl.className = 'rg-val big ' + classeSegno(pnlScad);
 
   // --- ROI = PL a scadenza / Margine ---
   // Va chiamato qui, dopo che pnlScad è stato definito.
@@ -155,7 +163,7 @@ function aggiornaPmG() {
 
   const pmg = (giorni > 0 && isFinite(pnlScad)) ? pnlScad / giorni : NaN;
   val.textContent = isFinite(pmg) ? formatEuro(pmg) + ' /gg' : '—';
-  val.className = 'rg-val ' + (!isFinite(pmg) ? 'muted' : (pmg >= 0 ? 'green' : 'red'));
+  val.className = 'rg-val ' + classeSegno(pmg);
 }
 
 // ============================================================
