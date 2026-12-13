@@ -119,6 +119,17 @@ function applicaDati(dati) {
     if (selMod) selMod.value = modSalvata;
 
     applicaModalita(modSalvata);
+
+    // Data analisi attuale: all'apertura dell'app e al richiamo di una strategia
+    // si porta sempre a oggi (resta modificabile). La data analisi iniziale non cambia:
+    // se una scheda non l'aveva ancora fissata, prende la data salvata prima di aggiornarla.
+    const oggi = dataOggiIso();
+    (stato.schede || []).forEach(sc => {
+      if (!sc || !sc.par) return;
+      if (!sc.par.dataAnalisiIniziale && sc.par.dataAnalisi) sc.par.dataAnalisiIniziale = sc.par.dataAnalisi;
+      sc.par.dataAnalisi = oggi;
+    });
+    if (el('dataAnalisi')) el('dataAnalisi').value = oggi;
 }
 
 // ============================================================
