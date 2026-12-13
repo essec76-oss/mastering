@@ -211,11 +211,11 @@
       <span class="label">Data analisi attuale</span>
       <input type="date" id="dataAnalisi" class="small" style="width:140px;" title="Data di riferimento per il time decay delle opzioni e i giorni residui della scheda corrente. Modificabile, indipendente per ogni scheda.">
     </div>
-    <div class="param-group">
+    <div class="param-group" id="gruppo0DTE" style="display:none;">
       <span class="label">Ora analisi</span>
       <input type="time" id="oraAnalisi" class="small" style="width:100px;" title="Ora di riferimento per il tempo residuo delle opzioni (scadenza alle 16:00 di New York). Segue l'orologio; se la modifichi simuli un'altra ora. «Adesso» torna all'orologio.">
       <button type="button" class="btn ora-live" id="btnOraAdesso" style="padding:4px 8px;font-size:11px;" title="Torna all'ora attuale, aggiornata ogni minuto">● Adesso</button>
-      <label class="toggle-pill" title="Acceso: tempo residuo in ore e minuti per tutte le opzioni.&#10;Spento: le opzioni con 1 o più DTE usano i giorni interi (DTE/365), come la maggior parte delle piattaforme; le 0 DTE usano sempre l'ora analisi."><input type="checkbox" id="usaOraAnalisi" checked> Orario</label>
+      <span class="badge-0dte" id="badge0DTE" title="C'è almeno un'opzione 0DTE: per le 0DTE il tempo residuo si conta in ore e minuti fino alle 16:00 di New York.&#10;Le opzioni con 1 o più DTE restano a giorni interi (DTE/365).">0DTE mod</span>
     </div>
   </div>
 </div>

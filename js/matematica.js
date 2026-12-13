@@ -278,25 +278,28 @@
     return d.getTime();
   }
 
-  // Orario acceso (checkbox #usaOraAnalisi): tempo residuo in ore per tutte le opzioni.
-  // Orario spento: opzioni con 1+ DTE a giorni interi (DTE/365, come le altre piattaforme);
-  // le 0 DTE usano sempre l'orario.
-  function usaOraAnalisi() {
-    const c = el('usaOraAnalisi');
-    return c ? c.checked : true;
+  // Giorni di calendario tra la data analisi e la scadenza (0 = scade oggi)
+  function dteGiorni(iso) {
+    const scad = parseDataLocal(iso);
+    return scad ? Math.round((scad - dataAnalisiDate()) / 86400000) : null;
   }
 
-  // Anni (frazionari) dall'istante di analisi alla scadenza: negativo se scaduta
+  // True se nella scheda c'è almeno un'opzione che scade nella data analisi (0 DTE)
+  function ci0DTE(scheda) {
+    const opzs = (scheda && Array.isArray(scheda.opzioni)) ? scheda.opzioni : [];
+    return opzs.some(o => o && o.scadenza && dteGiorni(o.scadenza) === 0);
+  }
+
+  // Anni (frazionari) dall'istante di analisi alla scadenza: negativo se scaduta.
+  // Opzioni con 1+ DTE: giorni interi (DTE/365), come le altre piattaforme.
+  // Opzioni 0 DTE: tempo residuo in ore fino alle 16:00 di New York (ora analisi).
   function anniAllaScadenza(iso) {
     const s = istanteScadenza(iso);
     if (s === null) return null;
     // Scenario what-if: la data di analisi avanza di N giorni (tempo residuo più corto)
     const avanti = (scenarioWhatIf && scenarioWhatIf.giorni > 0) ? scenarioWhatIf.giorni / 365 : 0;
-    if (!usaOraAnalisi()) {
-      const scad = parseDataLocal(iso);
-      const gg = scad ? Math.round((scad - dataAnalisiDate()) / 86400000) : 0;
-      if (gg >= 1) return gg / 365 - avanti;
-    }
+    const gg = dteGiorni(iso);
+    if (gg !== null && gg >= 1) return gg / 365 - avanti;
     return (s - istanteAnalisi()) / MS_ANNO - avanti;
   }
 

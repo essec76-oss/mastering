@@ -15,6 +15,10 @@ function calcolaTutto() {
     ricalcolaStatiSchedaAttiva();
   }
 
+  // 0 DTE: «Ora analisi» e indicatore «0DTE mod» visibili solo se almeno
+  // un'opzione scade nella data analisi; le altre opzioni restano a giorni interi.
+  if (el('gruppo0DTE')) el('gruppo0DTE').style.display = ci0DTE(scheda) ? 'flex' : 'none';
+
   const rc = calcolaTutteLeColonne(scheda);
 
   COLONNE_FUT.forEach(col => renderRigaTotale(col, rc[col]));
