@@ -109,18 +109,6 @@ if (el('oraAnalisi')) {
     impostaOraAnalisiLive(true);
     calcolaTutto();
   });
-  // Interruttore «Orario»: spento = giorni interi per le opzioni con 1+ DTE
-  // (0 DTE sempre a orario). La scelta resta memorizzata su questo dispositivo.
-  if (el('usaOraAnalisi')) {
-    try {
-      const salvato = localStorage.getItem('mastering_usaOraAnalisi');
-      if (salvato !== null) el('usaOraAnalisi').checked = salvato === '1';
-    } catch (e) {}
-    el('usaOraAnalisi').addEventListener('change', () => {
-      try { localStorage.setItem('mastering_usaOraAnalisi', el('usaOraAnalisi').checked ? '1' : '0'); } catch (e) {}
-      calcolaTutto();
-    });
-  }
   setInterval(() => {
     if (!oraAnalisiLive) return;
     const ora = _oraAttualeHHMM();

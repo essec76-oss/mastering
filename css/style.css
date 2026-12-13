@@ -1769,6 +1769,34 @@ body.modalita-locked #btnReset {
 #btnOraAdesso { opacity: 0.6; }
 #btnOraAdesso.on { opacity: 1; color: var(--green); border-color: var(--green); }
 
+/* Indicatore «0DTE mod»: casella verde illuminata, non cliccabile */
+.badge-0dte {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--green-soft);
+  border: 1px solid var(--green);
+  color: var(--green);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  box-shadow: 0 0 10px rgba(46, 204, 113, 0.45);
+}
+.badge-0dte::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+}
+
 /* ============================================================
    MOBILE (≤ 800px): nessuna voce fuori dalla pagina
    Solo regole sotto media query: il layout desktop non cambia.
