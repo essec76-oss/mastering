@@ -489,7 +489,8 @@ function fotografiaCalendario(nome) {
 
 // conto: 'reale' | 'demo' scelto nella finestra di salvataggio; assente = apre la finestra
 // inCalendario: casella «Mostra nel calendario» della finestra (assente = invariato)
-async function salvaConNome(nome, conto, inCalendario) {
+// dataApertura: «Data di apertura» della finestra (AAAA-MM-GG; vuota = invariata)
+async function salvaConNome(nome, conto, inCalendario, dataApertura) {
   if (!stato.modalita) {
     mostraStatus('Scegli prima un asset (azioni / indici / commodities)', true);
     if (el('modalitaGlobale')) el('modalitaGlobale').focus();
@@ -533,6 +534,10 @@ async function salvaConNome(nome, conto, inCalendario) {
   if (inCalendario !== undefined) stato.calendario = !!inCalendario;
   if (!aperturaSalvata && stato.apertura && stato.apertura.nome === nome) aperturaSalvata = stato.apertura;
   stato.apertura = aperturaSalvata || (stato.calendario ? fotografiaCalendario(nome) : null);
+  // Data di apertura scelta nella finestra: inizio dell'operazione (riga Apertura e giorni totali)
+  if (stato.apertura && /^\d{4}-\d{2}-\d{2}$/.test(dataApertura || '')) {
+    stato.apertura = Object.assign({}, stato.apertura, { dataInizio: dataApertura });
+  }
   if (typeof aggiornaConto === 'function') aggiornaConto();
   autosalva();
   const dati = raccogliDati();

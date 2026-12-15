@@ -788,6 +788,14 @@ function apriSceltaConto(nome) {
   // Casella «Mostra nel calendario»: parte dal valore della strategia
   const cal = el('salvaCalendario');
   if (cal) cal.checked = !!stato.calendario;
+  // Data di apertura: quella già registrata per questa strategia, altrimenti la data
+  // di partenza dell'operazione (data analisi iniziale), altrimenti oggi
+  const dAp = el('salvaAperturaData');
+  if (dAp) {
+    const a = (stato.apertura && stato.apertura.nome === nome) ? stato.apertura : null;
+    dAp.value = (a && (a.dataInizio || a.data)) ||
+      (el('dataAnalisiIniziale') && el('dataAnalisiIniziale').value) || dataOggiIso();
+  }
   aggiornaInfoApertura();
   if (el('modalContoSub')) el('modalContoSub').textContent = attuale
     ? 'In quale conto va questa strategia? Quello attuale è evidenziato: Invio per confermarlo.'
@@ -804,12 +812,15 @@ function aggiornaInfoApertura() {
   const cal = el('salvaCalendario');
   // Solo l'apertura di questa strategia (stesso nome), non di quella da cui si è partiti
   const a = (stato.apertura && stato.apertura.nome === _contoNomeDaSalvare) ? stato.apertura : null;
+  // Data di apertura: visibile solo con la casella spuntata
+  const riga = el('salvaAperturaRiga');
+  if (riga) riga.style.display = (cal && cal.checked) ? '' : 'none';
   if (a && a.data) {
     const d = a.data.split('-').reverse().join('/');
     const parti = [];
     if (isFinite(a.spot) && a.spot !== null) parti.push('S ' + formatPrezzo(a.spot));
     if (isFinite(a.volAtm) && a.volAtm !== null) parti.push('Vol ATM ' + a.volAtm + '%');
-    info.textContent = 'Apertura registrata il ' + d + (parti.length ? ' (' + parti.join(', ') + ')' : '') + '.';
+    info.textContent = 'Valori d\'apertura registrati il ' + d + (parti.length ? ' (' + parti.join(', ') + ')' : '') + '.';
   } else {
     info.textContent = (cal && cal.checked)
       ? 'Salvando, l\'apertura verrà registrata con i dati attuali.'
@@ -832,8 +843,10 @@ if (el('modalContoScelta')) el('modalContoScelta').addEventListener('click', e =
   const b = e.target.closest('.conto-opzione');
   if (!b) return;
   const cal = el('salvaCalendario');
+  const dAp = el('salvaAperturaData');
   chiudiSceltaConto();
-  salvaConNome(_contoNomeDaSalvare, b.dataset.conto, cal ? cal.checked : undefined);
+  salvaConNome(_contoNomeDaSalvare, b.dataset.conto, cal ? cal.checked : undefined,
+    (cal && cal.checked && dAp && dAp.value) ? dAp.value : '');
 });
 if (el('modalContoAnnulla')) el('modalContoAnnulla').addEventListener('click', chiudiSceltaConto);
 if (el('modalContoOverlay')) el('modalContoOverlay').addEventListener('click', e => {

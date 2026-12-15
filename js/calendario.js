@@ -54,13 +54,19 @@ function _calTicker(f) {
   return o && o.strumento ? o.strumento : '';
 }
 
+// Data d'inizio dell'operazione: «Data di apertura» (o data analisi iniziale) registrata
+// con la fotografia; se manca, il giorno della fotografia
+function _calInizio(f) { return (f && (f.dataInizio || f.data)) || ''; }
+
 // Valori di una riga (apertura o oggi). giorniTot = giorni totali dell'operazione (per il PmG)
 function _calValori(f, oggi, giorniTot) {
   const pnl = _calNum(f.pnlScadenza);
   const marg = _calNum(f.margine);
-  const dte = oggi ? _calGiorni(dataOggiIso(), f.scadenza) : _calNum(f.dte);
+  // Apertura: data e giorni alla scadenza dall'inizio dell'operazione; Oggi: da oggi
+  const dte = oggi ? _calGiorni(dataOggiIso(), f.scadenza) : _calGiorni(_calInizio(f), f.scadenza);
   return {
-    data: f.data, spot: f.spot, volAtm: f.volAtm, scadenza: f.scadenza, dte,
+    data: oggi ? f.data : _calInizio(f), dataFoto: f.data,
+    spot: f.spot, volAtm: f.volAtm, scadenza: f.scadenza, dte,
     pnl, pop: f.pop, be: Array.isArray(f.be) ? f.be : [], beSigma: f.beSigma, delta: f.delta,
     margine: marg,
     roe: (pnl !== null && marg) ? pnl / marg : null,
@@ -70,7 +76,12 @@ function _calValori(f, oggi, giorniTot) {
 
 function _calRiga(nome, tipo, v, gambe, ticker) {
   const primo = tipo === 'apertura';
-  const dataTxt = primo ? _calData(v.data) : 'agg. ' + _calData(v.data);
+  // Apertura: se i valori sono stati registrati in un giorno diverso dalla data
+  // di apertura, lo si indica accanto (S, Vol ATM, POP… sono di quel giorno)
+  const foto = (primo && v.dataFoto && v.dataFoto !== v.data)
+    ? ` <span class="cal-foto" title="S, Vol ATM, POP e gli altri valori di questa riga sono stati registrati il ${_calData(v.dataFoto)}">valori del ${_calData(v.dataFoto)}</span>`
+    : '';
+  const dataTxt = primo ? _calData(v.data) + foto : 'agg. ' + _calData(v.data);
   const be = v.be.length ? v.be.map(_calPrezzo).join(' / ') : '—';
   const sig = _calNum(v.beSigma);
   return `<tr class="cal-riga cal-${tipo}" data-nome="${_calEsc(nome)}" title="Apri «${_calEsc(nome)}» in Mastering">` +
@@ -128,7 +139,8 @@ async function renderCalendario() {
     const u = (d.ultimo && typeof d.ultimo === 'object') ? d.ultimo : a;
     if (!a && !u) return;
     const ap = a || u;
-    const giorniTot = _calNum(ap.dte);
+    // Giorni totali dell'operazione: dalla data di apertura alla scadenza
+    const giorniTot = _calGiorni(_calInizio(ap), ap.scadenza);
     ops.push({
       nome, conto: contoDi(d),
       scadenza: (u && u.scadenza) || ap.scadenza || '',

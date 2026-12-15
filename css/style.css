@@ -1404,6 +1404,17 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
 .cal-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .cal-check input { width: 16px; height: 16px; accent-color: var(--accent, #4f8cff); }
 .cal-info { margin: 6px 0 0; font-size: 12px; color: var(--muted, #8b93a7); }
+.cal-data { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; }
+.cal-data input {
+  background: var(--panel-2, #1e222b);
+  border: 1px solid var(--border, #2a2f3a);
+  border-radius: 6px;
+  color: var(--text, #e6e8ee);
+  padding: 4px 8px;
+  font: inherit;
+  color-scheme: dark;
+}
+.cal-foto { margin-left: 6px; font-size: 10.5px; color: var(--muted, #8b93a7); opacity: 0.8; }
 .conto-scelta {
   display: flex;
   gap: 12px;
