@@ -163,6 +163,7 @@ const stato = {
   cash: 0,
   cashEscluso: false,
   note: '',     // appunti liberi della strategia (pulsante «Note»)
+  conto: '',    // 'reale' | 'demo' — scelto al salvataggio; '' = non ancora scelto
   modalita: ''  // vuoto = nessuna scelta; UI bloccata fino a selezione
 };
 

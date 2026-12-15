@@ -104,7 +104,7 @@
     <button class="btn" id="btnCreaComp" title="Clona la scheda attuale in una nuova scheda di comparazione: modificala e confrontala con la Matrice sul grafico">+ Crea comparazione</button>
     <button class="btn danger" id="btnReset">Reset</button>
     </div>
-    <h1>Mastering</h1>
+    <h1>Mastering <span class="badge-demo" id="badgeDemo" hidden title="Stai lavorando su una strategia del conto demo">DEMO</span></h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
   </div>
   <div class="actions">
@@ -116,7 +116,11 @@
 </div>
 <div class="salvati-bar">
   <input type="text" id="nomeStrategia" placeholder="Nome (es. AMZN, AAPL)" title="Nome con cui salvare la strategia corrente">
-  <button class="btn success" id="btnSalvaCome" title="Salva la strategia corrente con il nome indicato (le strategie salvate restano indipendenti tra loro)">Salva in cloud</button>
+  <span class="conto-switch" id="contoSwitch" role="group" aria-label="Conto della strategia" title="Conto della strategia: va scelto prima di salvare. Caricando una strategia si imposta da solo.">
+    <button type="button" class="conto-btn" data-conto="reale" aria-pressed="false">Reale</button>
+    <button type="button" class="conto-btn" data-conto="demo" aria-pressed="false">Demo</button>
+  </span>
+  <button class="btn success" id="btnSalvaCome" title="Salva la strategia corrente con il nome indicato, nel conto scelto (Reale o Demo). Le strategie salvate restano indipendenti tra loro">Salva in cloud</button>
   <button class="btn" id="btnCaricaSalvato" title="Apre la finestra di scelta delle strategie salvate in cloud: seleziona una strategia e conferma per caricarla">Carica da cloud</button>
   <button class="btn danger" id="btnEliminaSalvato" title="Apre la finestra di scelta delle strategie salvate: seleziona una strategia e conferma per eliminarla">Elimina</button>
   <span style="width:1px;height:24px;background:var(--border);"></span>
@@ -146,6 +150,8 @@
       <h3 id="modalStrategieTitolo">Carica strategia da cloud</h3>
       <p class="modal-sub" id="modalStrategieSub">Seleziona una strategia, poi conferma</p>
     </div>
+    <!-- Schede Reali / Demo / Da classificare (riempite da renderListaSalvate) -->
+    <div class="conto-tabs" id="modalContoTabs" role="tablist" aria-label="Conto"></div>
     <input type="text" id="modalStrategieCerca" class="modal-search" placeholder="Cerca per nome…" autocomplete="off">
     <div class="modal-lista" id="modalListaStrategie"></div>
     <div class="modal-actions">
