@@ -161,7 +161,7 @@
     { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' },
     { key: 'vanna', chk: 'showGrecaVanna', label: 'Vanna', colore: '#38bdf8' },
     { key: 'charm', chk: 'showGrecaCharm', label: 'Charm', colore: '#f87171' },
-    // POP: non è una greca, ma sul grafico si comporta come le greche (vedi popPercentualeAt)
+    // POP: non è una greca, ma sul grafico si comporta come le greche (vedi probSottoAt)
     { key: 'pop',   chk: 'showGrecaPop',   label: 'POP',   colore: '#f1f5f9' }
   ];
 
@@ -230,15 +230,28 @@
   }
 
   // ============================================================
-  // POP SUL GRAFICO: per ogni prezzo S, probabilità che a scadenza il P&L sia positivo
-  // se il sottostante fosse oggi a S. Stesso calcolo della POP del riepilogo (vol ATM,
-  // breakeven a scadenza, tempo alla scadenza più vicina, stesso range di scansione):
-  // allo spot coincide con quella. Valore in percentuale (0–100), NaN se non calcolabile.
-  function popPercentualeAt(scheda, S, rc, breakevens) {
-    const p = calcolaPOP(scheda, S, breakevens, rc, chartView.scanMin, chartView.scanMax);
-    return (p && isFinite(p.total)) ? p.total * 100 : NaN;
+  // POP SUL GRAFICO (curva a S, come nel programma di riferimento):
+  // per ogni prezzo K, probabilità che alla scadenza più vicina il sottostante finisca
+  // SOTTO K (sopra = 100 − sotto). Distribuzione lognormale centrata sul prezzo di partenza,
+  // con la volatilità storica (casella «Vol. storica %»), non con la Vol ATM.
+  // Tempo: scadenza più vicina delle opzioni; solo futures: 30 giorni (come la POP del riepilogo).
+  // Drift come la POP: risk-free per le azioni, zero per i futures.
+  // Valore in percentuale (0–100), NaN se manca la vol storica o il tempo.
+  function volStoricaGrafico() {
+    return parseFloat(el('volStorica') && el('volStorica').value) || 0;
+  }
+  function probSottoAt(scheda, K, partenza, rc) {
+    const volPct = volStoricaGrafico();
+    if (!(volPct > 0) || !(partenza > 0) || !(K > 0)) return NaN;
+    let T = nearestOptionYears(scheda);
+    if (T === null && haFuturiNelMondo(rc)) T = 30 / 365.25;
+    if (!(T > 0)) return NaN;
+    const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
+    const mu = (mondoAttivo() === 'AZIONI') ? rFree : 0;
+    return lognormalCDF(K, partenza, volPct / 100, T, mu) * 100;
   }
 
+  // ============================================================
   // DELTA NETTO (v28)
   // ============================================================
   // Mondo FUT: delta nell'unità del contratto di taglia maggiore della scheda
@@ -1002,9 +1015,6 @@ let rotellaZoomAttiva = false;
 
     const scan = scanRangeForBE(spot);
     const scanMin = scan.minS, scanMax = scan.maxS;
-    // Range di scansione: serve anche alla curva POP del grafico (stesso calcolo del riepilogo)
-    chartView.scanMin = scanMin;
-    chartView.scanMax = scanMax;
     chartView.breakevens = findBreakevensRobust(scheda, spot, scanMin, scanMax, rc);
     updateBreakevenLabels(chartView.breakevens, spot);
     const popAttiva = calcolaPOP(scheda, spot, chartView.breakevens, rc, scanMin, scanMax);
@@ -1103,13 +1113,14 @@ let rotellaZoomAttiva = false;
     // La POP ha un calcolo suo: si aggiunge ai valori delle greche solo se accesa
     const conPop = grecheAttive.some(g => g.key === 'pop');
     const conGreche = grecheAttive.some(g => g.key !== 'pop');
-    const valoriAt = (S, greche, pop) => {
+    // partenza = prezzo da cui parte la distribuzione della POP (spot o prezzo dello scenario)
+    const valoriAt = (S, greche, pop, partenza) => {
       const v = greche ? grecheTotaliAt(corrente.scheda, S, corrente.rc) : {};
-      if (pop) v.pop = popPercentualeAt(corrente.scheda, S, corrente.rc, breakevens);
+      if (pop) v.pop = probSottoAt(corrente.scheda, S, partenza, corrente.rc);
       return v;
     };
     const gtot = (grecheAttive.length && corrente.scheda && corrente.rc)
-      ? pts.map(p => valoriAt(p.S, conGreche, conPop)) : null;
+      ? pts.map(p => valoriAt(p.S, conGreche, conPop, spot)) : null;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
     // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
@@ -1122,20 +1133,21 @@ let rotellaZoomAttiva = false;
           // Curve proprie solo se cambiano davvero: VI (strike) o tempo. VI ATM e prezzo
           // non spostano la P&L Now: cambiano il POP (e il prezzo ha il suo segno sul grafico).
           const curva = !!(sc.dvStrike || sc.giorni > 0);
-          // Curva POP dello scenario: cambia con la VI ATM e con lo scostamento temporale
-          const curvaPop = conPop && !!(sc.dvAtm || sc.giorni > 0);
           let sPrezzo = null;
           if (sc.dPrezzo) {
             const s2 = sc.unitaPrezzo === 'pt' ? spot + sc.dPrezzo : spot * (1 + sc.dPrezzo / 100);
             if (s2 > 0) sPrezzo = s2;
           }
+          // Curva POP dello scenario (vol storica: la VI non la tocca): cambia con lo
+          // scostamento temporale e con il movimento di prezzo (la S parte dal nuovo prezzo)
+          const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo);
           const popSc = calcolaPOP(corrente.scheda, sPrezzo || spot, breakevens, corrente.rc);
           return {
             nome: sc.nome, dash: sc.dash, sPrezzo,
             pnl: (curva && pnlScenari) ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,
             pnlPrezzo: (sPrezzo && pnlScenari) ? pnlCombinatoAt(corrente.scheda, sPrezzo, 'now', corrente.rc) : null,
             greche: ((curva && conGreche) || curvaPop)
-              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop)) : null,
+              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null,
             pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
           };
         }))
@@ -1281,7 +1293,15 @@ let rotellaZoomAttiva = false;
         const valsSc = scenari.filter(sc => sc.greche && sc.greche.length && (gr.key in sc.greche[0]))
           .map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }));
         const tutti = vals.concat(...valsSc.map(o => o.v)).filter(v => isFinite(v));
-        const gMax = Math.max(0, ...tutti), gMin = Math.min(0, ...tutti);
+        const isPop = gr.key === 'pop';
+        // POP senza vol storica (o senza scadenza): avviso al posto della curva
+        if (isPop && !tutti.length) {
+          const motivo = volStoricaGrafico() > 0 ? 'serve una scadenza' : 'inserisci la Vol. storica %';
+          svgContent += `<text x="${W - padR - 4}" y="${padT + 14 + n * 12}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">POP: ${motivo}</text>`;
+          return;
+        }
+        // POP: scala fissa da 0% (in basso) a 100% (in alto), come le greche a tutta altezza
+        const gMax = isPop ? 100 : Math.max(0, ...tutti), gMin = isPop ? 0 : Math.min(0, ...tutti);
         if (!(gMax > 0 || gMin < 0)) return; // greca nulla: niente da disegnare
         // Payoff nascosto e una sola greca: vale l'asse Y reale
         const gy = grecaSolaReale ? yPix : v => padT + plotH * (0.08 + 0.84 * (1 - (v - gMin) / (gMax - gMin)));
@@ -1302,8 +1322,8 @@ let rotellaZoomAttiva = false;
           scritta(Math.min(H - padB - 4, Math.max(padT + 10, gy(vals[vals.length - 1]) - 5)), gr.label);
         } else {
           // Estremi: con più greche le scritte si impilano per non sovrapporsi
-          const num = v => gr.key === 'pop'
-            ? v.toFixed(1) + '%'
+          const num = v => isPop
+            ? v.toFixed(0) + '%'
             : v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
           scritta(gy(gMax) - 5 + n * 12, `${gr.label} ${num(gMax)}`);
           scritta(gy(gMin) - 5 - n * 12, `${gr.label} ${num(gMin)}`);
@@ -1549,9 +1569,9 @@ let rotellaZoomAttiva = false;
         gh.attive.forEach(gr => {
           const v = vG[gr.key];
           if (!isFinite(v)) return;
-          // POP in percentuale; greche con segno
+          // POP: probabilità di finire sotto e sopra il prezzo del cursore; greche con segno
           const fmtG = x => gr.key === 'pop'
-            ? x.toFixed(2) + '%'
+            ? `sotto ${x.toFixed(2)}% · sopra ${(100 - x).toFixed(2)}%`
             : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { maximumSignificantDigits: 4 });
           const txt = fmtG(v);
           // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)

@@ -59,6 +59,10 @@ if (el('volAtm')) el('volAtm').addEventListener('input', () => {
 if (el('divYield')) el('divYield').addEventListener('input', () => {
   calcolaTutto();
 });
+// Vol storica: la usa solo la curva POP del grafico
+if (el('volStorica')) el('volStorica').addEventListener('input', () => {
+  redrawChartFromView();
+});
 if (el('cash')) el('cash').addEventListener('input', () => {
   stato.cash = parseFloat(el('cash').value) || 0;
   aggiornaStileCash();
