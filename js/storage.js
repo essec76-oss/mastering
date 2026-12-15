@@ -430,7 +430,8 @@ async function renderListaSalvate(filtro) {
   }
 }
 
-async function salvaConNome(nome) {
+// conto: 'reale' | 'demo' scelto nella finestra di salvataggio; assente = apre la finestra
+async function salvaConNome(nome, conto) {
   if (!stato.modalita) {
     mostraStatus('Scegli prima un asset (azioni / indici / commodities)', true);
     if (el('modalitaGlobale')) el('modalitaGlobale').focus();
@@ -439,14 +440,14 @@ async function salvaConNome(nome) {
   nome = (nome || '').trim();
   const input = el('nomeStrategia');
   if (!nome) { mostraStatus('Inserisci un nome (es. AMZN)', true); if (input) input.focus(); return; }
-  // Ogni strategia salvata va in un conto: Reale o Demo
-  if (stato.conto !== 'reale' && stato.conto !== 'demo') {
-    mostraStatus('Scegli Reale o Demo prima di salvare', true);
-    if (typeof segnalaContoMancante === 'function') segnalaContoMancante();
+  // Ogni strategia salvata va in un conto: si sceglie nella finestra di salvataggio
+  if (conto !== 'reale' && conto !== 'demo') {
+    if (typeof apriSceltaConto === 'function') apriSceltaConto(nome);
     return;
   }
-  const nomeConto = stato.conto === 'demo' ? 'Demo' : 'Reale';
+  const nomeConto = conto === 'demo' ? 'Demo' : 'Reale';
   const dati = raccogliDati();
+  dati.conto = conto;
   const salvatoIl = new Date().toISOString();
 
   const map = leggiSalvatiLocal();
@@ -463,6 +464,10 @@ async function salvaConNome(nome) {
     mostraStatus('Salvataggio annullato', true);
     return;
   }
+  // Confermato: la strategia aperta passa al conto scelto (etichetta REALE / DEMO)
+  stato.conto = conto;
+  if (typeof aggiornaConto === 'function') aggiornaConto();
+  autosalva();
 
   map[nome] = { salvatoIl: salvatoIl, dati: dati };
   try { scriviSalvatiLocal(map); }
