@@ -161,7 +161,7 @@
     { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' },
     { key: 'vanna', chk: 'showGrecaVanna', label: 'Vanna', colore: '#38bdf8' },
     { key: 'charm', chk: 'showGrecaCharm', label: 'Charm', colore: '#f87171' },
-    // POP: non è una greca, ma sul grafico si comporta come le greche (vedi probSottoAt)
+    // POP: non è una greca, ma sul grafico si comporta come le greche (vedi probSopraAt)
     { key: 'pop',   chk: 'showGrecaPop',   label: 'POP',   colore: '#f1f5f9' }
   ];
 
@@ -230,9 +230,9 @@
   }
 
   // ============================================================
-  // POP SUL GRAFICO (curva a S, come nel programma di riferimento):
+  // POP SUL GRAFICO (curva a S discendente, come Prob(P>S) nel programma di riferimento):
   // per ogni prezzo K, probabilità che alla scadenza più vicina il sottostante finisca
-  // SOTTO K (sopra = 100 − sotto). Distribuzione lognormale centrata sul prezzo di partenza,
+  // SOPRA K (sotto = 100 − sopra). Distribuzione lognormale centrata sul prezzo di partenza,
   // con la volatilità storica (casella «Vol. storica %»), non con la Vol ATM.
   // Tempo: scadenza più vicina delle opzioni; solo futures: 30 giorni (come la POP del riepilogo).
   // Drift come la POP: risk-free per le azioni, zero per i futures.
@@ -240,7 +240,7 @@
   function volStoricaGrafico() {
     return parseFloat(el('volStorica') && el('volStorica').value) || 0;
   }
-  function probSottoAt(scheda, K, partenza, rc) {
+  function probSopraAt(scheda, K, partenza, rc) {
     const volPct = volStoricaGrafico();
     if (!(volPct > 0) || !(partenza > 0) || !(K > 0)) return NaN;
     let T = nearestOptionYears(scheda);
@@ -248,7 +248,7 @@
     if (!(T > 0)) return NaN;
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
     const mu = (mondoAttivo() === 'AZIONI') ? rFree : 0;
-    return lognormalCDF(K, partenza, volPct / 100, T, mu) * 100;
+    return (1 - lognormalCDF(K, partenza, volPct / 100, T, mu)) * 100;
   }
 
   // ============================================================
@@ -1116,7 +1116,7 @@ let rotellaZoomAttiva = false;
     // partenza = prezzo da cui parte la distribuzione della POP (spot o prezzo dello scenario)
     const valoriAt = (S, greche, pop, partenza) => {
       const v = greche ? grecheTotaliAt(corrente.scheda, S, corrente.rc) : {};
-      if (pop) v.pop = probSottoAt(corrente.scheda, S, partenza, corrente.rc);
+      if (pop) v.pop = probSopraAt(corrente.scheda, S, partenza, corrente.rc);
       return v;
     };
     const gtot = (grecheAttive.length && corrente.scheda && corrente.rc)
@@ -1569,9 +1569,9 @@ let rotellaZoomAttiva = false;
         gh.attive.forEach(gr => {
           const v = vG[gr.key];
           if (!isFinite(v)) return;
-          // POP: probabilità di finire sotto e sopra il prezzo del cursore; greche con segno
+          // POP: probabilità di finire sopra (la curva) e sotto il prezzo del cursore; greche con segno
           const fmtG = x => gr.key === 'pop'
-            ? `sotto ${x.toFixed(2)}% · sopra ${(100 - x).toFixed(2)}%`
+            ? `sopra ${x.toFixed(2)}% · sotto ${(100 - x).toFixed(2)}%`
             : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { maximumSignificantDigits: 4 });
           const txt = fmtG(v);
           // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
