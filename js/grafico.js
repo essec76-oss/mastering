@@ -75,7 +75,7 @@
     if (scenarioWhatIf && window.conScenarioWhatIf) {
       return window.conScenarioWhatIf(null, () => premioCarico(opz, basis));
     }
-    const spotFront = parseFloat(el('prezzoSpot').value) || 0;
+    const spotFront = (spotSenzaScenario > 0) ? spotSenzaScenario : (parseFloat(el('prezzoSpot').value) || 0);
     const spot = spotFront + (opzioneSuBack(opz) ? (basis || 0) : 0);
     if (!(spot > 0)) return 0;
     const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
@@ -462,10 +462,14 @@ let rotellaZoomAttiva = false;
     const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, rc);
     
     chartView.breakevens = bes;
-    updateBreakevenLabels(bes, spot);
     const popAttiva = calcolaPOP(scheda, spot, bes, rc, scan.minS, scan.maxS);
-    updatePOPLabel(popAttiva);
-    scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;    
+    // Con uno scenario acceso le etichette BE e POP mostrano i dati dello scenario
+    // (le aggiorna calcolaTutto): qui solo senza scenario
+    if (!(window.scenarioDatiAttivo && window.scenarioDatiAttivo())) {
+      updateBreakevenLabels(bes, spot);
+      updatePOPLabel(popAttiva);
+    }
+    scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
     const centered = centeredChartRange(spot, bes);
     chartView.userMoved = false;
     chartView.xMin = centered.minS;
@@ -1094,17 +1098,6 @@ let rotellaZoomAttiva = false;
       return;
     }
 
-    const delta = deltaNettoTotale(scheda, rc);
-    if (deltaEl) {
-      deltaEl.textContent = formatGreek(delta, 3);
-      deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
-    }
-    if (deltaSensEl) {
-      const sensTxt = deltaSensibilitaPerPunto(delta);
-      deltaSensEl.textContent = sensTxt || '';
-      deltaSensEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
-    }
-
     const prec = schedaPrecedente();
     const rcPrec = prec ? calcolaTutteLeColonne(prec) : null;
 
@@ -1122,13 +1115,40 @@ let rotellaZoomAttiva = false;
 
     const scan = scanRangeForBE(spot);
     const scanMin = scan.minS, scanMax = scan.maxS;
+    // Breakeven e POP reali: servono al grafico e alla comparazione tra schede
     chartView.breakevens = findBreakevensRobust(scheda, spot, scanMin, scanMax, rc);
-    updateBreakevenLabels(chartView.breakevens, spot);
     const popAttiva = calcolaPOP(scheda, spot, chartView.breakevens, rc, scanMin, scanMax);
-    updatePOPLabel(popAttiva);
-    scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;    // Riepilogo comparazione: va chiamato dopo updatePOPLabel
-    aggiornaHeaderComparazione(spot);
-    aggiornaRiquadriRiepilogo(scheda, rc, spot, chartView.breakevens);
+    scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
+
+    // Dati del riepilogo (delta, BE, POP, comparazione, riquadri): con uno scenario
+    // acceso seguono le sue variazioni (spot spostato, tempo, volatilità)
+    const conDati = (typeof window.conDatiScenario === 'function') ? window.conDatiScenario : (fn => fn());
+    conDati(() => {
+      const inScenario = !!(window.scenarioDatiAttivo && window.scenarioDatiAttivo());
+      const spotD = parseFloat(el('prezzoSpot').value) || spot;
+      const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
+      let besD = chartView.breakevens, popD = popAttiva;
+      if (inScenario) {
+        const scanD = scanRangeForBE(spotD);
+        besD = findBreakevensRobust(scheda, spotD, scanD.minS, scanD.maxS, rcD);
+        popD = calcolaPOP(scheda, spotD, besD, rcD, scanD.minS, scanD.maxS);
+      }
+      const delta = deltaNettoTotale(scheda, rcD);
+      if (deltaEl) {
+        deltaEl.textContent = formatGreek(delta, 3);
+        deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+      if (deltaSensEl) {
+        const sensTxt = deltaSensibilitaPerPunto(delta);
+        deltaSensEl.textContent = sensTxt || '';
+        deltaSensEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+      updateBreakevenLabels(besD, spotD);
+      updatePOPLabel(popD);
+      // Riepilogo comparazione: va chiamato dopo updatePOPLabel
+      aggiornaHeaderComparazione(spotD);
+      aggiornaRiquadriRiepilogo(scheda, rcD, spotD, besD);
+    });
 
     const sig = structureSignature();
     const structureChanged = sig !== chartView._sig;

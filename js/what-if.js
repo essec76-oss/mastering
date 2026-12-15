@@ -125,23 +125,72 @@
     try { return fn(); } finally { scenarioWhatIf = prima; }
   };
 
+  // Ricalcolo dopo un cambio di scenario: anche i dati (tabelle e riepilogo)
+  // seguono lo scenario, quindi si ricalcola tutto (che ridisegna anche il grafico)
+  function ricalcola() {
+    if (typeof calcolaTutto === 'function') calcolaTutto();
+    else if (typeof redrawChartFromView === 'function') redrawChartFromView();
+  }
+
   function aggiornaSenzaMenu() {
     salva();
     aggiornaPulsante();
-    if (typeof redrawChartFromView === 'function') redrawChartFromView();
+    ricalcola();
   }
 
   function ridisegna() {
     salva();
     aggiornaPulsante();
     if (!el('whatIfMenu').hidden) disegnaMenu();
-    if (typeof redrawChartFromView === 'function') redrawChartFromView();
+    ricalcola();
   }
 
   // Scenario acceso con almeno una variazione diversa da zero
   function haVariazione(s) {
     return !!((s.giorni || 0) || (s.dvStrike || 0) || (s.dvAtm || 0) || (s.dPrezzo || 0));
   }
+
+  // DATI CON LO SCENARIO — gli scenari accesi con una variazione si sommano:
+  // giorni, VI di riga, VI ATM, movimento di prezzo (% sullo spot e punti).
+  // null = nessuna variazione in corso: i dati restano quelli reali.
+  window.scenarioDatiAttivo = function () {
+    const acc = stato_wi.lista.filter(s => stato_wi.attivi.includes(s.id) && haVariazione(s));
+    if (!acc.length) return null;
+    const sd = { giorni: 0, dvStrike: 0, dvAtm: 0, pct: 0, pt: 0, nomi: acc.map(nomeScenario) };
+    acc.forEach(s => {
+      sd.giorni += s.giorni || 0;
+      sd.dvStrike += s.dvStrike || 0;
+      sd.dvAtm += s.dvAtm || 0;
+      if (s.dPrezzo) { if (s.unitaPrezzo === 'pt') sd.pt += s.dPrezzo; else sd.pct += s.dPrezzo; }
+    });
+    return sd;
+  };
+  // Spot dello scenario: spot × (1 + %) + punti
+  window.spotScenarioDati = function (sd, spot) {
+    if (!sd || !(spot > 0)) return spot;
+    const s = spot * (1 + (sd.pct || 0) / 100) + (sd.pt || 0);
+    return s > 0 ? s : spot;
+  };
+  // Esegue fn con i dati dello scenario: tempo e volatilità come le curve tratteggiate,
+  // e lo spot spostato dal movimento di prezzo (campo Prezzo Spot cambiato solo durante
+  // il calcolo e poi ripristinato). Senza variazioni in corso esegue fn e basta.
+  window.conDatiScenario = function (fn) {
+    const sd = window.scenarioDatiAttivo();
+    if (!sd) return fn();
+    const inp = el('prezzoSpot');
+    const prima = inp ? inp.value : '';
+    const base = parseFloat(prima) || 0;
+    const nuovo = window.spotScenarioDati(sd, base);
+    const spotPrima = spotSenzaScenario;
+    spotSenzaScenario = base > 0 ? base : null;
+    if (inp && nuovo > 0 && nuovo !== base) inp.value = String(Math.round(nuovo * 100) / 100);
+    try {
+      return window.conScenarioWhatIf(sd, fn);
+    } finally {
+      if (inp) inp.value = prima;
+      spotSenzaScenario = spotPrima;
+    }
+  };
 
   // Curve della comparazione (versione precedente): spente in automatico quando inizia
   // una variazione di scenario; quando lo scenario si azzera tornano come erano prima.

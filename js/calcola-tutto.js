@@ -27,9 +27,18 @@ function calcolaTutto() {
   // un'opzione scade nella data analisi; le altre opzioni restano a giorni interi.
   if (el('gruppo0DTE')) el('gruppo0DTE').style.display = ci0DTE(scheda) ? 'flex' : 'none';
 
+  // rc reale: serve al grafico (curve originali; quelle dello scenario si
+  // calcolano a parte, tratteggiate)
   const rc = calcolaTutteLeColonne(scheda);
 
-  COLONNE_FUT.forEach(col => renderRigaTotale(col, rc[col]));
+  // Dati (colonne futures, tabella opzioni, riepilogo): con uno scenario acceso
+  // seguono le sue variazioni di tempo, volatilità e prezzo (conDatiScenario)
+  const conDati = (typeof window.conDatiScenario === 'function') ? window.conDatiScenario : (fn => fn());
+  conDati(() => {
+  const inScenario = !!(window.scenarioDatiAttivo && window.scenarioDatiAttivo());
+  const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
+
+  COLONNE_FUT.forEach(col => renderRigaTotale(col, rcD[col]));
   COLONNE_FUT.forEach(col => { if (typeof aggiornaTitoloChiusure === "function") aggiornaTitoloChiusure(col); });
 
   // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
@@ -42,8 +51,8 @@ function calcolaTutto() {
   // A SCADENZA = intrinseco alle scadenze + teorico residuale (calendar)
   // Entrambi includono futures + opzioni + cash
   const spotVal = parseFloat(el('prezzoSpot').value) || 0;
-  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', rc) : NaN;
-  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', rc) : NaN;
+  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', rcD) : NaN;
+  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', rcD) : NaN;
   const pnlNowEl = el('pnlNowTot');
   pnlNowEl.textContent = formatEuro(pnlNowVal);
   pnlNowEl.className = 'rg-val big ' + classeSegno(pnlNowVal);
@@ -59,6 +68,7 @@ function calcolaTutto() {
   // scheda per scheda (non sulla Matrice) e visibile solo se la scheda
   // attiva ha almeno un'opzione attiva con scadenza (mai sui soli futures).
   aggiornaPmG();
+  });
 
   function aggiornaROI(pnlScad) {
     const input = el('margineInput');
@@ -85,8 +95,30 @@ function calcolaTutto() {
   // S back = spot Front ± Basis
   aggiornaSBack();
 
+  // Avviso nel riepilogo quando i dati seguono uno scenario
+  aggiornaAvvisoScenarioDati();
+
   // Autosave (debounce): ogni modifica viene comunque persistita
   autosalva();
+}
+
+// ============================================================
+// AVVISO «DATI CON SCENARIO» nel riepilogo
+// ============================================================
+function aggiornaAvvisoScenarioDati() {
+  const box = el('rgScenarioDati');
+  const sd = (window.scenarioDatiAttivo && window.scenarioDatiAttivo()) || null;
+  document.body.classList.toggle('dati-scenario', !!sd);
+  if (!box) return;
+  if (!sd) { box.hidden = true; box.textContent = ''; return; }
+  const spot = parseFloat(el('prezzoSpot').value) || 0;
+  const spotSc = window.spotScenarioDati ? window.spotScenarioDati(sd, spot) : spot;
+  const prezzo = (spotSc !== spot && spot > 0)
+    ? ' · spot ' + formatPrezzo(spot) + ' → ' + formatPrezzo(spotSc)
+    : '';
+  box.textContent = 'Dati calcolati con lo scenario: ' + sd.nomi.join(' + ') + prezzo +
+    '. Il grafico mostra l\'originale (linee continue) e lo scenario (tratteggiate).';
+  box.hidden = false;
 }
 
 // ============================================================
