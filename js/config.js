@@ -162,6 +162,7 @@ const stato = {
   prezzoSpot: 7700,
   cash: 0,
   cashEscluso: false,
+  note: '',     // appunti liberi della strategia (pulsante «Note»)
   modalita: ''  // vuoto = nessuna scelta; UI bloccata fino a selezione
 };
 
