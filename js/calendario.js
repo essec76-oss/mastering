@@ -1,10 +1,11 @@
 // ============================================================
 // CALENDARIO OPERAZIONI — pannello a tutta pagina (pulsante «Calendario»)
 // Mostra le strategie salvate con «Mostra nel calendario», raggruppate per mese
-// di scadenza. Ogni strategia ha due righe: «Apertura» (fotografia registrata al
-// primo salvataggio, ferma) e «Oggi» (fotografia dell'ultimo salvataggio, con i
-// giorni alla scadenza ricalcolati da oggi). Totali per mese e generale.
-// Profitto ipotetico = P&L a scadenza allo spot della fotografia.
+// di scadenza. Le righe vengono dalle schede della strategia:
+//   «Iniziale» = Matrice alla data iniziale della strategia
+//   ultima comparazione (se esiste) = ultima scheda alla data di oggi
+// Totali per mese e generale sulla riga più recente.
+// Profitto ipotetico = P&L a scadenza allo spot della scheda.
 // ============================================================
 
 // Conto mostrato nel calendario: 'reale' | 'demo' | 'nc'
@@ -54,19 +55,15 @@ function _calTicker(f) {
   return o && o.strumento ? o.strumento : '';
 }
 
-// Data d'inizio dell'operazione: «Data di apertura» (o data analisi iniziale) registrata
-// con la fotografia; se manca, il giorno della fotografia
-function _calInizio(f) { return (f && (f.dataInizio || f.data)) || ''; }
-
-// Valori di una riga (apertura o oggi). giorniTot = giorni totali dell'operazione (per il PmG)
-function _calValori(f, oggi, giorniTot) {
+// Valori di una riga. f = fotografia della scheda (data = data di analisi usata);
+// inizio = data iniziale della strategia: giorni totali per il PmG
+function _calValori(f, inizio) {
   const pnl = _calNum(f.pnlScadenza);
   const marg = _calNum(f.margine);
-  // Apertura: data e giorni alla scadenza dall'inizio dell'operazione; Oggi: da oggi
-  const dte = oggi ? _calGiorni(dataOggiIso(), f.scadenza) : _calGiorni(_calInizio(f), f.scadenza);
+  const giorniTot = _calGiorni(inizio, f.scadenza);
   return {
-    data: oggi ? f.data : _calInizio(f), dataFoto: f.data, prezziDel: f.prezziDel || '',
-    spot: f.spot, volAtm: f.volAtm, scadenza: f.scadenza, dte,
+    data: f.data, prezziDel: f.prezziDel || '', scheda: f.scheda || '', gambe: _calGambe(f),
+    spot: f.spot, volAtm: f.volAtm, scadenza: f.scadenza, dte: _calGiorni(f.data, f.scadenza),
     pnl, pop: f.pop, be: Array.isArray(f.be) ? f.be : [], beSigma: f.beSigma, delta: f.delta,
     margine: marg,
     roe: (pnl !== null && marg) ? pnl / marg : null,
@@ -74,24 +71,21 @@ function _calValori(f, oggi, giorniTot) {
   };
 }
 
-function _calRiga(nome, tipo, v, gambe, ticker) {
-  const primo = tipo === 'apertura';
-  // Apertura: se i valori sono stati registrati in un giorno diverso dalla data
-  // di apertura, lo si indica accanto (S, Vol ATM, POP… sono di quel giorno)
-  const foto = (primo && v.dataFoto && v.dataFoto !== v.data)
-    ? ` <span class="cal-foto" title="S, Vol ATM, POP e gli altri valori di questa riga sono stati registrati il ${_calData(v.dataFoto)}">valori del ${_calData(v.dataFoto)}</span>`
-    : '';
-  // Oggi: ricalcolata a oggi; se S e Vol ATM sono di un salvataggio precedente lo si indica
+// tipo = 'iniziale' (Matrice alla data iniziale) | 'ultima' (ultima comparazione a oggi)
+function _calRiga(nome, tipo, v, ticker) {
+  const primo = tipo === 'iniziale';
+  // Ultima comparazione: calcolata a oggi; se i prezzi sono di un altro giorno lo si indica
   const prezzi = (!primo && v.prezziDel && v.prezziDel !== v.data)
-    ? ` <span class="cal-foto" title="S e Vol ATM sono quelli salvati il ${_calData(v.prezziDel)}: per aggiornarli apri la strategia, inserisci i prezzi e risalva">prezzi del ${_calData(v.prezziDel)}</span>`
+    ? ` <span class="cal-foto" title="S e Vol ATM sono quelli salvati il ${_calData(v.prezziDel)} in «${_calEsc(v.scheda)}»: per aggiornarli apri la strategia, inserisci i prezzi e risalva">prezzi del ${_calData(v.prezziDel)}</span>`
     : '';
-  const dataTxt = primo ? _calData(v.data) + foto : _calData(v.data) + prezzi;
+  const dataTxt = _calData(v.data) + prezzi;
   const be = v.be.length ? v.be.map(_calPrezzo).join(' / ') : '—';
   const sig = _calNum(v.beSigma);
+  const etichetta = primo ? 'Iniziale' : (v.scheda || 'Ultima comparazione');
   return `<tr class="cal-riga cal-${tipo}" data-nome="${_calEsc(nome)}" title="Apri «${_calEsc(nome)}» in Mastering">` +
     `<td class="cal-nome">${primo ? '<strong>' + _calEsc(nome) + '</strong>' + (ticker ? ' <span class="cal-ticker">' + _calEsc(ticker) + '</span>' : '') : ''}</td>` +
-    `<td class="cal-gambe">${primo ? _calEsc(gambe) : ''}</td>` +
-    `<td class="cal-tipo">${primo ? 'Apertura' : 'Oggi'}</td>` +
+    `<td class="cal-gambe">${_calEsc(v.gambe)}</td>` +
+    `<td class="cal-tipo">${_calEsc(etichetta)}</td>` +
     `<td>${dataTxt}</td>` +
     `<td class="num">${_calPrezzo(v.spot)}</td>` +
     `<td class="num">${_calNum(v.volAtm) === null ? '—' : v.volAtm + '%'}</td>` +
@@ -111,10 +105,12 @@ function _calRiga(nome, tipo, v, gambe, ticker) {
 // Riquadro dei totali (mese o generale)
 function _calTotali(ops, etichetta) {
   let pnl = 0, marg = 0, pmg = 0, nPnl = 0;
+  // Totali sulla riga più recente (ultima comparazione, o la Matrice se non ce ne sono)
   ops.forEach(o => {
-    if (o.oggi.pnl !== null) { pnl += o.oggi.pnl; nPnl++; }
-    if (o.oggi.margine !== null) marg += o.oggi.margine;
-    if (o.oggi.pmg !== null) pmg += o.oggi.pmg;
+    const c = o.corrente;
+    if (c.pnl !== null) { pnl += c.pnl; nPnl++; }
+    if (c.margine !== null) marg += c.margine;
+    if (c.pmg !== null) pmg += c.pmg;
   });
   const roe = (nPnl && marg) ? pnl / marg : null;
   const voce = (lab, val, cls) => `<span class="cal-tot-voce"><span class="cal-tot-lab">${lab}</span><strong class="${cls || ''}">${val}</strong></span>`;
@@ -134,29 +130,24 @@ async function renderCalendario() {
   corpo.innerHTML = '<p class="cal-vuoto">Caricamento…</p>';
   const tutte = await mappaSalvatiDati();
 
-  // Solo le strategie spuntate per il calendario, con almeno una fotografia
+  // Solo le strategie spuntate per il calendario. Righe dalle schede:
+  // Matrice alla data iniziale; ultima comparazione (se c'è) alla data di oggi
   const ops = [];
   Object.keys(tutte).forEach(nome => {
     const d = tutte[nome];
-    if (!d || d.calendario !== true) return;
-    const a = (d.apertura && typeof d.apertura === 'object') ? d.apertura : null;
-    const salvato = (d.ultimo && typeof d.ultimo === 'object') ? d.ultimo : a;
-    if (!a && !salvato) return;
-    // «Oggi» ricalcolato con la data di oggi e gli ultimi prezzi salvati;
-    // se il ricalcolo non riesce si usa la fotografia dell'ultimo salvataggio
-    const live = fotografiaOggiDaDati(d, nome);
-    const u = live ? Object.assign(live, { prezziDel: (salvato && salvato.data) || '' }) : salvato;
-    // Data di apertura: quella della strategia in Mastering (data analisi iniziale)
-    const inizio = (live && live.dataInizio) || _calInizio(a || salvato);
-    const ap = Object.assign({}, a || salvato, { dataInizio: inizio });
-    // Giorni totali dell'operazione: dalla data di apertura alla scadenza
-    const giorniTot = _calGiorni(_calInizio(ap), ap.scadenza);
+    if (!d || d.calendario !== true || !Array.isArray(d.schede) || !d.schede.length) return;
+    const fi = fotografiaSchedaDaDati(d, nome, 0, 'iniziale');
+    if (!fi) return;
+    const n = d.schede.length;
+    const fu = n > 1 ? fotografiaSchedaDaDati(d, nome, n - 1, 'oggi') : null;
+    const inizio = fi.data;   // data iniziale della strategia
+    const iniziale = _calValori(fi, inizio);
+    const ultima = fu ? _calValori(fu, inizio) : null;
     ops.push({
       nome, conto: contoDi(d),
-      scadenza: (u && u.scadenza) || ap.scadenza || '',
-      gambe: _calGambe(u || ap), ticker: _calTicker(u || ap),
-      apertura: _calValori(ap, false, giorniTot),
-      oggi: _calValori(u || ap, true, giorniTot)
+      scadenza: (fu || fi).scadenza || '',
+      ticker: _calTicker(fu || fi),
+      iniziale, ultima, corrente: ultima || iniziale
     });
   });
 
@@ -205,8 +196,8 @@ async function renderCalendario() {
     const titolo = k === 'senza' ? 'Senza scadenza' : CAL_MESI[parseInt(k.slice(5, 7), 10) - 1] + ' ' + k.slice(0, 4);
     html += '<section class="cal-mese">' + _calTotali(lista, titolo) +
       '<div class="cal-tabella-box"><table class="cal-tabella">' + intest + '<tbody>' +
-      lista.map(o => _calRiga(o.nome, 'apertura', o.apertura, o.gambe, o.ticker) +
-                     _calRiga(o.nome, 'oggi', o.oggi, o.gambe, o.ticker)).join('') +
+      lista.map(o => _calRiga(o.nome, 'iniziale', o.iniziale, o.ticker) +
+                     (o.ultima ? _calRiga(o.nome, 'ultima', o.ultima, o.ticker) : '')).join('') +
       '</tbody></table></div></section>';
   });
   corpo.innerHTML = html;

@@ -34,9 +34,8 @@ function raccogliDati() {
     note: stato.note || '',
     // Conto della strategia: 'reale' | 'demo' ('' = non ancora scelto)
     conto: stato.conto || '',
-    // Calendario: visibilità e fotografia d'apertura (vedi fotografiaCalendario)
+    // Calendario: visibilità (casella «Mostra nel calendario»)
     calendario: !!stato.calendario,
-    apertura: stato.apertura || null,
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -104,9 +103,8 @@ function applicaDati(dati) {
     // Conto Reale/Demo: i salvataggi precedenti non lo hanno (= da classificare)
     stato.conto = (dati.conto === 'reale' || dati.conto === 'demo') ? dati.conto : '';
     if (typeof aggiornaConto === 'function') aggiornaConto();
-    // Calendario: assente nei salvataggi precedenti = non visibile, nessuna apertura
+    // Calendario: assente nei salvataggi precedenti = non visibile
     stato.calendario = dati.calendario === true;
-    stato.apertura = (dati.apertura && typeof dati.apertura === 'object') ? dati.apertura : null;
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
     if (Array.isArray(dati.schede) && dati.schede.length) {
@@ -437,10 +435,10 @@ async function renderListaSalvate(filtro) {
 }
 
 // ============================================================
-// CALENDARIO — fotografia della strategia (scheda aperta) in questo momento.
-// Salvata come «apertura» (una volta sola) e come «ultimo» (a ogni salvataggio):
-// dati di ingresso (data, S, Vol ATM, margine, opzioni) e risultati già calcolati
+// CALENDARIO — fotografia della scheda aperta alla data di analisi impostata:
+// dati di ingresso (data, S, Vol ATM, margine, opzioni) e risultati calcolati
 // (P&L a scadenza allo spot = profitto ipotetico, POP, BE, distanza in σ, delta, theta).
+// Usata da fotografiaSchedaDaDati per le righe del calendario.
 // ============================================================
 function fotografiaCalendario(nome) {
   const scheda = schedaAttiva();
@@ -487,11 +485,12 @@ function fotografiaCalendario(nome) {
   return f;
 }
 
-// CALENDARIO — fotografia «oggi» ricalcolata da una strategia salvata: ultimi
-// prezzi salvati (S, Vol ATM, tassi, margine) ma data di analisi = oggi, così POP,
-// DTE, distanza in σ e greche seguono il passare dei giorni. Calcolata in un
-// contesto temporaneo (come le anteprime): la pagina corrente non cambia.
-function fotografiaOggiDaDati(dati, nome) {
+// CALENDARIO — fotografia di una scheda di una strategia salvata, con i prezzi
+// salvati in quella scheda (S, Vol ATM, tassi, margine):
+//   quando = 'iniziale' → data di analisi = data iniziale della strategia (Matrice)
+//   quando = 'oggi'     → data di analisi = oggi (POP, DTE, σ seguono i giorni)
+// Calcolata in un contesto temporaneo (come le anteprime): la pagina non cambia.
+function fotografiaSchedaDaDati(dati, nome, idxScheda, quando) {
   if (!dati || !Array.isArray(dati.schede) || !dati.schede.length) return null;
   const campi = ['prezzoSpot', 'riskFree', 'volAtm', 'divYield', 'dataAnalisi', 'dataAnalisiIniziale',
                  'margineInput', 'strumentoOpzioni', 'tipoNES', 'tipoMES', 'cash'];
@@ -504,27 +503,29 @@ function fotografiaOggiDaDati(dati, nome) {
   let f = null;
   try {
     stato.schede = dati.schede.map(migraScheda);
-    // Stessa scheda dell'ultima fotografia salvata (di solito la Matrice)
-    const nomeScheda = dati.ultimo && dati.ultimo.scheda;
-    let idx = nomeScheda ? stato.schede.findIndex(s => s.nome === nomeScheda) : -1;
-    if (idx < 0) idx = 0;
+    const idx = Math.max(0, Math.min(stato.schede.length - 1, idxScheda || 0));
     stato.attiva = idx;
     const s0 = stato.schede[idx];
     const par = s0.par || {};
+    const par0 = stato.schede[0].par || {};   // Matrice
+    // Data iniziale della strategia: quella della Matrice
+    const inizio = primo(par0.dataAnalisiIniziale, dati.dataAnalisiIniziale, par0.dataAnalisi, dati.dataAnalisi);
     metti('prezzoSpot', primo(par.spot, dati.prezzoSpot));
     metti('riskFree', primo(par.riskFree, dati.riskFree, 0));
     metti('volAtm', primo(par.volAtm, dati.volAtm));
     metti('divYield', primo(par.divYield, dati.divYield, 0));
-    metti('dataAnalisiIniziale', primo(par.dataAnalisiIniziale, dati.dataAnalisiIniziale));
-    metti('margineInput', primo(par.margine));
+    metti('dataAnalisiIniziale', inizio);
+    // Margine della scheda; se la comparazione non lo ha, quello della Matrice
+    metti('margineInput', primo(par.margine, par0.margine));
     metti('cash', primo(par.cash, dati.cash, 0));
     stato.cash = parseFloat(primo(par.cash, dati.cash, 0)) || 0;
     metti('strumentoOpzioni', s0.strumentoOpzioni || 'MES');
     metti('tipoNES', s0.tipoNES || 'NES');
     metti('tipoMES', s0.tipoMES || 'MES');
-    // Data di analisi = oggi: il tempo residuo è quello reale
-    metti('dataAnalisi', dataOggiIso());
+    metti('dataAnalisi', quando === 'iniziale' ? (inizio || dataOggiIso()) : dataOggiIso());
     f = fotografiaCalendario(nome);
+    // Giorno in cui sono stati salvati i prezzi della scheda
+    if (f) f.prezziDel = primo(par.dataAnalisi, dati.dataAnalisi);
   } catch (e) {
     f = null;
   } finally {
@@ -557,16 +558,12 @@ async function salvaConNome(nome, conto, inCalendario) {
 
   const map = leggiSalvatiLocal();
   const esisteLocale = !!(map[nome] && map[nome].dati);
-  // Fotografia d'apertura già registrata per QUESTO nome (il cloud ha la precedenza)
-  const _apertura = d => (d && d.apertura && typeof d.apertura === 'object') ? d.apertura : null;
-  let aperturaSalvata = esisteLocale ? _apertura(map[nome].dati) : null;
   let esisteCloud = false;
   const sb = getSupabase();
   if (sb) {
     try {
-      const { data } = await sb.from('strategie').select('nome, dati').eq('nome', nome).maybeSingle();
+      const { data } = await sb.from('strategie').select('nome').eq('nome', nome).maybeSingle();
       esisteCloud = !!(data && data.nome);
-      if (esisteCloud && _apertura(data.dati)) aperturaSalvata = _apertura(data.dati);
     } catch (e) { /* ignore */ }
   }
   if ((esisteLocale || esisteCloud) && !confirm('Esiste già una strategia "' + nome + '".\nSovrascriverla con i dati correnti?')) {
@@ -575,23 +572,12 @@ async function salvaConNome(nome, conto, inCalendario) {
   }
   // Confermato: la strategia aperta passa al conto scelto (etichetta REALE / DEMO)
   stato.conto = conto;
-  // Calendario: la fotografia d'apertura appartiene alla strategia con questo nome.
-  // Si registra una sola volta, al primo salvataggio con «Mostra nel calendario»
-  // spuntata, poi resta ferma. Salvando con un nome nuovo non si eredita quella
-  // della strategia da cui si è partiti.
+  // Calendario: visibilità scelta nella finestra (le righe del calendario si
+  // calcolano dalle schede della strategia: Matrice e ultima comparazione)
   if (inCalendario !== undefined) stato.calendario = !!inCalendario;
-  if (!aperturaSalvata && stato.apertura && stato.apertura.nome === nome) aperturaSalvata = stato.apertura;
-  stato.apertura = aperturaSalvata || (stato.calendario ? fotografiaCalendario(nome) : null);
-  // Data di apertura: sempre quella della strategia in Mastering (data analisi iniziale)
-  const inizio = el('dataAnalisiIniziale') ? el('dataAnalisiIniziale').value : '';
-  if (stato.apertura && inizio && stato.apertura.dataInizio !== inizio) {
-    stato.apertura = Object.assign({}, stato.apertura, { dataInizio: inizio });
-  }
   if (typeof aggiornaConto === 'function') aggiornaConto();
   autosalva();
   const dati = raccogliDati();
-  // Fotografia «oggi»: i dati al momento di questo salvataggio
-  if (stato.calendario) dati.ultimo = fotografiaCalendario(nome);
 
   map[nome] = { salvatoIl: salvatoIl, dati: dati };
   try { scriviSalvatiLocal(map); }
@@ -881,7 +867,6 @@ function reset(senzaConferma) {
   stato.conto = '';
   if (typeof aggiornaConto === 'function') aggiornaConto();
   stato.calendario = false;
-  stato.apertura = null;
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;
   el('dataAnalisi').value = oggi;

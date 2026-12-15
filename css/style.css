@@ -1488,9 +1488,9 @@ body.cal-aperto { overflow: hidden; }
 .cal-tabella .pos { color: var(--green, #2ecc71); }
 .cal-tabella .neg { color: var(--red, #e74c3c); }
 .cal-riga { cursor: pointer; }
-.cal-riga.cal-apertura td { border-top: 1px solid var(--border, #2a2f3a); color: var(--muted, #8b93a7); }
-.cal-riga.cal-apertura td.cal-nome, .cal-riga.cal-apertura td.cal-gambe { color: var(--text, #e6e8ee); }
-.cal-riga.cal-oggi td { font-weight: 600; }
+.cal-riga.cal-iniziale td { border-top: 1px solid var(--border, #2a2f3a); color: var(--muted, #8b93a7); }
+.cal-riga.cal-iniziale td.cal-nome, .cal-riga.cal-iniziale td.cal-gambe { color: var(--text, #e6e8ee); }
+.cal-riga.cal-ultima td { font-weight: 600; }
 .cal-riga:hover td { background: rgba(79, 140, 255, 0.08); }
 .cal-tipo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
 .cal-ticker {

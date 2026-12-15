@@ -165,7 +165,6 @@ const stato = {
   note: '',     // appunti liberi della strategia (pulsante «Note»)
   conto: '',    // 'reale' | 'demo' — scelto al salvataggio; '' = non ancora scelto
   calendario: false, // «Mostra nel calendario» (casella della finestra di salvataggio)
-  apertura: null,    // fotografia d'apertura per il calendario (registrata una volta sola)
   modalita: ''  // vuoto = nessuna scelta; UI bloccata fino a selezione
 };
 

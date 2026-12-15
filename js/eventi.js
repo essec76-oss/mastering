@@ -797,24 +797,14 @@ function apriSceltaConto(nome) {
   // Invio conferma il conto attuale
   if (attuale) attuale.focus();
 }
-// Riga sotto la casella: quando è (o sarà) registrata la fotografia d'apertura
+// Riga sotto la casella: cosa mostrerà il calendario
 function aggiornaInfoApertura() {
   const info = el('salvaAperturaInfo');
   if (!info) return;
   const cal = el('salvaCalendario');
-  // Solo l'apertura di questa strategia (stesso nome), non di quella da cui si è partiti
-  const a = (stato.apertura && stato.apertura.nome === _contoNomeDaSalvare) ? stato.apertura : null;
-  if (a && a.data) {
-    const d = a.data.split('-').reverse().join('/');
-    const parti = [];
-    if (isFinite(a.spot) && a.spot !== null) parti.push('S ' + formatPrezzo(a.spot));
-    if (isFinite(a.volAtm) && a.volAtm !== null) parti.push('Vol ATM ' + a.volAtm + '%');
-    info.textContent = 'Valori d\'apertura registrati il ' + d + (parti.length ? ' (' + parti.join(', ') + ')' : '') + '.';
-  } else {
-    info.textContent = (cal && cal.checked)
-      ? 'Salvando, l\'apertura verrà registrata con i dati attuali.'
-      : 'Solo le strategie spuntate compaiono nel calendario.';
-  }
+  info.textContent = (cal && cal.checked)
+    ? 'Nel calendario: la Matrice alla data iniziale e l\'ultima comparazione alla data di oggi.'
+    : 'Solo le strategie spuntate compaiono nel calendario.';
 }
 if (el('salvaCalendario')) el('salvaCalendario').addEventListener('change', aggiornaInfoApertura);
 
