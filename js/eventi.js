@@ -655,6 +655,9 @@ function apriModaleStrategie(modo) {
   const cerca = el('modalStrategieCerca');
   if (cerca) cerca.value = '';
 
+  // Si apre sul conto della strategia corrente (nuova o da classificare: Reali)
+  contoLista = (stato.conto === 'reale' || stato.conto === 'demo') ? stato.conto : 'reale';
+
   ov.style.display = 'flex';
   ov.setAttribute('aria-hidden', 'false');
   renderListaSalvate('').then(() => {
@@ -721,6 +724,18 @@ if (el('modalStrategieCerca')) el('modalStrategieCerca').addEventListener('input
     if (seq === _ricercaSeq) _modaleEvidenziaSelezione();
   });
 });
+// Schede Reali / Demo / Da classificare: cambiando scheda la selezione si azzera
+const _tabsConto = el('modalContoTabs');
+if (_tabsConto) _tabsConto.addEventListener('click', e => {
+  const t = e.target.closest('[data-conto]');
+  if (!t || t.dataset.conto === contoLista) return;
+  contoLista = t.dataset.conto;
+  _modaleStrategieSelezione = null;
+  const seq = ++_ricercaSeq;
+  renderListaSalvate(el('modalStrategieCerca') ? el('modalStrategieCerca').value : '').then(() => {
+    if (seq === _ricercaSeq) _modaleEvidenziaSelezione();
+  });
+});
 const _boxModaleStrategie = el('modalListaStrategie');
 if (_boxModaleStrategie) {
   _boxModaleStrategie.addEventListener('click', e => {
@@ -739,6 +754,42 @@ if (_boxModaleStrategie) {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') chiudiModaleStrategie();
 });
+
+// ============================================================
+// CONTO DELLA STRATEGIA — Reale / Demo, scelto prima di salvare
+// ============================================================
+// Allinea selettore, etichetta DEMO e bordo del nome al conto corrente
+function aggiornaConto() {
+  const c = stato.conto;
+  document.querySelectorAll('#contoSwitch .conto-btn').forEach(b => {
+    const on = b.dataset.conto === c;
+    b.classList.toggle('attivo', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.body.classList.toggle('conto-demo', c === 'demo');
+  const badge = el('badgeDemo');
+  if (badge) badge.hidden = c !== 'demo';
+}
+
+// Salvataggio senza conto scelto: il selettore si evidenzia in rosso per qualche secondo
+let _contoMancanteTimer = null;
+function segnalaContoMancante() {
+  const sw = el('contoSwitch');
+  if (!sw) return;
+  sw.classList.add('richiesto');
+  clearTimeout(_contoMancanteTimer);
+  _contoMancanteTimer = setTimeout(() => sw.classList.remove('richiesto'), 2500);
+}
+
+if (el('contoSwitch')) el('contoSwitch').addEventListener('click', e => {
+  const b = e.target.closest('.conto-btn');
+  if (!b) return;
+  stato.conto = b.dataset.conto;
+  el('contoSwitch').classList.remove('richiesto');
+  aggiornaConto();
+  autosalva();
+});
+aggiornaConto();
 
 // ============================================================
 // NOTE DELLA STRATEGIA — appunti liberi salvati con la strategia

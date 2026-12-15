@@ -32,6 +32,8 @@ function raccogliDati() {
     schede: stato.schede,
     // Appunti della strategia (pulsante «Note»)
     note: stato.note || '',
+    // Conto della strategia: 'reale' | 'demo' ('' = non ancora scelto)
+    conto: stato.conto || '',
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -96,6 +98,9 @@ function applicaDati(dati) {
     // Note: ogni strategia ha le sue (assenti nei salvataggi vecchi = nessuna nota)
     stato.note = (typeof dati.note === 'string') ? dati.note : '';
     if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
+    // Conto Reale/Demo: i salvataggi precedenti non lo hanno (= da classificare)
+    stato.conto = (dati.conto === 'reale' || dati.conto === 'demo') ? dati.conto : '';
+    if (typeof aggiornaConto === 'function') aggiornaConto();
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
     if (Array.isArray(dati.schede) && dati.schede.length) {
@@ -347,10 +352,46 @@ function sparklineSvg(dati) {
   return svg;
 }
 
+// Conto mostrato nella finestra Carica/Elimina: 'reale' | 'demo' | 'nc' (da classificare)
+let contoLista = 'reale';
+const CONTI_LISTA = [
+  { id: 'reale', label: 'Reali', vuoto: 'nessuna strategia reale' },
+  { id: 'demo',  label: 'Demo',  vuoto: 'nessuna strategia demo' },
+  { id: 'nc',    label: 'Da classificare', vuoto: 'nessuna strategia da classificare' }
+];
+// Conto di una strategia salvata: assente nei salvataggi precedenti = da classificare
+function contoDi(dati) {
+  const c = dati && dati.conto;
+  return (c === 'reale' || c === 'demo') ? c : 'nc';
+}
+
 async function renderListaSalvate(filtro) {
   const nomi = await listaSalvate();
   const f = (filtro || '').trim().toLowerCase();
-  const visibili = nomi.filter(n => !f || n.toLowerCase().includes(f));
+  // Dati scaricati una sola volta: servono al conto di ogni strategia e alle anteprime
+  const datiPerNome = nomi.length ? await mappaSalvatiDati() : {};
+  const conteggi = { reale: 0, demo: 0, nc: 0 };
+  nomi.forEach(n => { conteggi[contoDi(datiPerNome[n])]++; });
+  // La scheda «Da classificare» compare solo se contiene qualcosa
+  if (contoLista === 'nc' && !conteggi.nc) contoLista = 'reale';
+  const tabs = el('modalContoTabs');
+  if (tabs) {
+    tabs.innerHTML = '';
+    CONTI_LISTA.forEach(c => {
+      if (c.id === 'nc' && !conteggi.nc) return;
+      const attiva = c.id === contoLista;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'conto-tab conto-tab-' + c.id + (attiva ? ' attiva' : '');
+      b.dataset.conto = c.id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', attiva ? 'true' : 'false');
+      b.innerHTML = c.label + ' <span class="conto-tab-n">' + conteggi[c.id] + '</span>';
+      tabs.appendChild(b);
+    });
+  }
+  const voce = CONTI_LISTA.find(c => c.id === contoLista) || CONTI_LISTA[0];
+  const visibili = nomi.filter(n => contoDi(datiPerNome[n]) === contoLista && (!f || n.toLowerCase().includes(f)));
 
   const box = el('modalListaStrategie');
   if (box) {
@@ -358,13 +399,11 @@ async function renderListaSalvate(filtro) {
     if (!visibili.length) {
       const vuoto = document.createElement('div');
       vuoto.className = 'strategia-empty';
-      vuoto.textContent = getSupabase()
-        ? '— nessuna strategia nel cloud —'
-        : '— nessuna strategia salvata —';
+      vuoto.textContent = !nomi.length
+        ? (getSupabase() ? '— nessuna strategia nel cloud —' : '— nessuna strategia salvata —')
+        : (f ? '— nessun risultato —' : '— ' + voce.vuoto + ' —');
       box.appendChild(vuoto);
     } else {
-      // Scarica i dati una sola volta per tutte le righe
-      const datiPerNome = await mappaSalvatiDati();
       visibili.forEach(n => {
         const r = document.createElement('button');
         r.type = 'button';
@@ -400,6 +439,13 @@ async function salvaConNome(nome) {
   nome = (nome || '').trim();
   const input = el('nomeStrategia');
   if (!nome) { mostraStatus('Inserisci un nome (es. AMZN)', true); if (input) input.focus(); return; }
+  // Ogni strategia salvata va in un conto: Reale o Demo
+  if (stato.conto !== 'reale' && stato.conto !== 'demo') {
+    mostraStatus('Scegli Reale o Demo prima di salvare', true);
+    if (typeof segnalaContoMancante === 'function') segnalaContoMancante();
+    return;
+  }
+  const nomeConto = stato.conto === 'demo' ? 'Demo' : 'Reale';
   const dati = raccogliDati();
   const salvatoIl = new Date().toISOString();
 
@@ -428,12 +474,12 @@ async function salvaConNome(nome) {
         .from('strategie')
         .upsert({ nome: nome, dati: dati, salvato_il: salvatoIl }, { onConflict: 'nome' });
       if (error) throw error;
-      mostraStatus('✓ "' + nome + '" salvata nel cloud');
+      mostraStatus('✓ "' + nome + '" salvata nel cloud · ' + nomeConto);
     } catch (e) {
       mostraStatus('Salvata in locale; cloud non raggiungibile', true);
     }
   } else {
-    mostraStatus('✓ Strategia "' + nome + '" salvata');
+    mostraStatus('✓ Strategia "' + nome + '" salvata · ' + nomeConto);
   }
   await renderListaSalvate();
 }
@@ -703,6 +749,8 @@ function reset(senzaConferma) {
   aggiornaStileCash();
   stato.note = '';
   if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
+  stato.conto = '';
+  if (typeof aggiornaConto === 'function') aggiornaConto();
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;
   el('dataAnalisi').value = oggi;
