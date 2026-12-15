@@ -736,6 +736,73 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') chiudiModaleStrategie();
 });
 
+// ============================================================
+// NOTE DELLA STRATEGIA — appunti liberi salvati con la strategia
+// ============================================================
+// Evidenzia il pulsante «Note» quando ci sono appunti e ne mostra l'inizio nel tooltip
+function aggiornaPulsanteNote() {
+  const b = el('btnNote');
+  if (!b) return;
+  const testo = (stato.note || '').trim();
+  b.classList.toggle('ha-note', !!testo);
+  b.title = testo
+    ? 'Note della strategia:\n' + (testo.length > 200 ? testo.slice(0, 200) + '…' : testo)
+    : 'Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia';
+}
+
+function apriModaleNote() {
+  const ov = el('modalNoteOverlay');
+  if (!ov) return;
+  const nome = el('nomeStrategia') ? el('nomeStrategia').value.trim() : '';
+  if (el('modalNoteTitolo')) el('modalNoteTitolo').textContent = nome ? 'Note — ' + nome : 'Note';
+  const ta = el('noteTesto');
+  if (ta) ta.value = stato.note || '';
+  ov.style.display = 'flex';
+  ov.setAttribute('aria-hidden', 'false');
+  if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+}
+
+function _modaleNoteAperta() {
+  const ov = el('modalNoteOverlay');
+  return !!ov && ov.style.display !== 'none';
+}
+
+function chiudiModaleNote() {
+  const ov = el('modalNoteOverlay');
+  if (!ov) return;
+  ov.style.display = 'none';
+  ov.setAttribute('aria-hidden', 'true');
+}
+
+// Annulla: se il testo è cambiato chiede conferma prima di perdere le modifiche
+function annullaModaleNote() {
+  const ta = el('noteTesto');
+  const cambiato = ta && ta.value !== (stato.note || '');
+  if (cambiato && !confirm('Chiudere senza salvare le modifiche alle note?')) return;
+  chiudiModaleNote();
+}
+
+function salvaModaleNote() {
+  const ta = el('noteTesto');
+  stato.note = ta ? ta.value : '';
+  aggiornaPulsanteNote();
+  autosalva();
+  chiudiModaleNote();
+  mostraStatus('✓ Note aggiornate — «Salva in cloud» per conservarle nella strategia');
+}
+
+if (el('btnNote')) el('btnNote').addEventListener('click', apriModaleNote);
+if (el('noteAnnulla')) el('noteAnnulla').addEventListener('click', annullaModaleNote);
+if (el('noteSalva')) el('noteSalva').addEventListener('click', salvaModaleNote);
+// Ctrl/Cmd + Invio salva; Esc equivale ad Annulla
+if (el('noteTesto')) el('noteTesto').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); salvaModaleNote(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && _modaleNoteAperta()) annullaModaleNote();
+});
+aggiornaPulsanteNote();
+
 // Legge il file scelto dall'input e lo passa a importaDaJson
 function importaDaInputFile(file) {
   if (!file) return;

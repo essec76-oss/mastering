@@ -123,6 +123,21 @@
   <button class="btn" id="btnEsporta" title="Scarica la strategia corrente come file JSON (backup o spostamento su altro PC)">Esporta file</button>
   <button class="btn" id="btnImporta" title="Carica una strategia da file JSON esportato in precedenza">Importa file</button>
   <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
+  <button class="btn btn-note" id="btnNote" title="Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia">Note</button>
+</div>
+<!-- Modale note della strategia -->
+<div class="modal-overlay" id="modalNoteOverlay" style="display:none;" aria-hidden="true">
+  <div class="modal-strategie note-dialog" role="dialog" aria-modal="true" aria-labelledby="modalNoteTitolo">
+    <div class="modal-header">
+      <h3 id="modalNoteTitolo">Note</h3>
+      <p class="modal-sub">Appunti liberi sulla strategia: profitto, margine, motivi dell'ingresso, cosa controllare. Si salvano con la strategia («Salva in cloud» o «Esporta file») e si ritrovano quando la riapri.</p>
+    </div>
+    <textarea id="noteTesto" class="note-testo" rows="14" placeholder="Scrivi qui le tue note…" spellcheck="true"></textarea>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="noteAnnulla">Annulla</button>
+      <button type="button" class="btn primary" id="noteSalva">Salva note</button>
+    </div>
+  </div>
 </div>
 <!-- Modale scelta strategia salvata -->
 <div class="modal-overlay" id="modalStrategieOverlay" style="display:none;" aria-hidden="true">

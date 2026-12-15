@@ -30,6 +30,8 @@ function raccogliDati() {
     tipoMES: el('tipoMES').value,
     attiva: stato.attiva,
     schede: stato.schede,
+    // Appunti della strategia (pulsante «Note»)
+    note: stato.note || '',
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -91,6 +93,9 @@ function applicaDati(dati) {
       el('dataAnalisiIniziale').value = dati.dataAnalisiIniziale;
     }
     if (typeof dati.dataAnalisi === 'string' && dati.dataAnalisi) el('dataAnalisi').value = dati.dataAnalisi;
+    // Note: ogni strategia ha le sue (assenti nei salvataggi vecchi = nessuna nota)
+    stato.note = (typeof dati.note === 'string') ? dati.note : '';
+    if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
     if (Array.isArray(dati.schede) && dati.schede.length) {
@@ -696,6 +701,8 @@ function reset(senzaConferma) {
   el('cash').value = 0;
   stato.cash = 0;
   aggiornaStileCash();
+  stato.note = '';
+  if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;
   el('dataAnalisi').value = oggi;
