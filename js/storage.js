@@ -437,7 +437,8 @@ async function renderListaSalvate(filtro) {
 // ============================================================
 // CALENDARIO — fotografia della scheda aperta alla data di analisi impostata:
 // dati di ingresso (data, S, Vol ATM, margine, opzioni) e risultati calcolati
-// (P&L a scadenza allo spot = profitto ipotetico, POP, BE, distanza in σ, delta, theta).
+// (max profitto e max perdita a scadenza, P&L a scadenza allo spot, POP, BE,
+// distanza in σ, delta, theta).
 // Usata da fotografiaSchedaDaDati per le righe del calendario.
 // ============================================================
 function fotografiaCalendario(nome) {
@@ -456,7 +457,8 @@ function fotografiaCalendario(nome) {
     nome: nome || '',   // strategia a cui appartiene la fotografia
     data, dataInizio: (el('dataAnalisiIniziale') && el('dataAnalisiIniziale').value) || '',
     spot, volAtm: num('volAtm'), margine: num('margineInput'), scadenza, dte,
-    pnlScadenza: null, pop: null, be: [], sigma: null, beSigma: null, delta: null, theta: null,
+    pnlScadenza: null, maxProfitto: null, maxPerdita: null,
+    pop: null, be: [], sigma: null, beSigma: null, delta: null, theta: null,
     scheda: scheda.nome || '',
     opzioni: opz.map(o => ({
       strumento: o.strumento, pos: o.pos, tipo: o.tipo, qta: o.qta, strike: o.strike,
@@ -470,6 +472,9 @@ function fotografiaCalendario(nome) {
     const p = calcolaPOP(scheda, spot, f.be, rc, scan.minS, scan.maxS);
     f.pop = p ? fin(p.total) : null;
     f.pnlScadenza = fin(pnlCombinatoAt(scheda, spot, 'expiry', rc));
+    // Estremi del payoff a scadenza (Infinity / -Infinity = illimitati)
+    const an = analisiPayoffScadenza(scheda, spot, rc);
+    if (an) { f.maxProfitto = an.maxProfitto; f.maxPerdita = an.maxPerdita; }
     const sb = sigmaBandsAt(spot, rc);
     if (sb && sb.s1 > 0) {
       f.sigma = sb.s1;

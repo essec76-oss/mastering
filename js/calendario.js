@@ -5,7 +5,8 @@
 //   «Iniziale» = Matrice alla data iniziale della strategia
 //   ultima comparazione (se esiste) = ultima scheda alla data di oggi
 // Totali per mese e generale sulla riga più recente.
-// Profitto ipotetico = P&L a scadenza allo spot della scheda.
+// Max profitto / max perdita = estremi del P&L a scadenza (analisiPayoffScadenza);
+// ROE e PmG sul max profitto.
 // ============================================================
 
 // Conto mostrato nel calendario: 'reale' | 'demo' | 'nc'
@@ -42,7 +43,22 @@ function _calGiorni(daIso, aIso) {
 function _calEsc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function _calClasse(v) { v = _calNum(v); return v === null || v === 0 ? '' : (v > 0 ? 'pos' : 'neg'); }
+function _calClasse(v) {
+  if (v === Infinity) return 'pos';
+  if (v === -Infinity) return 'neg';
+  v = _calNum(v); return v === null || v === 0 ? '' : (v > 0 ? 'pos' : 'neg');
+}
+// Max profitto / max perdita: illimitati o assenti
+function _calMaxProf(v) {
+  if (v === Infinity) return 'illimitato';
+  v = _calNum(v);
+  return v === null ? '—' : (v > 0.005 ? _calSoldi(v, true) : 'nessuno');
+}
+function _calMaxPerd(v) {
+  if (v === -Infinity) return 'illimitata';
+  v = _calNum(v);
+  return v === null ? '—' : (v < -0.005 ? _calSoldi(v, true) : 'nessuna');
+}
 
 // Descrizione delle gambe: «SELL CALL 1200 ×1»
 function _calGambe(f) {
@@ -58,21 +74,26 @@ function _calTicker(f) {
 // Valori di una riga. f = fotografia della scheda (data = data di analisi usata);
 // inizio = data iniziale della strategia: giorni totali per il PmG
 function _calValori(f, inizio) {
-  const pnl = _calNum(f.pnlScadenza);
+  // Profitto ipotetico = max profitto a scadenza (Infinity se illimitato)
+  const maxProf = f.maxProfitto === Infinity ? Infinity : _calNum(f.maxProfitto);
+  const maxPerd = f.maxPerdita === -Infinity ? -Infinity : _calNum(f.maxPerdita);
+  const prof = (maxProf !== null && isFinite(maxProf)) ? maxProf : null;   // per ROE / PmG / totali
   const marg = _calNum(f.margine);
   const giorniTot = _calGiorni(inizio, f.scadenza);
   return {
     data: f.data, prezziDel: f.prezziDel || '', scheda: f.scheda || '', gambe: _calGambe(f),
     spot: f.spot, volAtm: f.volAtm, scadenza: f.scadenza, dte: _calGiorni(f.data, f.scadenza),
-    pnl, pop: f.pop, be: Array.isArray(f.be) ? f.be : [], beSigma: f.beSigma, delta: f.delta,
+    maxProf, maxPerd, prof,
+    pop: f.pop, be: Array.isArray(f.be) ? f.be : [], beSigma: f.beSigma, delta: f.delta,
     margine: marg,
-    roe: (pnl !== null && marg) ? pnl / marg : null,
-    pmg: (pnl !== null && giorniTot > 0) ? pnl / giorniTot : null
+    roe: (prof !== null && marg) ? prof / marg : null,
+    pmg: (prof !== null && giorniTot > 0) ? prof / giorniTot : null
   };
 }
 
 // tipo = 'iniziale' (Matrice alla data iniziale) | 'ultima' (ultima comparazione a oggi)
-function _calRiga(nome, tipo, v, ticker) {
+// sola = strategia senza comparazioni: la riga iniziale è anche quella attuale
+function _calRiga(nome, tipo, v, ticker, sola) {
   const primo = tipo === 'iniziale';
   // Ultima comparazione: calcolata a oggi; se i prezzi sono di un altro giorno lo si indica
   const prezzi = (!primo && v.prezziDel && v.prezziDel !== v.data)
@@ -82,7 +103,7 @@ function _calRiga(nome, tipo, v, ticker) {
   const be = v.be.length ? v.be.map(_calPrezzo).join(' / ') : '—';
   const sig = _calNum(v.beSigma);
   const etichetta = primo ? 'Iniziale' : (v.scheda || 'Ultima comparazione');
-  return `<tr class="cal-riga cal-${tipo}" data-nome="${_calEsc(nome)}" title="Apri «${_calEsc(nome)}» in Mastering">` +
+  return `<tr class="cal-riga cal-${tipo}${sola ? ' cal-sola' : ''}" data-nome="${_calEsc(nome)}" title="Apri «${_calEsc(nome)}» in Mastering">` +
     `<td class="cal-nome">${primo ? '<strong>' + _calEsc(nome) + '</strong>' + (ticker ? ' <span class="cal-ticker">' + _calEsc(ticker) + '</span>' : '') : ''}</td>` +
     `<td class="cal-gambe">${_calEsc(v.gambe)}</td>` +
     `<td class="cal-tipo">${_calEsc(etichetta)}</td>` +
@@ -91,7 +112,8 @@ function _calRiga(nome, tipo, v, ticker) {
     `<td class="num">${_calNum(v.volAtm) === null ? '—' : v.volAtm + '%'}</td>` +
     `<td>${_calData(v.scadenza)}</td>` +
     `<td class="num">${v.dte === null ? '—' : v.dte}</td>` +
-    `<td class="num ${_calClasse(v.pnl)}">${_calSoldi(v.pnl, true)}</td>` +
+    `<td class="num ${_calClasse(v.maxProf)}">${_calMaxProf(v.maxProf)}</td>` +
+    `<td class="num ${_calClasse(v.maxPerd)}">${_calMaxPerd(v.maxPerd)}</td>` +
     `<td class="num">${_calPct(v.pop, 2)}</td>` +
     `<td class="num">${be}</td>` +
     `<td class="num">${sig === null ? '—' : (sig > 0 ? '+' : '') + sig.toFixed(2) + 'σ'}</td>` +
@@ -104,20 +126,28 @@ function _calRiga(nome, tipo, v, ticker) {
 
 // Riquadro dei totali (mese o generale)
 function _calTotali(ops, etichetta) {
-  let pnl = 0, marg = 0, pmg = 0, nPnl = 0;
+  let prof = 0, nProf = 0, perd = 0, nPerd = 0, marg = 0, pmg = 0;
+  let profInf = false, perdInf = false;
   // Totali sulla riga più recente (ultima comparazione, o la Matrice se non ce ne sono)
   ops.forEach(o => {
     const c = o.corrente;
-    if (c.pnl !== null) { pnl += c.pnl; nPnl++; }
+    if (c.maxProf === Infinity) profInf = true;
+    else if (c.prof !== null) { prof += c.prof; nProf++; }
+    if (c.maxPerd === -Infinity) perdInf = true;
+    else if (c.maxPerd !== null && c.maxPerd < 0) { perd += c.maxPerd; nPerd++; }
     if (c.margine !== null) marg += c.margine;
     if (c.pmg !== null) pmg += c.pmg;
   });
-  const roe = (nPnl && marg) ? pnl / marg : null;
+  const roe = (nProf && marg) ? prof / marg : null;
   const voce = (lab, val, cls) => `<span class="cal-tot-voce"><span class="cal-tot-lab">${lab}</span><strong class="${cls || ''}">${val}</strong></span>`;
+  // Se una strategia ha profitto o perdita illimitati, il totale lo indica accanto alla somma delle altre
+  const totProf = (nProf ? _calSoldi(prof, true) : '') + (profInf ? (nProf ? ' + ' : '') + 'illimitato' : '');
+  const totPerd = (nPerd ? _calSoldi(perd, true) : '') + (perdInf ? (nPerd ? ' + ' : '') + 'illimitata' : '');
   return `<div class="cal-totali">` +
     `<span class="cal-tot-titolo">${etichetta}</span>` +
     voce('Operazioni', String(ops.length)) +
-    voce('Profitto ipotetico', nPnl ? _calSoldi(pnl, true) : '—', _calClasse(pnl)) +
+    voce('Max profitto', totProf || '—', profInf ? 'pos' : _calClasse(prof)) +
+    voce('Max perdita', totPerd || '—', perdInf ? 'neg' : _calClasse(perd)) +
     voce('Margine', marg ? _calSoldi(marg) : '—') +
     voce('ROE', _calPct(roe), _calClasse(roe)) +
     voce('PmG', pmg ? _calSoldi(pmg, true) + '/g' : '—', _calClasse(pmg)) +
@@ -186,7 +216,7 @@ async function renderCalendario() {
   const chiavi = Object.keys(gruppi).sort((x, y) => x === 'senza' ? 1 : (y === 'senza' ? -1 : x.localeCompare(y)));
 
   const intest = '<thead><tr><th>Strategia</th><th>Operazione</th><th></th><th>Data</th><th class="num">S</th>' +
-    '<th class="num">Vol ATM</th><th>Scad.</th><th class="num">DTE</th><th class="num">Profitto ipot.</th>' +
+    '<th class="num">Vol ATM</th><th>Scad.</th><th class="num">DTE</th><th class="num">Max profitto</th><th class="num">Max perdita</th>' +
     '<th class="num">POP</th><th class="num">BE</th><th class="num">BE σ</th><th class="num">Delta</th>' +
     '<th class="num">Margine</th><th class="num">ROE</th><th class="num">PmG</th></tr></thead>';
 
@@ -196,7 +226,7 @@ async function renderCalendario() {
     const titolo = k === 'senza' ? 'Senza scadenza' : CAL_MESI[parseInt(k.slice(5, 7), 10) - 1] + ' ' + k.slice(0, 4);
     html += '<section class="cal-mese">' + _calTotali(lista, titolo) +
       '<div class="cal-tabella-box"><table class="cal-tabella">' + intest + '<tbody>' +
-      lista.map(o => _calRiga(o.nome, 'iniziale', o.iniziale, o.ticker) +
+      lista.map(o => _calRiga(o.nome, 'iniziale', o.iniziale, o.ticker, !o.ultima) +
                      (o.ultima ? _calRiga(o.nome, 'ultima', o.ultima, o.ticker) : '')).join('') +
       '</tbody></table></div></section>';
   });

@@ -132,7 +132,7 @@
     <div class="cal-testa">
       <div>
         <h3 id="calTitolo">Calendario operazioni</h3>
-        <p class="modal-sub">Strategie salvate con «Mostra nel calendario», nel mese di scadenza. Righe: «Iniziale» = Matrice alla data iniziale; sotto, l'ultima comparazione calcolata alla data di oggi (se esiste). Profitto ipotetico = P&amp;L a scadenza allo spot. Clic su una riga per aprirla.</p>
+        <p class="modal-sub">Strategie salvate con «Mostra nel calendario», nel mese di scadenza. Righe: «Iniziale» = Matrice alla data iniziale; sotto, l'ultima comparazione calcolata alla data di oggi (se esiste). Max profitto e max perdita = estremi del P&amp;L a scadenza; ROE e PmG sul max profitto. Clic su una riga per aprirla.</p>
       </div>
       <button type="button" class="btn" id="calChiudi" title="Chiudi (Esc)">Chiudi</button>
     </div>
@@ -735,6 +735,17 @@
               <tr><th scope="row">Movimento atteso ±1σ</th><td id="rgMov">—</td></tr>
               <tr><th scope="row">P&amp;L a scadenza a −1σ</th><td id="rgPnlGiu">—</td></tr>
               <tr><th scope="row">P&amp;L a scadenza a +1σ</th><td id="rgPnlSu">—</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="rg-card">
+          <div class="rg-card-head"><h3>Payoff a scadenza</h3><span class="rg-card-nota">sotto e sopra lo spot</span></div>
+          <table class="rg-tab rg-tab-2" title="Estremi del P&L a scadenza per i prezzi a sinistra dello spot (sotto) e a destra (sopra). Picchi: massimi stretti della curva (punta di butterfly, straddle, calendar); i tratti piatti, come il massimo di un vertical, non sono picchi.">
+            <thead><tr><th scope="col"></th><th scope="col">← Sinistra</th><th scope="col">Destra →</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Max profitto</th><td id="rgMaxProfSx">—</td><td id="rgMaxProfDx">—</td></tr>
+              <tr><th scope="row">Max perdita</th><td id="rgMaxPerdSx">—</td><td id="rgMaxPerdDx">—</td></tr>
+              <tr><th scope="row">Picchi di P&amp;L</th><td id="rgPicchi" colspan="2">—</td></tr>
             </tbody>
           </table>
         </section>

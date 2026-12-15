@@ -1491,6 +1491,10 @@ body.cal-aperto { overflow: hidden; }
 .cal-riga.cal-iniziale td { border-top: 1px solid var(--border, #2a2f3a); color: var(--muted, #8b93a7); }
 .cal-riga.cal-iniziale td.cal-nome, .cal-riga.cal-iniziale td.cal-gambe { color: var(--text, #e6e8ee); }
 .cal-riga.cal-ultima td { font-weight: 600; }
+/* Strategia senza comparazioni: la riga iniziale è quella attuale, colori pieni */
+.cal-riga.cal-iniziale.cal-sola td { color: var(--text, #e6e8ee); }
+.cal-riga.cal-iniziale.cal-sola td.pos { color: var(--green, #2ecc71); }
+.cal-riga.cal-iniziale.cal-sola td.neg { color: var(--red, #e74c3c); }
 .cal-riga:hover td { background: rgba(79, 140, 255, 0.08); }
 .cal-tipo { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
 .cal-ticker {
