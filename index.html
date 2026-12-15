@@ -123,7 +123,22 @@
   <button class="btn" id="btnEsporta" title="Scarica la strategia corrente come file JSON (backup o spostamento su altro PC)">Esporta file</button>
   <button class="btn" id="btnImporta" title="Carica una strategia da file JSON esportato in precedenza">Importa file</button>
   <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
+  <button class="btn btn-calendario" id="btnCalendario" title="Calendario delle operazioni: le strategie salvate con «Mostra nel calendario», per mese di scadenza, con i totali">Calendario</button>
   <button class="btn btn-note" id="btnNote" title="Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia">Note</button>
+</div>
+<!-- Calendario delle operazioni (pannello a tutta pagina, js/calendario.js) -->
+<div class="modal-overlay cal-overlay" id="calendarioOverlay" style="display:none;" aria-hidden="true">
+  <div class="cal-pannello" role="dialog" aria-modal="true" aria-labelledby="calTitolo">
+    <div class="cal-testa">
+      <div>
+        <h3 id="calTitolo">Calendario operazioni</h3>
+        <p class="modal-sub">Strategie salvate con «Mostra nel calendario», nel mese di scadenza. Righe: «Iniziale» = Matrice alla data iniziale; sotto, l'ultima comparazione calcolata alla data di oggi (se esiste). Max profitto e max perdita = estremi del P&amp;L a scadenza; ROE e PmG sul max profitto. Clic su una riga per aprirla.</p>
+      </div>
+      <button type="button" class="btn" id="calChiudi" title="Chiudi (Esc)">Chiudi</button>
+    </div>
+    <div class="conto-tabs" id="calTabs" role="tablist" aria-label="Conto"></div>
+    <div class="cal-corpo" id="calCorpo"></div>
+  </div>
 </div>
 <!-- Modale scelta del conto al salvataggio (Reale / Demo) -->
 <div class="modal-overlay" id="modalContoOverlay" style="display:none;" aria-hidden="true">
@@ -131,6 +146,9 @@
     <div class="modal-header">
       <h3 id="modalContoTitolo">Salva in cloud</h3>
       <p class="modal-sub" id="modalContoSub">In quale conto va questa strategia?</p>
+    </div>
+    <div class="cal-opzioni">
+      <label class="cal-check"><input type="checkbox" id="salvaCalendario"> Mostra nel calendario</label>      <p class="cal-info" id="salvaAperturaInfo"></p>
     </div>
     <div class="conto-scelta" id="modalContoScelta">
       <button type="button" class="conto-opzione conto-opzione-reale" data-conto="reale">Reale</button>
@@ -720,6 +738,17 @@
             </tbody>
           </table>
         </section>
+        <section class="rg-card">
+          <div class="rg-card-head"><h3>Payoff a scadenza</h3><span class="rg-card-nota">sotto e sopra lo spot</span></div>
+          <table class="rg-tab rg-tab-2" title="Estremi del P&L a scadenza per i prezzi a sinistra dello spot (sotto) e a destra (sopra). Picchi: massimi stretti della curva (punta di butterfly, straddle, calendar); i tratti piatti, come il massimo di un vertical, non sono picchi.">
+            <thead><tr><th scope="col"></th><th scope="col">← Sinistra</th><th scope="col">Destra →</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Max profitto</th><td id="rgMaxProfSx">—</td><td id="rgMaxProfDx">—</td></tr>
+              <tr><th scope="row">Max perdita</th><td id="rgMaxPerdSx">—</td><td id="rgMaxPerdDx">—</td></tr>
+              <tr><th scope="row">Picchi di P&amp;L</th><td id="rgPicchi" colspan="2">—</td></tr>
+            </tbody>
+          </table>
+        </section>
       </div>
     </div>
   </div>
@@ -811,6 +840,7 @@
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/calendario.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),

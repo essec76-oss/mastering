@@ -580,6 +580,84 @@ let rotellaZoomAttiva = false;
     return xs.map(S => ({ S, pnlExpiry: pnlCombinatoAt(scheda, S, 'expiry', rc) }));
   }
 
+  // ============================================================
+  // ESTREMI DEL PAYOFF A SCADENZA (riepilogo «Payoff a scadenza» e calendario)
+  // Per i prezzi a sinistra dello spot (sotto) e a destra (sopra): massimo
+  // profitto e massima perdita del P&L a scadenza. A destra possono essere
+  // illimitati: lo si vede dalla pendenza della curva oltre l'ultimo strike.
+  // A sinistra il prezzo si ferma a zero, quindi sono sempre finiti.
+  // Picchi = massimi locali stretti (punta di butterfly, straddle, calendar…);
+  // i tratti piatti (es. il massimo di un vertical) non sono picchi.
+  // ============================================================
+  function analisiPayoffScadenza(scheda, spot, rc) {
+    if (!scheda || !(spot > 0)) return null;
+    const pnl = S => pnlCombinatoAt(scheda, S, 'expiry', rc);
+    const ancore = collectStructureAnchors(spot, scheda).filter(a => isFinite(a) && a > 0);
+    const sMin = Math.max(1e-6, spot * 1e-4);           // prezzo vicino a zero
+    const sMax = Math.max(spot, ...ancore) * 3;
+    const N = 800;
+    const punti = new Set([sMin, spot, sMax]);
+    for (let i = 0; i <= N; i++) punti.add(sMin + (sMax - sMin) * i / N);
+    ancore.forEach(a => { if (a >= sMin && a <= sMax) punti.add(a); });  // strike e prezzi medi esatti
+    const S = [...punti].sort((a, b) => a - b);
+    const P = S.map(pnl);
+    const finiti = P.filter(v => isFinite(v));
+    if (!finiti.length) return null;
+    const scala = Math.max(1, ...finiti.map(Math.abs));
+    const tol = scala * 1e-7;
+
+    // Coda destra: la curva oltre sMax sale (profitto illimitato) o scende (perdita illimitata)
+    const pUltimo = P[P.length - 1], pLontano = pnl(sMax * 2);
+    const coda = (isFinite(pUltimo) && isFinite(pLontano)) ? pLontano - pUltimo : 0;
+    const soglia = scala * 1e-6 + 0.005;
+    const profIllimitato = coda > soglia, perdIllimitata = coda < -soglia;
+
+    const estremi = dentro => {
+      let max = -Infinity, min = Infinity;
+      S.forEach((s, i) => {
+        if (!dentro(s) || !isFinite(P[i])) return;
+        if (P[i] > max) max = P[i];
+        if (P[i] < min) min = P[i];
+      });
+      return { max, min };
+    };
+    const sx = estremi(s => s <= spot);
+    const dx = estremi(s => s >= spot);
+    if (profIllimitato) dx.max = Infinity;
+    if (perdIllimitata) dx.min = -Infinity;
+
+    // Picchi: tratti (anche di un solo punto) più alti di entrambi i vicini e
+    // stretti; poi rifinitura fine attorno al punto più alto
+    const tratti = [];
+    S.forEach((s, i) => {
+      if (!isFinite(P[i])) return;
+      const ult = tratti[tratti.length - 1];
+      if (ult && Math.abs(P[i] - ult.v) <= tol) ult.fine = i;
+      else tratti.push({ inizio: i, fine: i, v: P[i] });
+    });
+    const picchi = [];
+    for (let k = 1; k < tratti.length - 1; k++) {
+      const a = tratti[k - 1], b = tratti[k], c = tratti[k + 1];
+      if (!(b.v > a.v + tol && b.v > c.v + tol)) continue;
+      if (S[b.fine] - S[b.inizio] > spot * 0.002) continue;       // tratto piatto, non punta
+      const lo = S[Math.max(0, b.inizio - 1)], hi = S[Math.min(S.length - 1, b.fine + 1)];
+      let sBest = S[b.inizio], vBest = b.v;
+      for (let j = 0; j <= 60; j++) {
+        const s = lo + (hi - lo) * j / 60, v = pnl(s);
+        if (isFinite(v) && v > vBest) { vBest = v; sBest = s; }
+      }
+      picchi.push({ S: sBest, pnl: vBest });
+    }
+
+    return {
+      sx: { maxProfitto: sx.max, maxPerdita: sx.min },
+      dx: { maxProfitto: dx.max, maxPerdita: dx.min },
+      maxProfitto: Math.max(sx.max, dx.max),
+      maxPerdita: Math.min(sx.min, dx.min),
+      picchi
+    };
+  }
+
   function findBreakevensRobust(scheda, spot, minS, maxS, rc) {
     let lo = Math.max(0.01, Math.min(minS, spot * 0.55));
     let hi = Math.max(maxS, spot * 1.45);
@@ -719,7 +797,8 @@ let rotellaZoomAttiva = false;
 
     if (!(spot > 0)) {
       ['rgDelta', 'rgDeltaL', 'rgGamma', 'rgGammaL', 'rgVega', 'rgVegaL', 'rgTheta', 'rgThetaL',
-       'rgVanna', 'rgCharm', 'rgSpot', 'rgVol', 'rgDte', 'rgMov', 'rgPnlGiu', 'rgPnlSu'].forEach(id => set(id, '—', 0));
+       'rgVanna', 'rgCharm', 'rgSpot', 'rgVol', 'rgDte', 'rgMov', 'rgPnlGiu', 'rgPnlSu',
+       'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
       if (mappa) mappa.innerHTML = '';
       if (nota) nota.textContent = 'distanze dallo spot';
       return;
@@ -756,6 +835,23 @@ let rotellaZoomAttiva = false;
       }
     }
     set('rgDte', dteTxt, 0);
+
+    // Payoff a scadenza: max profitto / max perdita a sinistra e a destra, picchi
+    const an = analisiPayoffScadenza(scheda, spot, rc);
+    const eps = 0.005;
+    const txtProf = v => v === Infinity ? 'illimitato' : (!isFinite(v) ? '—' : (v > eps ? conSegno(v, 2) : 'nessuno'));
+    const txtPerd = v => v === -Infinity ? 'illimitata' : (!isFinite(v) ? '—' : (v < -eps ? conSegno(v, 2) : 'nessuna'));
+    if (an) {
+      set('rgMaxProfSx', txtProf(an.sx.maxProfitto), an.sx.maxProfitto > eps ? 1 : 0);
+      set('rgMaxProfDx', txtProf(an.dx.maxProfitto), an.dx.maxProfitto > eps ? 1 : 0);
+      set('rgMaxPerdSx', txtPerd(an.sx.maxPerdita), an.sx.maxPerdita < -eps ? -1 : 0);
+      set('rgMaxPerdDx', txtPerd(an.dx.maxPerdita), an.dx.maxPerdita < -eps ? -1 : 0);
+      set('rgPicchi', an.picchi.length
+        ? an.picchi.slice(0, 4).map(p => formatPrezzo(p.S) + ' → ' + conSegno(p.pnl, 2)).join(' · ')
+        : 'nessuno', 0);
+    } else {
+      ['rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
+    }
 
     const sb = sigmaBandsAt(spot, rc);
     const mov = el('rgMov');
