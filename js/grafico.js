@@ -1262,13 +1262,21 @@ let rotellaZoomAttiva = false;
           const curva = !!(sc.dvStrike || sc.giorni > 0);
           let sPrezzo = null;
           if (sc.dPrezzo) {
-            const s2 = sc.unitaPrezzo === 'pt' ? spot + sc.dPrezzo : spot * (1 + sc.dPrezzo / 100);
+            // Nuovo prezzo: spot × (1 + %) + punti (anche con più scenari sommati)
+            const s2 = window.spotScenarioDati ? window.spotScenarioDati(sc, spot) : spot;
             if (s2 > 0) sPrezzo = s2;
           }
           // Curva POP dello scenario (vol storica: la VI non la tocca): cambia con lo
           // scostamento temporale e con il movimento di prezzo (la S parte dal nuovo prezzo)
           const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo);
-          const popSc = calcolaPOP(corrente.scheda, sPrezzo || spot, breakevens, corrente.rc);
+          // POP dello scenario: con tempo o VI cambiano anche i breakeven (es. calendar),
+          // ricalcolati come nel riepilogo
+          let besSc = breakevens;
+          if (curva) {
+            const scanSc = scanRangeForBE(sPrezzo || spot);
+            besSc = findBreakevensRobust(corrente.scheda, sPrezzo || spot, scanSc.minS, scanSc.maxS, corrente.rc);
+          }
+          const popSc = calcolaPOP(corrente.scheda, sPrezzo || spot, besSc, corrente.rc);
           return {
             nome: sc.nome, dash: sc.dash, sPrezzo,
             pnl: (curva && pnlScenari) ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,

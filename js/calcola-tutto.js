@@ -117,7 +117,7 @@ function aggiornaAvvisoScenarioDati() {
     ? ' · spot ' + formatPrezzo(spot) + ' → ' + formatPrezzo(spotSc)
     : '';
   box.textContent = 'Dati calcolati con lo scenario: ' + sd.nomi.join(' + ') + prezzo +
-    '. Il grafico mostra l\'originale (linee continue) e lo scenario (tratteggiate).';
+    '. Il grafico mostra l\'originale (linea continua) e lo scenario (linea tratteggiata).';
   box.hidden = false;
 }
 
