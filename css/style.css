@@ -1379,6 +1379,20 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
   color: inherit;
 }
 .salvati-bar select { max-width: 220px; }
+/* Dati calcolati con lo scenario: avviso giallo sopra il riepilogo e bordo giallo */
+.rg-scenario-dati {
+  margin: 0 0 10px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #f1c40f;
+  background: rgba(241, 196, 15, 0.12);
+  color: #f1c40f;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rg-scenario-dati[hidden] { display: none; }
+body.dati-scenario .riepilogo .rg-layout { box-shadow: 0 0 0 1px rgba(241, 196, 15, 0.55); }
+
 /* Conto della strategia: etichetta REALE (verde) / DEMO (ambra) accanto al titolo
    e bordo del nome nello stesso colore */
 body.conto-reale #nomeStrategia { border-color: #2ecc71; }

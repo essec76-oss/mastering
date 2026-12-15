@@ -346,7 +346,9 @@
     if (!opz.scadenza) return null;
     const scad = parseDataLocal(opz.scadenza);
     if (!scad) return null;
-    return Math.round((scad - dataAnalisiDate()) / 86400000);
+    // Scenario con scostamento temporale (dati dello scenario): giorni in meno
+    const avanti = (scenarioWhatIf && scenarioWhatIf.giorni > 0) ? scenarioWhatIf.giorni : 0;
+    return Math.round((scad - dataAnalisiDate()) / 86400000) - avanti;
   }
 
   // NOTA: La funzione spotOpzione è definita in opzioni.js (che viene caricato dopo).
