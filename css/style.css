@@ -1399,6 +1399,11 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
 .badge-conto[hidden] { display: none; }
 /* Finestra di salvataggio: scelta del conto */
 .conto-dialog { width: min(420px, 94vw); }
+/* Casella «Mostra nel calendario» e riga sull'apertura registrata */
+.cal-opzioni { padding: 14px 20px 0; }
+.cal-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cal-check input { width: 16px; height: 16px; accent-color: var(--accent, #4f8cff); }
+.cal-info { margin: 6px 0 0; font-size: 12px; color: var(--muted, #8b93a7); }
 .conto-scelta {
   display: flex;
   gap: 12px;

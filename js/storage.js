@@ -34,6 +34,9 @@ function raccogliDati() {
     note: stato.note || '',
     // Conto della strategia: 'reale' | 'demo' ('' = non ancora scelto)
     conto: stato.conto || '',
+    // Calendario: visibilità e fotografia d'apertura (vedi fotografiaCalendario)
+    calendario: !!stato.calendario,
+    apertura: stato.apertura || null,
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -101,6 +104,9 @@ function applicaDati(dati) {
     // Conto Reale/Demo: i salvataggi precedenti non lo hanno (= da classificare)
     stato.conto = (dati.conto === 'reale' || dati.conto === 'demo') ? dati.conto : '';
     if (typeof aggiornaConto === 'function') aggiornaConto();
+    // Calendario: assente nei salvataggi precedenti = non visibile, nessuna apertura
+    stato.calendario = dati.calendario === true;
+    stato.apertura = (dati.apertura && typeof dati.apertura === 'object') ? dati.apertura : null;
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
     if (Array.isArray(dati.schede) && dati.schede.length) {
@@ -430,8 +436,59 @@ async function renderListaSalvate(filtro) {
   }
 }
 
+// ============================================================
+// CALENDARIO — fotografia della strategia (scheda aperta) in questo momento.
+// Salvata come «apertura» (una volta sola) e come «ultimo» (a ogni salvataggio):
+// dati di ingresso (data, S, Vol ATM, margine, opzioni) e risultati già calcolati
+// (P&L a scadenza allo spot = profitto ipotetico, POP, BE, distanza in σ, delta, theta).
+// ============================================================
+function fotografiaCalendario() {
+  const scheda = schedaAttiva();
+  const rc = calcolaTutteLeColonne(scheda);
+  const num = id => { const v = parseFloat(el(id) && el(id).value); return isFinite(v) ? v : null; };
+  const fin = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  const spot = num('prezzoSpot');
+  const data = (el('dataAnalisi') && el('dataAnalisi').value) || dataOggiIso();
+  const opz = (scheda.opzioni || []).filter(o => o.attivo !== false && (parseFloat(o.qta) || 0) > 0);
+  // Scadenza: la più lontana tra le opzioni aperte (sulle commodities ce n'è una sola)
+  const scadenze = opz.filter(o => o.stato !== 'CHIUSA').map(o => o.scadenza).filter(Boolean).sort();
+  const scadenza = scadenze.length ? scadenze[scadenze.length - 1] : '';
+  const dte = scadenza ? Math.round((Date.parse(scadenza) - Date.parse(data)) / 86400000) : null;
+  const f = {
+    data, dataInizio: (el('dataAnalisiIniziale') && el('dataAnalisiIniziale').value) || '',
+    spot, volAtm: num('volAtm'), margine: num('margineInput'), scadenza, dte,
+    pnlScadenza: null, pop: null, be: [], sigma: null, beSigma: null, delta: null, theta: null,
+    scheda: scheda.nome || '',
+    opzioni: opz.map(o => ({
+      strumento: o.strumento, pos: o.pos, tipo: o.tipo, qta: o.qta, strike: o.strike,
+      premio: o.premio, vol: o.vol, scadenza: o.scadenza, stato: o.stato, rlzd: o.rlzd
+    }))
+  };
+  if (!(spot > 0)) return f;
+  try {
+    const scan = scanRangeForBE(spot);
+    f.be = (findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, rc) || []).filter(b => isFinite(b));
+    const p = calcolaPOP(scheda, spot, f.be, rc, scan.minS, scan.maxS);
+    f.pop = p ? fin(p.total) : null;
+    f.pnlScadenza = fin(pnlCombinatoAt(scheda, spot, 'expiry', rc));
+    const sb = sigmaBandsAt(spot, rc);
+    if (sb && sb.s1 > 0) {
+      f.sigma = sb.s1;
+      // Distanza in σ del breakeven più vicino allo spot (con segno)
+      if (f.be.length) {
+        const vicino = f.be.reduce((a, b) => Math.abs(b - spot) < Math.abs(a - spot) ? b : a);
+        f.beSigma = (vicino - spot) / sb.s1;
+      }
+    }
+    const g = grecheTotaliAt(scheda, spot, rc);
+    if (g) { f.delta = fin(g.delta); f.theta = fin(g.theta); }
+  } catch (e) { /* fotografia parziale: restano i dati di ingresso */ }
+  return f;
+}
+
 // conto: 'reale' | 'demo' scelto nella finestra di salvataggio; assente = apre la finestra
-async function salvaConNome(nome, conto) {
+// inCalendario: casella «Mostra nel calendario» della finestra (assente = invariato)
+async function salvaConNome(nome, conto, inCalendario) {
   if (!stato.modalita) {
     mostraStatus('Scegli prima un asset (azioni / indici / commodities)', true);
     if (el('modalitaGlobale')) el('modalitaGlobale').focus();
@@ -446,8 +503,6 @@ async function salvaConNome(nome, conto) {
     return;
   }
   const nomeConto = conto === 'demo' ? 'Demo' : 'Reale';
-  const dati = raccogliDati();
-  dati.conto = conto;
   const salvatoIl = new Date().toISOString();
 
   const map = leggiSalvatiLocal();
@@ -466,8 +521,15 @@ async function salvaConNome(nome, conto) {
   }
   // Confermato: la strategia aperta passa al conto scelto (etichetta REALE / DEMO)
   stato.conto = conto;
+  // Calendario: la fotografia d'apertura si registra una sola volta, al primo
+  // salvataggio con «Mostra nel calendario» spuntata; poi resta ferma
+  if (inCalendario !== undefined) stato.calendario = !!inCalendario;
+  if (stato.calendario && !stato.apertura) stato.apertura = fotografiaCalendario();
   if (typeof aggiornaConto === 'function') aggiornaConto();
   autosalva();
+  const dati = raccogliDati();
+  // Fotografia «oggi»: i dati al momento di questo salvataggio
+  if (stato.calendario) dati.ultimo = fotografiaCalendario();
 
   map[nome] = { salvatoIl: salvatoIl, dati: dati };
   try { scriviSalvatiLocal(map); }
@@ -756,6 +818,8 @@ function reset(senzaConferma) {
   if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
   stato.conto = '';
   if (typeof aggiornaConto === 'function') aggiornaConto();
+  stato.calendario = false;
+  stato.apertura = null;
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;
   el('dataAnalisi').value = oggi;
