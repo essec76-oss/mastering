@@ -442,7 +442,7 @@ async function renderListaSalvate(filtro) {
 // dati di ingresso (data, S, Vol ATM, margine, opzioni) e risultati già calcolati
 // (P&L a scadenza allo spot = profitto ipotetico, POP, BE, distanza in σ, delta, theta).
 // ============================================================
-function fotografiaCalendario() {
+function fotografiaCalendario(nome) {
   const scheda = schedaAttiva();
   const rc = calcolaTutteLeColonne(scheda);
   const num = id => { const v = parseFloat(el(id) && el(id).value); return isFinite(v) ? v : null; };
@@ -455,6 +455,7 @@ function fotografiaCalendario() {
   const scadenza = scadenze.length ? scadenze[scadenze.length - 1] : '';
   const dte = scadenza ? Math.round((Date.parse(scadenza) - Date.parse(data)) / 86400000) : null;
   const f = {
+    nome: nome || '',   // strategia a cui appartiene la fotografia
     data, dataInizio: (el('dataAnalisiIniziale') && el('dataAnalisiIniziale').value) || '',
     spot, volAtm: num('volAtm'), margine: num('margineInput'), scadenza, dte,
     pnlScadenza: null, pop: null, be: [], sigma: null, beSigma: null, delta: null, theta: null,
@@ -507,12 +508,16 @@ async function salvaConNome(nome, conto, inCalendario) {
 
   const map = leggiSalvatiLocal();
   const esisteLocale = !!(map[nome] && map[nome].dati);
+  // Fotografia d'apertura già registrata per QUESTO nome (il cloud ha la precedenza)
+  const _apertura = d => (d && d.apertura && typeof d.apertura === 'object') ? d.apertura : null;
+  let aperturaSalvata = esisteLocale ? _apertura(map[nome].dati) : null;
   let esisteCloud = false;
   const sb = getSupabase();
   if (sb) {
     try {
-      const { data } = await sb.from('strategie').select('nome').eq('nome', nome).maybeSingle();
+      const { data } = await sb.from('strategie').select('nome, dati').eq('nome', nome).maybeSingle();
       esisteCloud = !!(data && data.nome);
+      if (esisteCloud && _apertura(data.dati)) aperturaSalvata = _apertura(data.dati);
     } catch (e) { /* ignore */ }
   }
   if ((esisteLocale || esisteCloud) && !confirm('Esiste già una strategia "' + nome + '".\nSovrascriverla con i dati correnti?')) {
@@ -521,15 +526,18 @@ async function salvaConNome(nome, conto, inCalendario) {
   }
   // Confermato: la strategia aperta passa al conto scelto (etichetta REALE / DEMO)
   stato.conto = conto;
-  // Calendario: la fotografia d'apertura si registra una sola volta, al primo
-  // salvataggio con «Mostra nel calendario» spuntata; poi resta ferma
+  // Calendario: la fotografia d'apertura appartiene alla strategia con questo nome.
+  // Si registra una sola volta, al primo salvataggio con «Mostra nel calendario»
+  // spuntata, poi resta ferma. Salvando con un nome nuovo non si eredita quella
+  // della strategia da cui si è partiti.
   if (inCalendario !== undefined) stato.calendario = !!inCalendario;
-  if (stato.calendario && !stato.apertura) stato.apertura = fotografiaCalendario();
+  if (!aperturaSalvata && stato.apertura && stato.apertura.nome === nome) aperturaSalvata = stato.apertura;
+  stato.apertura = aperturaSalvata || (stato.calendario ? fotografiaCalendario(nome) : null);
   if (typeof aggiornaConto === 'function') aggiornaConto();
   autosalva();
   const dati = raccogliDati();
   // Fotografia «oggi»: i dati al momento di questo salvataggio
-  if (stato.calendario) dati.ultimo = fotografiaCalendario();
+  if (stato.calendario) dati.ultimo = fotografiaCalendario(nome);
 
   map[nome] = { salvatoIl: salvatoIl, dati: dati };
   try { scriviSalvatiLocal(map); }

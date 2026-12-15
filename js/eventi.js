@@ -802,7 +802,8 @@ function aggiornaInfoApertura() {
   const info = el('salvaAperturaInfo');
   if (!info) return;
   const cal = el('salvaCalendario');
-  const a = stato.apertura;
+  // Solo l'apertura di questa strategia (stesso nome), non di quella da cui si è partiti
+  const a = (stato.apertura && stato.apertura.nome === _contoNomeDaSalvare) ? stato.apertura : null;
   if (a && a.data) {
     const d = a.data.split('-').reverse().join('/');
     const parti = [];
