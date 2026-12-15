@@ -193,7 +193,7 @@
   <input type="number" lang="en-US" id="prezzoSpot" value="7700" step="0.25">
   <div class="param-group">
     <span class="label">Vol. storica %</span>
-    <input type="number" lang="en-US" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica: riferimento visivo inserito manualmente, per ora non entra nei calcoli">
+    <input type="number" lang="en-US" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica, inserita manualmente: la usa solo la curva POP del grafico (probabilità di finire sotto/sopra ogni prezzo). POP del riepilogo, curve e greche restano sulla Vol ATM.">
   </div>
   <div class="vol-stack">
     <div class="param-group">
@@ -743,6 +743,7 @@
     <label class="toggle-pill" data-tip="THETA — solo opzioni&#10;Di quanto varia il valore delle opzioni in 1 giorno, a prezzo e vol fermi (decadimento temporale, calcolato come TWS).&#10;Scala: punti di prezzo dell&#39;opzione × quantità al giorno, non in $ (per i $ moltiplica per il moltiplicatore del contratto).&#10;Positivo (opzioni vendute): il tempo lavora per te. Negativo: ti costa."><input type="checkbox" id="showGrecaTheta"> <span style="color:#a3e635">●</span> Theta</label>
     <label class="toggle-pill" data-tip="VANNA — solo opzioni&#10;Di quanto cambia il Delta se la volatilità implicita sale di 1 punto, a prezzo fermo.&#10;Scala: contratti di delta per punto di vol, stessa unità del Delta (es. −0.05 = il delta scende di 0.05 se la vol sale di 1 punto).&#10;Serve a capire come si sposta l&#39;esposizione direzionale quando la vol si muove."><input type="checkbox" id="showGrecaVanna"> <span style="color:#38bdf8">●</span> Vanna</label>
     <label class="toggle-pill" data-tip="CHARM — solo opzioni&#10;Di quanto cambia il Delta in 1 giorno, a prezzo e vol fermi.&#10;Scala: contratti di delta al giorno, stessa unità del Delta (es. +0.03 = domani il delta è più alto di 0.03 senza che il prezzo si muova).&#10;Cresce avvicinandosi alla scadenza, soprattutto vicino agli strike."><input type="checkbox" id="showGrecaCharm"> <span style="color:#f87171">●</span> Charm</label>
+    <label class="toggle-pill" data-tip="POP — curva di probabilità a S, Prob(P&gt;S)&#10;Per ogni prezzo S: la probabilità che alla scadenza più vicina il sottostante finisca sopra S (nel tooltip anche sotto = 100% − sopra). Parte dallo spot: lì vale circa 50%.&#10;Calcolata con la Vol. storica % (non con la Vol ATM) e il tempo residuo alla scadenza più vicina; solo futures: 30 giorni. Senza Vol. storica la curva non si disegna.&#10;Scala: da 0% in basso a 100% in alto. Con gli scenari accesi, la curva tratteggiata segue il tempo e il movimento di prezzo."><input type="checkbox" id="showGrecaPop"> <span style="color:#f1f5f9">●</span> POP</label>
   </div>
   <div class="chart-controls zoom-riga" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
     <span style="display:inline-flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;">

@@ -59,6 +59,10 @@ if (el('volAtm')) el('volAtm').addEventListener('input', () => {
 if (el('divYield')) el('divYield').addEventListener('input', () => {
   calcolaTutto();
 });
+// Vol storica: la usa solo la curva POP del grafico
+if (el('volStorica')) el('volStorica').addEventListener('input', () => {
+  redrawChartFromView();
+});
 if (el('cash')) el('cash').addEventListener('input', () => {
   stato.cash = parseFloat(el('cash').value) || 0;
   aggiornaStileCash();
@@ -125,7 +129,7 @@ if (el('showNowPrecedente'))    el('showNowPrecedente').addEventListener('change
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
-['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm'].forEach(id => {
+['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm','showGrecaPop'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
 });
 // Spiegazione delle greche: se il pulsante è vicino al bordo destro

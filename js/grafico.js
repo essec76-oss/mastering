@@ -160,7 +160,9 @@
     { key: 'vega',  chk: 'showGrecaVega',  label: 'Vega',  colore: '#2dd4bf' },
     { key: 'theta', chk: 'showGrecaTheta', label: 'Theta', colore: '#a3e635' },
     { key: 'vanna', chk: 'showGrecaVanna', label: 'Vanna', colore: '#38bdf8' },
-    { key: 'charm', chk: 'showGrecaCharm', label: 'Charm', colore: '#f87171' }
+    { key: 'charm', chk: 'showGrecaCharm', label: 'Charm', colore: '#f87171' },
+    // POP: non è una greca, ma sul grafico si comporta come le greche (vedi probSopraAt)
+    { key: 'pop',   chk: 'showGrecaPop',   label: 'POP',   colore: '#f1f5f9' }
   ];
 
   // Greche totali della scheda con sottostante Front = S (Back = S + basis).
@@ -225,6 +227,28 @@
       if (isFinite(charm))   tot.charm += segno * qta * charm * sc;
     });
     return tot;
+  }
+
+  // ============================================================
+  // POP SUL GRAFICO (curva a S discendente, come Prob(P>S) nel programma di riferimento):
+  // per ogni prezzo K, probabilità che alla scadenza più vicina il sottostante finisca
+  // SOPRA K (sotto = 100 − sopra). Distribuzione lognormale centrata sul prezzo di partenza,
+  // con la volatilità storica (casella «Vol. storica %»), non con la Vol ATM.
+  // Tempo: scadenza più vicina delle opzioni; solo futures: 30 giorni (come la POP del riepilogo).
+  // Drift come la POP: risk-free per le azioni, zero per i futures.
+  // Valore in percentuale (0–100), NaN se manca la vol storica o il tempo.
+  function volStoricaGrafico() {
+    return parseFloat(el('volStorica') && el('volStorica').value) || 0;
+  }
+  function probSopraAt(scheda, K, partenza, rc) {
+    const volPct = volStoricaGrafico();
+    if (!(volPct > 0) || !(partenza > 0) || !(K > 0)) return NaN;
+    let T = nearestOptionYears(scheda);
+    if (T === null && haFuturiNelMondo(rc)) T = 30 / 365.25;
+    if (!(T > 0)) return NaN;
+    const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
+    const mu = (mondoAttivo() === 'AZIONI') ? rFree : 0;
+    return (1 - lognormalCDF(K, partenza, volPct / 100, T, mu)) * 100;
   }
 
   // ============================================================
@@ -1086,8 +1110,17 @@ let rotellaZoomAttiva = false;
     // Greche di posizione (scheda corrente, Now) calcolate una volta sola:
     // servono per l'asse (payoff nascosto), per le curve e per il tooltip.
     const grecheAttive = GRECHE_GRAFICO.filter(g => el(g.chk) && el(g.chk).checked);
+    // La POP ha un calcolo suo: si aggiunge ai valori delle greche solo se accesa
+    const conPop = grecheAttive.some(g => g.key === 'pop');
+    const conGreche = grecheAttive.some(g => g.key !== 'pop');
+    // partenza = prezzo da cui parte la distribuzione della POP (spot o prezzo dello scenario)
+    const valoriAt = (S, greche, pop, partenza) => {
+      const v = greche ? grecheTotaliAt(corrente.scheda, S, corrente.rc) : {};
+      if (pop) v.pop = probSopraAt(corrente.scheda, S, partenza, corrente.rc);
+      return v;
+    };
     const gtot = (grecheAttive.length && corrente.scheda && corrente.rc)
-      ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null;
+      ? pts.map(p => valoriAt(p.S, conGreche, conPop, spot)) : null;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
     // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
@@ -1105,12 +1138,16 @@ let rotellaZoomAttiva = false;
             const s2 = sc.unitaPrezzo === 'pt' ? spot + sc.dPrezzo : spot * (1 + sc.dPrezzo / 100);
             if (s2 > 0) sPrezzo = s2;
           }
+          // Curva POP dello scenario (vol storica: la VI non la tocca): cambia con lo
+          // scostamento temporale e con il movimento di prezzo (la S parte dal nuovo prezzo)
+          const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo);
           const popSc = calcolaPOP(corrente.scheda, sPrezzo || spot, breakevens, corrente.rc);
           return {
             nome: sc.nome, dash: sc.dash, sPrezzo,
             pnl: (curva && pnlScenari) ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,
             pnlPrezzo: (sPrezzo && pnlScenari) ? pnlCombinatoAt(corrente.scheda, sPrezzo, 'now', corrente.rc) : null,
-            greche: (curva && grecheAttive.length) ? pts.map(p => grecheTotaliAt(corrente.scheda, p.S, corrente.rc)) : null,
+            greche: ((curva && conGreche) || curvaPop)
+              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null,
             pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
           };
         }))
@@ -1124,6 +1161,8 @@ let rotellaZoomAttiva = false;
 
     const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
     const asseYNascosto = !!gtot && !payoffVisibile && grecheAttive.length > 1;
+    // POP da sola (payoff nascosto): asse Y reale in percentuale, da 0% a 100%
+    const popSolaReale = grecaSolaReale && grecheAttive[0].key === 'pop';
     if (grecaSolaReale) {
       const k = grecheAttive[0].key;
       ys = gtot.map(g => g[k]).filter(v => isFinite(v));
@@ -1136,6 +1175,7 @@ let rotellaZoomAttiva = false;
     const yPad = (yMax - yMin) * 0.10 || (grecaSolaReale ? 1 : 10);
     yMin -= yPad; yMax += yPad;
     if (!grecaSolaReale && yMax - yMin < 20) { yMin = -10; yMax = 10; }
+    if (popSolaReale) { yMin = -4; yMax = 104; }
 
     const xPix = x => padL + ((x - xMin) / (xMax - xMin || 1)) * plotW;
     const yPix = y => padT + (1 - (y - yMin) / (yMax - yMin || 1)) * plotH;
@@ -1169,7 +1209,7 @@ let rotellaZoomAttiva = false;
       // Su mobile scala compatta (es. -4.5k) per lasciare più spazio al grafico
       const yTxt = (stretto && Math.abs(v) >= 1000)
         ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }) + 'k'
-        : v.toFixed(dec);
+        : v.toFixed(dec) + (popSolaReale ? '%' : '');
       svgContent += `<text x="${padL - (stretto ? 4 : 6)}" y="${py + 3}" fill="#8b93a7" font-size="10" text-anchor="end">${yTxt}</text>`;
     });
 
@@ -1249,9 +1289,19 @@ let rotellaZoomAttiva = false;
       grecheAttive.forEach((gr, n) => {
         const vals = gtot.map(g => g[gr.key]);
         // Versioni what-if della greca: stessa scala della greca base
-        const valsSc = scenari.filter(sc => sc.greche).map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }));
+        // (uno scenario può avere solo la POP o solo le greche: si usa solo se ha questa curva)
+        const valsSc = scenari.filter(sc => sc.greche && sc.greche.length && (gr.key in sc.greche[0]))
+          .map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }));
         const tutti = vals.concat(...valsSc.map(o => o.v)).filter(v => isFinite(v));
-        const gMax = Math.max(0, ...tutti), gMin = Math.min(0, ...tutti);
+        const isPop = gr.key === 'pop';
+        // POP senza vol storica (o senza scadenza): avviso al posto della curva
+        if (isPop && !tutti.length) {
+          const motivo = volStoricaGrafico() > 0 ? 'serve una scadenza' : 'inserisci la Vol. storica %';
+          svgContent += `<text x="${W - padR - 4}" y="${padT + 14 + n * 12}" fill="${gr.colore}" font-size="10" font-weight="600" text-anchor="end">POP: ${motivo}</text>`;
+          return;
+        }
+        // POP: scala fissa da 0% (in basso) a 100% (in alto), come le greche a tutta altezza
+        const gMax = isPop ? 100 : Math.max(0, ...tutti), gMin = isPop ? 0 : Math.min(0, ...tutti);
         if (!(gMax > 0 || gMin < 0)) return; // greca nulla: niente da disegnare
         // Payoff nascosto e una sola greca: vale l'asse Y reale
         const gy = grecaSolaReale ? yPix : v => padT + plotH * (0.08 + 0.84 * (1 - (v - gMin) / (gMax - gMin)));
@@ -1272,7 +1322,9 @@ let rotellaZoomAttiva = false;
           scritta(Math.min(H - padB - 4, Math.max(padT + 10, gy(vals[vals.length - 1]) - 5)), gr.label);
         } else {
           // Estremi: con più greche le scritte si impilano per non sovrapporsi
-          const num = v => v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
+          const num = v => isPop
+            ? v.toFixed(0) + '%'
+            : v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
           scritta(gy(gMax) - 5 + n * 12, `${gr.label} ${num(gMax)}`);
           scritta(gy(gMin) - 5 - n * 12, `${gr.label} ${num(gMin)}`);
         }
@@ -1338,6 +1390,7 @@ let rotellaZoomAttiva = false;
       activeColor: corrente.colore,
       // Valore scritto sull'asse accanto alla linea orizzontale (null = asse senza valori)
       etichettaY: asseYNascosto ? null : v => {
+        if (popSolaReale) return v.toFixed(1) + '%';
         if (grecaSolaReale) return v.toLocaleString('en-US', { maximumSignificantDigits: 3 });
         return (stretto && Math.abs(v) >= 1000) ? (v / 1000).toFixed(2) + 'k' : String(Math.round(v));
       },
@@ -1516,7 +1569,11 @@ let rotellaZoomAttiva = false;
         gh.attive.forEach(gr => {
           const v = vG[gr.key];
           if (!isFinite(v)) return;
-          const txt = (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+          // POP: probabilità di finire sopra (la curva) e sotto il prezzo del cursore; greche con segno
+          const fmtG = x => gr.key === 'pop'
+            ? `sopra ${x.toFixed(2)}% · sotto ${(100 - x).toFixed(2)}%`
+            : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+          const txt = fmtG(v);
           // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
           const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v) : null;
           righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`,
@@ -1526,7 +1583,7 @@ let rotellaZoomAttiva = false;
             const vs = sc.greche && sc.greche[iG] ? sc.greche[iG][gr.key] : NaN;
             if (!isFinite(vs)) return;
             righe.push({ tipo: 'greca', colore: gr.colore,
-              testo: `${gr.label} · ${sc.nome}  ${(vs >= 0 ? '+' : '') + vs.toLocaleString('en-US', { maximumSignificantDigits: 4 })}` });
+              testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}` });
           });
           if (refYGreca === null) refYGreca = gh.y[gr.key](v);
         });
