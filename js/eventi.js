@@ -756,38 +756,65 @@ document.addEventListener('keydown', e => {
 });
 
 // ============================================================
-// CONTO DELLA STRATEGIA — Reale / Demo, scelto prima di salvare
+// CONTO DELLA STRATEGIA — Reale / Demo, scelto nella finestra di salvataggio
 // ============================================================
-// Allinea selettore, etichetta DEMO e bordo del nome al conto corrente
+// Etichetta REALE / DEMO accanto al titolo e bordo del nome nel colore del conto
 function aggiornaConto() {
   const c = stato.conto;
-  document.querySelectorAll('#contoSwitch .conto-btn').forEach(b => {
-    const on = b.dataset.conto === c;
-    b.classList.toggle('attivo', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
+  document.body.classList.toggle('conto-reale', c === 'reale');
   document.body.classList.toggle('conto-demo', c === 'demo');
-  const badge = el('badgeDemo');
-  if (badge) badge.hidden = c !== 'demo';
+  const badge = el('badgeConto');
+  if (!badge) return;
+  badge.hidden = c !== 'reale' && c !== 'demo';
+  badge.className = 'badge-conto' + (c ? ' ' + c : '');
+  badge.textContent = c === 'demo' ? 'DEMO' : (c === 'reale' ? 'REALE' : '');
+  badge.title = c === 'demo' ? 'Stai lavorando su una strategia del conto demo'
+    : (c === 'reale' ? 'Stai lavorando su una strategia del conto reale' : '');
 }
 
-// Salvataggio senza conto scelto: il selettore si evidenzia in rosso per qualche secondo
-let _contoMancanteTimer = null;
-function segnalaContoMancante() {
-  const sw = el('contoSwitch');
-  if (!sw) return;
-  sw.classList.add('richiesto');
-  clearTimeout(_contoMancanteTimer);
-  _contoMancanteTimer = setTimeout(() => sw.classList.remove('richiesto'), 2500);
+// Finestra di salvataggio: Reale o Demo (il conto attuale è evidenziato); il clic salva
+let _contoNomeDaSalvare = '';
+function apriSceltaConto(nome) {
+  const ov = el('modalContoOverlay');
+  if (!ov) return;
+  _contoNomeDaSalvare = nome;
+  if (el('modalContoTitolo')) el('modalContoTitolo').textContent = 'Salva «' + nome + '» in cloud';
+  let attuale = null;
+  document.querySelectorAll('#modalContoScelta .conto-opzione').forEach(b => {
+    const on = b.dataset.conto === stato.conto;
+    b.classList.toggle('attuale', on);
+    if (on) attuale = b;
+  });
+  if (el('modalContoSub')) el('modalContoSub').textContent = attuale
+    ? 'In quale conto va questa strategia? Quello attuale è evidenziato: Invio per confermarlo.'
+    : 'In quale conto va questa strategia?';
+  ov.style.display = 'flex';
+  ov.setAttribute('aria-hidden', 'false');
+  // Invio conferma il conto attuale
+  if (attuale) attuale.focus();
 }
-
-if (el('contoSwitch')) el('contoSwitch').addEventListener('click', e => {
-  const b = e.target.closest('.conto-btn');
+function _sceltaContoAperta() {
+  const ov = el('modalContoOverlay');
+  return !!ov && ov.style.display !== 'none';
+}
+function chiudiSceltaConto() {
+  const ov = el('modalContoOverlay');
+  if (!ov) return;
+  ov.style.display = 'none';
+  ov.setAttribute('aria-hidden', 'true');
+}
+if (el('modalContoScelta')) el('modalContoScelta').addEventListener('click', e => {
+  const b = e.target.closest('.conto-opzione');
   if (!b) return;
-  stato.conto = b.dataset.conto;
-  el('contoSwitch').classList.remove('richiesto');
-  aggiornaConto();
-  autosalva();
+  chiudiSceltaConto();
+  salvaConNome(_contoNomeDaSalvare, b.dataset.conto);
+});
+if (el('modalContoAnnulla')) el('modalContoAnnulla').addEventListener('click', chiudiSceltaConto);
+if (el('modalContoOverlay')) el('modalContoOverlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) chiudiSceltaConto();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && _sceltaContoAperta()) chiudiSceltaConto();
 });
 aggiornaConto();
 
