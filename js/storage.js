@@ -487,10 +487,58 @@ function fotografiaCalendario(nome) {
   return f;
 }
 
+// CALENDARIO — fotografia «oggi» ricalcolata da una strategia salvata: ultimi
+// prezzi salvati (S, Vol ATM, tassi, margine) ma data di analisi = oggi, così POP,
+// DTE, distanza in σ e greche seguono il passare dei giorni. Calcolata in un
+// contesto temporaneo (come le anteprime): la pagina corrente non cambia.
+function fotografiaOggiDaDati(dati, nome) {
+  if (!dati || !Array.isArray(dati.schede) || !dati.schede.length) return null;
+  const campi = ['prezzoSpot', 'riskFree', 'volAtm', 'divYield', 'dataAnalisi', 'dataAnalisiIniziale',
+                 'margineInput', 'strumentoOpzioni', 'tipoNES', 'tipoMES', 'cash'];
+  const bk = {};
+  campi.forEach(id => { const e = el(id); if (e) bk[id] = e.value; });
+  const bkStato = { schede: stato.schede, attiva: stato.attiva, cash: stato.cash };
+  // Primo valore presente tra quelli indicati (scheda, poi strategia), altrimenti vuoto
+  const primo = (...xs) => { for (const x of xs) if (x !== undefined && x !== null && x !== '') return x; return ''; };
+  const metti = (id, v) => { if (el(id)) el(id).value = v; };
+  let f = null;
+  try {
+    stato.schede = dati.schede.map(migraScheda);
+    // Stessa scheda dell'ultima fotografia salvata (di solito la Matrice)
+    const nomeScheda = dati.ultimo && dati.ultimo.scheda;
+    let idx = nomeScheda ? stato.schede.findIndex(s => s.nome === nomeScheda) : -1;
+    if (idx < 0) idx = 0;
+    stato.attiva = idx;
+    const s0 = stato.schede[idx];
+    const par = s0.par || {};
+    metti('prezzoSpot', primo(par.spot, dati.prezzoSpot));
+    metti('riskFree', primo(par.riskFree, dati.riskFree, 0));
+    metti('volAtm', primo(par.volAtm, dati.volAtm));
+    metti('divYield', primo(par.divYield, dati.divYield, 0));
+    metti('dataAnalisiIniziale', primo(par.dataAnalisiIniziale, dati.dataAnalisiIniziale));
+    metti('margineInput', primo(par.margine));
+    metti('cash', primo(par.cash, dati.cash, 0));
+    stato.cash = parseFloat(primo(par.cash, dati.cash, 0)) || 0;
+    metti('strumentoOpzioni', s0.strumentoOpzioni || 'MES');
+    metti('tipoNES', s0.tipoNES || 'NES');
+    metti('tipoMES', s0.tipoMES || 'MES');
+    // Data di analisi = oggi: il tempo residuo è quello reale
+    metti('dataAnalisi', dataOggiIso());
+    f = fotografiaCalendario(nome);
+  } catch (e) {
+    f = null;
+  } finally {
+    campi.forEach(id => { if (el(id) && bk[id] !== undefined) el(id).value = bk[id]; });
+    stato.schede = bkStato.schede;
+    stato.attiva = bkStato.attiva;
+    stato.cash = bkStato.cash;
+  }
+  return f;
+}
+
 // conto: 'reale' | 'demo' scelto nella finestra di salvataggio; assente = apre la finestra
 // inCalendario: casella «Mostra nel calendario» della finestra (assente = invariato)
-// dataApertura: «Data di apertura» della finestra (AAAA-MM-GG; vuota = invariata)
-async function salvaConNome(nome, conto, inCalendario, dataApertura) {
+async function salvaConNome(nome, conto, inCalendario) {
   if (!stato.modalita) {
     mostraStatus('Scegli prima un asset (azioni / indici / commodities)', true);
     if (el('modalitaGlobale')) el('modalitaGlobale').focus();
@@ -534,9 +582,10 @@ async function salvaConNome(nome, conto, inCalendario, dataApertura) {
   if (inCalendario !== undefined) stato.calendario = !!inCalendario;
   if (!aperturaSalvata && stato.apertura && stato.apertura.nome === nome) aperturaSalvata = stato.apertura;
   stato.apertura = aperturaSalvata || (stato.calendario ? fotografiaCalendario(nome) : null);
-  // Data di apertura scelta nella finestra: inizio dell'operazione (riga Apertura e giorni totali)
-  if (stato.apertura && /^\d{4}-\d{2}-\d{2}$/.test(dataApertura || '')) {
-    stato.apertura = Object.assign({}, stato.apertura, { dataInizio: dataApertura });
+  // Data di apertura: sempre quella della strategia in Mastering (data analisi iniziale)
+  const inizio = el('dataAnalisiIniziale') ? el('dataAnalisiIniziale').value : '';
+  if (stato.apertura && inizio && stato.apertura.dataInizio !== inizio) {
+    stato.apertura = Object.assign({}, stato.apertura, { dataInizio: inizio });
   }
   if (typeof aggiornaConto === 'function') aggiornaConto();
   autosalva();

@@ -65,7 +65,7 @@ function _calValori(f, oggi, giorniTot) {
   // Apertura: data e giorni alla scadenza dall'inizio dell'operazione; Oggi: da oggi
   const dte = oggi ? _calGiorni(dataOggiIso(), f.scadenza) : _calGiorni(_calInizio(f), f.scadenza);
   return {
-    data: oggi ? f.data : _calInizio(f), dataFoto: f.data,
+    data: oggi ? f.data : _calInizio(f), dataFoto: f.data, prezziDel: f.prezziDel || '',
     spot: f.spot, volAtm: f.volAtm, scadenza: f.scadenza, dte,
     pnl, pop: f.pop, be: Array.isArray(f.be) ? f.be : [], beSigma: f.beSigma, delta: f.delta,
     margine: marg,
@@ -81,7 +81,11 @@ function _calRiga(nome, tipo, v, gambe, ticker) {
   const foto = (primo && v.dataFoto && v.dataFoto !== v.data)
     ? ` <span class="cal-foto" title="S, Vol ATM, POP e gli altri valori di questa riga sono stati registrati il ${_calData(v.dataFoto)}">valori del ${_calData(v.dataFoto)}</span>`
     : '';
-  const dataTxt = primo ? _calData(v.data) + foto : 'agg. ' + _calData(v.data);
+  // Oggi: ricalcolata a oggi; se S e Vol ATM sono di un salvataggio precedente lo si indica
+  const prezzi = (!primo && v.prezziDel && v.prezziDel !== v.data)
+    ? ` <span class="cal-foto" title="S e Vol ATM sono quelli salvati il ${_calData(v.prezziDel)}: per aggiornarli apri la strategia, inserisci i prezzi e risalva">prezzi del ${_calData(v.prezziDel)}</span>`
+    : '';
+  const dataTxt = primo ? _calData(v.data) + foto : _calData(v.data) + prezzi;
   const be = v.be.length ? v.be.map(_calPrezzo).join(' / ') : '—';
   const sig = _calNum(v.beSigma);
   return `<tr class="cal-riga cal-${tipo}" data-nome="${_calEsc(nome)}" title="Apri «${_calEsc(nome)}» in Mastering">` +
@@ -136,9 +140,15 @@ async function renderCalendario() {
     const d = tutte[nome];
     if (!d || d.calendario !== true) return;
     const a = (d.apertura && typeof d.apertura === 'object') ? d.apertura : null;
-    const u = (d.ultimo && typeof d.ultimo === 'object') ? d.ultimo : a;
-    if (!a && !u) return;
-    const ap = a || u;
+    const salvato = (d.ultimo && typeof d.ultimo === 'object') ? d.ultimo : a;
+    if (!a && !salvato) return;
+    // «Oggi» ricalcolato con la data di oggi e gli ultimi prezzi salvati;
+    // se il ricalcolo non riesce si usa la fotografia dell'ultimo salvataggio
+    const live = fotografiaOggiDaDati(d, nome);
+    const u = live ? Object.assign(live, { prezziDel: (salvato && salvato.data) || '' }) : salvato;
+    // Data di apertura: quella della strategia in Mastering (data analisi iniziale)
+    const inizio = (live && live.dataInizio) || _calInizio(a || salvato);
+    const ap = Object.assign({}, a || salvato, { dataInizio: inizio });
     // Giorni totali dell'operazione: dalla data di apertura alla scadenza
     const giorniTot = _calGiorni(_calInizio(ap), ap.scadenza);
     ops.push({

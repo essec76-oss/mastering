@@ -132,7 +132,7 @@
     <div class="cal-testa">
       <div>
         <h3 id="calTitolo">Calendario operazioni</h3>
-        <p class="modal-sub">Strategie salvate con «Mostra nel calendario», nel mese di scadenza. Profitto ipotetico = P&amp;L a scadenza allo spot. «Oggi» = ultimo salvataggio, con i giorni alla scadenza contati da oggi. Clic su una riga per aprirla.</p>
+        <p class="modal-sub">Strategie salvate con «Mostra nel calendario», nel mese di scadenza. Profitto ipotetico = P&amp;L a scadenza allo spot. «Oggi» = ricalcolata alla data di oggi con gli ultimi prezzi salvati. Clic su una riga per aprirla.</p>
       </div>
       <button type="button" class="btn" id="calChiudi" title="Chiudi (Esc)">Chiudi</button>
     </div>
@@ -148,9 +148,7 @@
       <p class="modal-sub" id="modalContoSub">In quale conto va questa strategia?</p>
     </div>
     <div class="cal-opzioni">
-      <label class="cal-check"><input type="checkbox" id="salvaCalendario"> Mostra nel calendario</label>
-      <label class="cal-data" id="salvaAperturaRiga" title="Giorno in cui hai aperto l'operazione: data della riga Apertura nel calendario e inizio dei giorni totali (PmG)">Data di apertura <input type="date" id="salvaAperturaData"></label>
-      <p class="cal-info" id="salvaAperturaInfo"></p>
+      <label class="cal-check"><input type="checkbox" id="salvaCalendario"> Mostra nel calendario</label>      <p class="cal-info" id="salvaAperturaInfo"></p>
     </div>
     <div class="conto-scelta" id="modalContoScelta">
       <button type="button" class="conto-opzione conto-opzione-reale" data-conto="reale">Reale</button>
