@@ -27,12 +27,26 @@
 .rg-tab td.neg { color: var(--red); }
 .rg-tab .rg-sub { font-weight: 400; color: var(--muted); display: inline-block; }
 #rgMov { white-space: normal; }
-/* Mappa prezzo: bande ±1σ/±2σ, spot e breakeven */
-.rg-mappa { position: relative; height: 48px; margin-top: 14px; }
+/* Mappa prezzo da −2σ a +2σ: rosso = in perdita a scadenza, verde = in profitto;
+   parentesi gialla con tacche = fascia ±1σ; linee: spot (azzurra) e breakeven (verdi) */
+.rg-mappa { position: relative; min-height: 48px; margin-top: 14px; }
 .rg-mappa:empty { display: none; }
-.rg-mappa .rm-track { position: absolute; left: 0; right: 0; top: 12px; height: 6px; border-radius: 3px; background: var(--panel-3); }
-.rg-mappa .rm-band { position: absolute; top: 12px; height: 6px; background: rgba(241, 196, 15, .28); }
-.rg-mappa .rm-zona { position: absolute; top: 12px; height: 6px; background: rgba(46, 204, 113, .45); }
+.rg-mappa .rm-track { position: absolute; left: 0; right: 0; top: 12px; height: 6px; border-radius: 3px; background: rgba(231, 76, 60, .45); }
+.rg-mappa .rm-zona { position: absolute; top: 12px; height: 6px; background: #27ae60; }
+.rg-mappa .rm-band { position: absolute; top: 5px; height: 6px; box-sizing: border-box; border: 2px solid #f1c40f; border-bottom: 0; border-radius: 2px 2px 0 0; }
+.rg-mappa .rm-sigma { position: absolute; top: 5px; width: 2px; height: 18px; margin-left: -1px; background: #f1c40f; }
+.rg-mappa .rm-lab-sigma { color: #f1c40f; }
+/* Legenda sotto la barra (le altre parti sono posizionate in assoluto sopra) */
+.rg-mappa .rm-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 50px; font-size: 11px; color: var(--muted); }
+.rg-mappa .rm-legenda span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rg-mappa .rm-sw { display: inline-block; width: 14px; height: 6px; border-radius: 2px; }
+.rg-mappa .rm-sw-prof { background: #27ae60; }
+.rg-mappa .rm-sw-perd { background: rgba(231, 76, 60, .45); }
+.rg-mappa .rm-sw-sigma { box-sizing: border-box; border: 2px solid #f1c40f; border-bottom: 0; border-radius: 2px 2px 0 0; }
+.rg-mappa .rm-sw-spot { width: 2px; height: 12px; border-radius: 0; background: var(--accent); }
+.rg-mappa .rm-sw-be { width: 2px; height: 12px; border-radius: 0; background: var(--green); }
+/* Schermi stretti: sotto la barra solo le sigle (−2σ, −1σ…), senza prezzi */
+@media (max-width: 600px) { .rg-mappa .rm-prezzo { display: none; } }
 .rg-mappa .rm-mark { position: absolute; top: 4px; width: 2px; height: 22px; margin-left: -1px; }
 .rg-mappa .rm-lab { position: absolute; top: 30px; font-size: 11px; color: var(--muted); white-space: nowrap; transform: translateX(-50%); }
 .rg-mappa .rm-lab.sx { transform: none; }

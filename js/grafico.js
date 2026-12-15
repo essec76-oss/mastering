@@ -771,13 +771,15 @@ let rotellaZoomAttiva = false;
     set('rgPnlGiu', isFinite(pGiu) ? (pGiu > 0 ? '+' : '') + formatEuro(pGiu) : '—', pGiu);
     set('rgPnlSu', isFinite(pSu) ? (pSu > 0 ? '+' : '') + formatEuro(pSu) : '—', pSu);
 
-    // Mappa da −2σ a +2σ: banda ±1σ, zone in profitto a scadenza, spot e BE
+    // Mappa da −2σ a +2σ: fondo rosso = in perdita a scadenza, verde = in profitto,
+    // parentesi gialla con tacche = fascia ±1σ; linee: spot (azzurra) e BE (verdi); legenda sotto
     if (!mappa) return;
     const lo = sb.lo2, hi = sb.hi2, w = hi - lo;
     if (!(w > 0)) { mappa.innerHTML = ''; return; }
     const pos = x => Math.max(0, Math.min(100, (x - lo) / w * 100));
     let html = '<div class="rm-track"></div>' +
       `<div class="rm-band" style="left:${pos(sb.lo1)}%;width:${pos(sb.hi1) - pos(sb.lo1)}%"></div>`;
+    [sb.lo1, sb.hi1].forEach(x => { html += `<div class="rm-sigma" style="left:${pos(x)}%"></div>`; });
     const N = 160;
     let inizio = null;
     for (let i = 0; i <= N; i++) {
@@ -794,8 +796,10 @@ let rotellaZoomAttiva = false;
     const haSopra = beIn.some(b => b > spot), haSotto = beIn.some(b => b < spot);
     html += `<div class="rm-mark" style="left:${pos(spot)}%;background:var(--accent)"></div>`;
     beIn.forEach(b => { html += `<div class="rm-mark" style="left:${pos(b)}%;background:var(--green)"></div>`; });
-    html += `<span class="rm-lab sx" style="left:0">−2σ ${formatPrezzo(lo)}</span>`;
-    html += `<span class="rm-lab dx" style="left:100%">+2σ ${formatPrezzo(hi)}</span>`;
+    html += `<span class="rm-lab sx" style="left:0">−2σ<span class="rm-prezzo"> ${formatPrezzo(lo)}</span></span>`;
+    html += `<span class="rm-lab dx" style="left:100%">+2σ<span class="rm-prezzo"> ${formatPrezzo(hi)}</span></span>`;
+    html += `<span class="rm-lab rm-lab-sigma" style="left:${pos(sb.lo1)}%">−1σ<span class="rm-prezzo"> ${formatPrezzo(sb.lo1)}</span></span>`;
+    html += `<span class="rm-lab rm-lab-sigma" style="left:${pos(sb.hi1)}%">+1σ<span class="rm-prezzo"> ${formatPrezzo(sb.hi1)}</span></span>`;
     const clsSpot = (haSopra && !haSotto) ? 'dx' : ((haSotto && !haSopra) ? 'sx' : '');
     const padSpot = clsSpot === 'dx' ? 'padding-right:6px;' : (clsSpot === 'sx' ? 'padding-left:6px;' : '');
     html += `<span class="rm-lab ${clsSpot}" style="left:${pos(spot)}%;${padSpot}color:var(--accent)">Spot ${formatPrezzo(spot)}</span>`;
@@ -804,6 +808,13 @@ let rotellaZoomAttiva = false;
       const pad = c === 'sx' ? 'padding-left:6px;' : 'padding-right:6px;';
       html += `<span class="rm-lab ${c}" style="left:${pos(b)}%;${pad}top:-14px;color:var(--green)">BE ${formatPrezzo(b)}</span>`;
     });
+    html += '<div class="rm-legenda">' +
+      '<span><i class="rm-sw rm-sw-prof"></i>In profitto a scadenza</span>' +
+      '<span><i class="rm-sw rm-sw-perd"></i>In perdita a scadenza</span>' +
+      '<span><i class="rm-sw rm-sw-sigma"></i>Fascia ±1σ (≈68% di probabilità)</span>' +
+      '<span><i class="rm-sw rm-sw-spot"></i>Spot</span>' +
+      '<span><i class="rm-sw rm-sw-be"></i>Breakeven</span>' +
+      '</div>';
     mappa.innerHTML = html;
   }
 
