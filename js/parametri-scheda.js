@@ -13,8 +13,9 @@
     { id: 'margineInput',        key: 'margine' }
   ];
 
-  // Campi immutabili: una volta fissati non vengono più sovrascritti dai campi della pagina
-  const IMMUTABILI = ['dataAnalisiIniziale'];
+  // Campi immutabili: una volta fissati non vengono più sovrascritti dai campi della pagina.
+  // oraAnalisiIniziale (Matrice con 0DTE) non si legge dai campi: si conserva così.
+  const IMMUTABILI = ['dataAnalisiIniziale', 'oraAnalisiIniziale'];
 
   // Scheda i cui parametri sono attualmente nei campi della pagina
   let _caricata = null;
@@ -75,6 +76,64 @@
     }
   }
 
+  // Matrice con 0DTE: oltre alla data è congelata anche l'ora di apertura
+  // (par.oraAnalisiIniziale). Si fissa la prima volta che nella Matrice compare
+  // un'opzione 0DTE (ora dell'orologio in quel momento) e si può correggere a mano,
+  // ma non segue più l'orologio. Nelle comparazioni l'ora segue l'orologio come prima.
+  const campoOraIniziale = document.getElementById('oraAnalisi');
+  const TITOLO_ORA = campoOraIniziale ? campoOraIniziale.title : '';
+  const TITOLO_ORA_MATRICE = 'Matrice: ora di apertura dell\'operazione, congelata (non segue l\'orologio). ' +
+    'Fissata quando è comparsa la prima opzione 0DTE; puoi correggerla a mano. ' +
+    'Per far scorrere il tempo crea una comparazione.';
+  let _oraMatriceInVista = false;
+
+  window.oraCongelataScheda = function (s) {
+    return (eMatrice(s) && s.par && s.par.oraAnalisiIniziale) ? s.par.oraAnalisiIniziale : null;
+  };
+  function oraLive(attiva) {
+    if (typeof impostaOraAnalisiLive === 'function') impostaOraAnalisiLive(attiva);
+  }
+  function oraAdesso() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function aggiornaOraMatrice(s) {
+    const campo = document.getElementById('oraAnalisi');
+    const btn = document.getElementById('btnOraAdesso');
+    const label = document.getElementById('labelOraAnalisi');
+    const ora = window.oraCongelataScheda(s);
+    if (ora) {
+      oraLive(false);
+      if (campo) { campo.value = ora; campo.title = TITOLO_ORA_MATRICE; }
+      _oraMatriceInVista = true;
+    } else if (_oraMatriceInVista) {
+      // Uscita dalla Matrice congelata: l'ora torna all'orologio
+      oraLive(true);
+      if (campo) campo.title = TITOLO_ORA;
+      _oraMatriceInVista = false;
+    }
+    if (btn) btn.style.display = ora ? 'none' : '';
+    if (label) label.textContent = ora ? 'Ora apertura' : 'Ora analisi';
+  }
+  // Prima opzione 0DTE nella Matrice: fissa l'ora di apertura
+  function catturaOraMatrice() {
+    const s = schedaAttiva();
+    if (!eMatrice(s) || s !== _caricata || !s.par || s.par.oraAnalisiIniziale) return;
+    if (typeof ci0DTE !== 'function' || !ci0DTE(s)) return;
+    const campo = document.getElementById('oraAnalisi');
+    s.par.oraAnalisiIniziale = (campo && campo.value) || oraAdesso();
+    aggiornaOraMatrice(s);
+  }
+  // Correzione a mano dell'ora di apertura nella Matrice (svuotata: resta quella di prima)
+  if (campoOraIniziale) {
+    campoOraIniziale.addEventListener('change', () => {
+      const s = schedaAttiva();
+      if (!window.oraCongelataScheda(s)) return;
+      if (!campoOraIniziale.value) campoOraIniziale.value = s.par.oraAnalisiIniziale;
+      s.par.oraAnalisiIniziale = campoOraIniziale.value;
+    });
+  }
+
   // Porta i campi sulla scheda attiva, se è cambiata
   function applica() {
     const s = schedaAttiva();
@@ -89,6 +148,7 @@
     fissaDataMatrice(s);
     scrivi(s.par);
     aggiornaBloccoDataAnalisi(s);
+    aggiornaOraMatrice(s);
     _caricata = s;
   }
 
@@ -118,6 +178,7 @@
     const _ct = window.calcolaTutto;
     window.calcolaTutto = function () {
       applica();
+      catturaOraMatrice();
       return _ct.apply(this, arguments);
     };
   }
@@ -145,6 +206,7 @@
       const nuova = schedaAttiva();
       if (nuova && prev && nuova !== prev) {
         nuova.par = { ...(prev.par || leggi()), dataAnalisi: dataOggiIso() };
+        delete nuova.par.oraAnalisiIniziale; // l'ora congelata è solo della Matrice
       }
       _caricata = null; // forza il ricaricamento dei campi dalla nuova scheda
       applica();

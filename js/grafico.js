@@ -130,6 +130,35 @@
     return parseFloat(scheda && scheda.par && scheda.par.cash) || 0;
   }
 
+  // Esegue fn con i parametri di mercato salvati nella scheda indicata (data analisi,
+  // tassi, vol ATM, dividendo e, per la Matrice con 0DTE, l'ora di apertura congelata),
+  // poi ripristina i campi. Serve alla scheda «Precedente» in comparazione: resta la
+  // fotografia dei propri parametri invece di seguire quelli della scheda attiva.
+  function conParametriScheda(scheda, fn) {
+    if (!scheda || !scheda.par || scheda === schedaAttiva()) return fn();
+    const p = scheda.par;
+    const valori = [
+      ['dataAnalisi', p.dataAnalisi],
+      ['riskFree', p.riskFree],
+      ['volAtm', p.volAtm],
+      ['divYield', p.divYield]
+    ];
+    const ora = (typeof window.oraCongelataScheda === 'function') ? window.oraCongelataScheda(scheda) : null;
+    if (ora) valori.push(['oraAnalisi', ora]);
+    const salvati = [];
+    valori.forEach(([id, v]) => {
+      const e = el(id);
+      if (!e || v === undefined || v === null || v === '') return;
+      salvati.push([e, e.value]);
+      e.value = v;
+    });
+    try {
+      return fn();
+    } finally {
+      salvati.forEach(([e, v]) => { e.value = v; });
+    }
+  }
+
   function pnlCombinatoAt(scheda, S, mode, rc) {
     let tot = cashScheda(scheda);
     // FIX BASIS: l'ascissa S è in unità Front (spot Front).
@@ -531,7 +560,8 @@ let rotellaZoomAttiva = false;
         nome: prec.nome,
         ruolo: 'precedente',
         colore: COLORE_PRECEDENTE,
-        pts: buildPayoffPoints(prec, minS, maxS, rc),
+        // Curva calcolata con i parametri della scheda precedente (data, ora, tassi, vol)
+        pts: conParametriScheda(prec, () => buildPayoffPoints(prec, minS, maxS, rc)),
         rc,
         scheda: prec
       });
@@ -943,8 +973,8 @@ let rotellaZoomAttiva = false;
     if (!prec || !(spot > 0)) { nascondi(); return; }
 
     const rcp = calcolaTutteLeColonne(prec);
-    const pnlNowP = pnlCombinatoAt(prec, spot, 'now', rcp);
-    const pnlScadP = pnlCombinatoAt(prec, spot, 'expiry', rcp);
+    const pnlNowP = conParametriScheda(prec, () => pnlCombinatoAt(prec, spot, 'now', rcp));
+    const pnlScadP = conParametriScheda(prec, () => pnlCombinatoAt(prec, spot, 'expiry', rcp));
 
     const nomePrec = prec.nome || 'Precedente';
 
