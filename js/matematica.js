@@ -135,6 +135,130 @@
     };
   }
 
+  // ============================================================
+  // POP DI TOCCO: probabilità che il sottostante TOCCHI un breakeven almeno una
+  // volta prima della scadenza (non solo che ci finisca sopra o sotto).
+  // Stessa distribuzione della POP: vol ATM del lato scelto (+ variazione VI ATM
+  // dello scenario), tempo alla prima scadenza (30 giorni con soli futures),
+  // drift r per le azioni e 0 per i futures.
+  // ============================================================
+  // Parametri della distribuzione: stesse regole di calcolaPOP
+  function parametriDistribuzionePOP(scheda, spot, rc) {
+    const mondoPop = mondoAttivo();
+    const opzs = ((scheda && Array.isArray(scheda.opzioni)) ? scheda.opzioni : [])
+      .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && mondoOpzione(o) === mondoPop
+        && (parseFloat(o.qta) || 0) !== 0 && parseFloat(o.strike) > 0);
+    const haFront = opzs.some(o => o && o.lato !== 'BACK');
+    const haBack = opzs.some(o => o && o.lato === 'BACK');
+    const soloBack = haBack && !haFront;
+    const idVol = soloBack ? 'volAtmBack' : 'volAtm';
+    const volBase = parseFloat(el(idVol) && el(idVol).value) || 0;
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
+    const vol = volPct / 100;
+    const shift = soloBack ? (parseFloat(scheda.basis) || 0) : 0;
+    let T = nearestOptionYears(scheda);
+    if (T === null) {
+      if (!haFuturiNelMondo(rc)) return null;
+      T = 30 / 365.25;
+    }
+    if (!(spot > 0) || !(vol > 0) || !(T > 0)) return null;
+    const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
+    const mu = (mondoPop === 'AZIONI') ? rFree : 0;
+    return { vol, T, shift, spotDist: spot + shift, mu };
+  }
+
+  // Un solo livello H (sopra o sotto lo spot): formula chiusa del primo passaggio
+  // per il moto browniano geometrico con drift mu
+  function probToccoLivello(S0, H, vol, T, mu) {
+    if (!(S0 > 0) || !(H > 0) || !(vol > 0) || !(T > 0)) return null;
+    const b = Math.log(H / S0);
+    if (Math.abs(b) < 1e-12) return 1;
+    const nu = (Number(mu) || 0) - 0.5 * vol * vol; // drift del logaritmo del prezzo
+    const sT = vol * Math.sqrt(T);
+    const m = Math.abs(b);
+    const n = b > 0 ? nu : -nu; // livello sotto lo spot: drift ribaltato
+    const c = normCDF((-n * T - m) / sT);
+    const t2 = c > 0 ? Math.exp(2 * n * m / (vol * vol) + Math.log(c)) : 0;
+    const p = normCDF((n * T - m) / sT) + t2;
+    return isFinite(p) ? Math.min(1, Math.max(0, p)) : null;
+  }
+
+  // Corridoio L < S0 < U: probabilità di toccare almeno uno dei due livelli.
+  // Densità del prezzo che non ha ancora toccato: metodo delle immagini sul moto
+  // browniano senza drift, poi cambio di misura per il drift; integrale con Simpson.
+  function probToccoCorridoio(S0, L, U, vol, T, mu) {
+    if (!(S0 > 0) || !(L > 0) || !(U > L) || !(vol > 0) || !(T > 0)) return null;
+    if (S0 <= L || S0 >= U) return 1;
+    const a = Math.log(L / S0), b = Math.log(U / S0), w = b - a;
+    const s2 = vol * vol;
+    const nu = (Number(mu) || 0) - 0.5 * s2;
+    const v = s2 * T;               // varianza del logaritmo a scadenza
+    const sd = Math.sqrt(v);
+    const K = Math.min(200, Math.ceil(2 * sd / w) + 4);            // immagini necessarie
+    let N = Math.min(20000, Math.max(400, Math.ceil(8 * w / sd))); // passi di integrazione
+    if (N % 2) N++;
+    const kNorm = 1 / Math.sqrt(2 * Math.PI * v);
+    const phi = y => kNorm * Math.exp(-y * y / (2 * v));
+    const q = x => {
+      let s = 0;
+      for (let k = -K; k <= K; k++) s += phi(x - 2 * k * w) - phi(x - 2 * b - 2 * k * w);
+      return Math.exp(nu * x / s2 - nu * nu * T / (2 * s2)) * s;
+    };
+    const h = w / N;
+    let somma = q(a) + q(b);
+    for (let i = 1; i < N; i++) somma += (i % 2 ? 4 : 2) * q(a + i * h);
+    const nonTocca = somma * h / 3;
+    const p = 1 - nonTocca;
+    return isFinite(p) ? Math.min(1, Math.max(0, p)) : null;
+  }
+
+  // POP di tocco della scheda:
+  // - sup / inf: tocco del BE superiore e inferiore del riepilogo (stessa scelta di
+  //   updateBreakevenLabels: con un solo BE conta il lato dello spot);
+  // - almenoUno: tocco del primo BE che il prezzo incontra salendo o scendendo
+  //   (con BE da entrambi i lati: almeno uno dei due).
+  function calcolaTocco(scheda, spot, breakevens, rc) {
+    const bes = (breakevens || []).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
+    if (!bes.length) return null;
+    const p = parametriDistribuzionePOP(scheda, spot, rc);
+    if (!p) return null;
+    const tocco = be => probToccoLivello(p.spotDist, be + p.shift, p.vol, p.T, p.mu);
+    let inf = null, sup = null;
+    if (bes.length === 1) { if (bes[0] < spot) inf = bes[0]; else sup = bes[0]; }
+    else { inf = bes[0]; sup = bes[bes.length - 1]; }
+    const sopra = bes.filter(b => b >= spot), sotto = bes.filter(b => b < spot);
+    const su = sopra.length ? sopra[0] : null;
+    const giu = sotto.length ? sotto[sotto.length - 1] : null;
+    let almenoUno = null;
+    if (su !== null && giu !== null) almenoUno = probToccoCorridoio(p.spotDist, giu + p.shift, su + p.shift, p.vol, p.T, p.mu);
+    else if (su !== null) almenoUno = tocco(su);
+    else if (giu !== null) almenoUno = tocco(giu);
+    return {
+      sup: sup !== null ? tocco(sup) : null,
+      inf: inf !== null ? tocco(inf) : null,
+      almenoUno, su, giu
+    };
+  }
+
+  // Scrive la POP di tocco nel riepilogo (riga sotto la POP e colonna «Tocco» del
+  // riquadro Breakeven)
+  function updateToccoLabel(res) {
+    const fmt = p => (p == null || !isFinite(p)) ? '—'
+      : (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    const fmtBe = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const v = el('popToccoValue');
+    if (v) {
+      v.textContent = res ? fmt(res.almenoUno) : '—';
+      v.title = !res ? 'Probabilità di toccare il breakeven prima della scadenza'
+        : (res.su !== null && res.giu !== null)
+          ? 'Probabilità di toccare almeno uno dei due breakeven (' + fmtBe(res.giu) + ' e ' + fmtBe(res.su) + ') prima della scadenza'
+          : 'Probabilità di toccare il breakeven ' + fmtBe(res.su !== null ? res.su : res.giu) + ' prima della scadenza';
+    }
+    const s = el('beSupTocco'), i = el('beInfTocco');
+    if (s) s.textContent = res ? fmt(res.sup) : '—';
+    if (i) i.textContent = res ? fmt(res.inf) : '—';
+  }
+
   // POP delle righe BE: la zona di profitto che sta oltre il breakeven.
   // Usa la stessa assegnazione inf/sup di updateBreakevenLabels:
   // con un solo BE conta la posizione rispetto allo spot.
