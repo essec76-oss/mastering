@@ -7,6 +7,9 @@
 // Totali per mese e generale sulla riga più recente.
 // Max profitto / max perdita = estremi del P&L a scadenza (analisiPayoffScadenza);
 // ROE e PmG sul max profitto.
+// Totali: anche «P&L a scadenza» in scenario prudente (rischio definito → max perdita,
+// perdita illimitata → premio incassato) e il suo PmG dalla prima apertura
+// alla scadenza più lontana.
 // ============================================================
 
 // Conto mostrato nel calendario: 'reale' | 'demo' | 'nc'
@@ -139,7 +142,32 @@ function _calTotali(ops, etichetta) {
     if (c.pmg !== null) pmg += c.pmg;
   });
   const roe = (nProf && marg) ? prof / marg : null;
-  const voce = (lab, val, cls) => `<span class="cal-tot-voce"><span class="cal-tot-lab">${lab}</span><strong class="${cls || ''}">${val}</strong></span>`;
+
+  // P&L totale a scadenza (scenario prudente): ogni operazione a rischio definito
+  // conta il suo P&L minimo a scadenza (es. vertical in perdita); quelle con perdita
+  // illimitata (es. call venduta scoperta) contano il premio incassato (max profitto).
+  // PmG a scadenza: sui giorni dalla prima apertura alla scadenza più lontana.
+  let pnlScad = 0, nScad = 0, nScadND = 0, inizioMin = '', scadMax = '';
+  ops.forEach(o => {
+    const c = o.corrente;
+    let v = null;
+    if (_calNum(c.maxPerd) !== null) v = c.maxPerd;                       // rischio definito
+    else if (c.maxPerd === -Infinity && c.prof !== null) v = c.prof;     // perdita illimitata: premio
+    if (v === null) { nScadND++; return; }
+    pnlScad += v; nScad++;
+    if (o.inizio && (!inizioMin || o.inizio < inizioMin)) inizioMin = o.inizio;
+    if (o.scadenza && (!scadMax || o.scadenza > scadMax)) scadMax = o.scadenza;
+  });
+  const giorniScad = (inizioMin && scadMax) ? _calGiorni(inizioMin, scadMax) : null;
+  const pmgScad = (nScad && giorniScad > 0) ? pnlScad / giorniScad : null;
+  const notaND = nScadND ? ` (${nScadND} n.d.)` : '';
+  const titoloScad = 'P&L totale a scadenza, scenario prudente: le operazioni a rischio definito (es. vertical) ' +
+    'contano la loro max perdita, quelle con perdita illimitata (es. call venduta scoperta) il premio incassato.' +
+    (nScadND ? ` ${nScadND} operazione/i senza dati sufficienti esclusa/e.` : '');
+  const titoloPmgScad = 'P&L a scadenza diviso i giorni dalla prima apertura (' + _calData(inizioMin) +
+    ') alla scadenza più lontana (' + _calData(scadMax) + ')' + (giorniScad > 0 ? ': ' + giorniScad + ' giorni.' : '.');
+
+  const voce = (lab, val, cls, titolo) => `<span class="cal-tot-voce"${titolo ? ` title="${_calEsc(titolo)}"` : ''}><span class="cal-tot-lab">${lab}</span><strong class="${cls || ''}">${val}</strong></span>`;
   // Se una strategia ha profitto o perdita illimitati, il totale lo indica accanto alla somma delle altre
   const totProf = (nProf ? _calSoldi(prof, true) : '') + (profInf ? (nProf ? ' + ' : '') + 'illimitato' : '');
   const totPerd = (nPerd ? _calSoldi(perd, true) : '') + (perdInf ? (nPerd ? ' + ' : '') + 'illimitata' : '');
@@ -151,6 +179,8 @@ function _calTotali(ops, etichetta) {
     voce('Margine', marg ? _calSoldi(marg) : '—') +
     voce('ROE', _calPct(roe), _calClasse(roe)) +
     voce('PmG', pmg ? _calSoldi(pmg, true) + '/g' : '—', _calClasse(pmg)) +
+    voce('P&L a scadenza', nScad ? _calSoldi(pnlScad, true) + notaND : '—', _calClasse(pnlScad), titoloScad) +
+    voce('PmG a scadenza', pmgScad !== null ? _calSoldi(pmgScad, true) + '/g' : '—', _calClasse(pmgScad), titoloPmgScad) +
     '</div>';
 }
 
@@ -174,7 +204,7 @@ async function renderCalendario() {
     const iniziale = _calValori(fi, inizio);
     const ultima = fu ? _calValori(fu, inizio) : null;
     ops.push({
-      nome, conto: contoDi(d),
+      nome, conto: contoDi(d), inizio,
       scadenza: (fu || fi).scadenza || '',
       ticker: _calTicker(fu || fi),
       iniziale, ultima, corrente: ultima || iniziale
