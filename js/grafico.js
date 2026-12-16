@@ -1498,18 +1498,22 @@ let rotellaZoomAttiva = false;
         }
       });
     }
+    // Etichette di prezzo (Spot, BE): con decimali, non arrotondate all'intero.
+    // Prezzi sotto 10 (es. natural gas 2.655): fino a 3 decimali; gli altri 2.
+    const etichettaPrezzo = v => v.toLocaleString('en-US',
+      { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 });
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
     if (showBEFlag) breakevens.forEach((be) => {
       if (be < xMin || be > xMax) return;
       const bx = xPix(be);
       svgContent += `<line x1="${bx}" y1="${padT}" x2="${bx}" y2="${H - padB}" stroke="#f1c40f" stroke-width="1.4" stroke-dasharray="5,3" stroke-opacity="0.9"/>`;
-      svgContent += `<text x="${bx + 3}" y="${H - padB - 6}" fill="#f1c40f" font-size="10" text-anchor="start">BE ${be.toFixed(0)}</text>`;
+      svgContent += `<text x="${bx + 3}" y="${H - padB - 6}" fill="#f1c40f" font-size="10" text-anchor="start">BE ${etichettaPrezzo(be)}</text>`;
     });
 
     if (spot >= xMin && spot <= xMax) {
       const sx = xPix(spot);
       svgContent += `<line x1="${sx}" y1="${padT}" x2="${sx}" y2="${H - padB}" stroke="#4f8cff" stroke-width="1.5" stroke-dasharray="4,3"/>`;
-      svgContent += `<text x="${sx}" y="${padT - 8}" fill="#4f8cff" font-size="11" text-anchor="middle">Spot ${Math.round(spot)}</text>`;
+      svgContent += `<text x="${sx}" y="${padT - 8}" fill="#4f8cff" font-size="11" text-anchor="middle">Spot ${etichettaPrezzo(spot)}</text>`;
     }
 
     // Scenari con movimento di prezzo: linea sul nuovo prezzo (tratteggio dello scenario,
