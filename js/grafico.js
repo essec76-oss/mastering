@@ -1592,6 +1592,55 @@ let rotellaZoomAttiva = false;
     document.querySelectorAll('#hoverLayer text[data-hover-row]').forEach(n => n.remove());
   }
 
+  // Tooltip in posizione fissa (non segue il mouse): nell'angolo del grafico dove
+  // le curve visibili passano di meno (a pari merito: in basso a sinistra, in basso
+  // a destra, in alto a sinistra, in alto a destra). Scelto una volta per disegno e
+  // dimensione del riquadro, così resta fermo mentre il cursore si sposta.
+  function angoloTooltip(boxW, boxH) {
+    const g = chartGeom;
+    const chiave = boxW + 'x' + boxH;
+    if (g._angoloTooltip && g._angoloTooltip.chiave === chiave) return g._angoloTooltip;
+    const m = 6;
+    const xSx = g.padL + m, xDx = Math.max(2, g.W - g.padR - m - boxW);
+    const yAlto = g.padT + m, yBasso = Math.max(g.padT + m, g.H - g.padB - m - boxH);
+    const angoli = [
+      { x: xSx, y: yBasso }, { x: xDx, y: yBasso },
+      { x: xSx, y: yAlto }, { x: xDx, y: yAlto }
+    ];
+    // Punti (in pixel) delle curve visibili: payoff, precedente, scenari, greche
+    const punti = [];
+    const aggiungi = (pts, k) => (pts || []).forEach(p => {
+      if (isFinite(p[k])) punti.push([g.xPix(p.S), g.yPix(p[k])]);
+    });
+    if (g.vis.corrente.expiry) aggiungi(g.ptsCorrente, 'pnlExpiry');
+    if (g.vis.corrente.now) aggiungi(g.ptsCorrente, 'pnlNow');
+    if (g.ptsPrecedente && g.vis.precedente) {
+      if (g.vis.precedente.expiry) aggiungi(g.ptsPrecedente, 'pnlExpiry');
+      if (g.vis.precedente.now) aggiungi(g.ptsPrecedente, 'pnlNow');
+    }
+    if (g.vis.corrente.now) (g.scenari || []).forEach(sc => {
+      if (sc.pnl) g.ptsCorrente.forEach((p, i) => {
+        if (isFinite(sc.pnl[i])) punti.push([g.xPix(p.S), g.yPix(sc.pnl[i])]);
+      });
+    });
+    if (g.greche) g.greche.attive.forEach(gr => {
+      g.ptsCorrente.forEach((p, i) => {
+        const v = g.greche.valori[i] ? g.greche.valori[i][gr.key] : NaN;
+        if (isFinite(v)) punti.push([g.xPix(p.S), g.greche.y[gr.key](v)]);
+      });
+    });
+    let migliore = angoli[0], minimo = Infinity;
+    angoli.forEach(a => {
+      let n = 0;
+      punti.forEach(([x, y]) => {
+        if (x >= a.x - 4 && x <= a.x + boxW + 4 && y >= a.y - 4 && y <= a.y + boxH + 4) n++;
+      });
+      if (n < minimo) { minimo = n; migliore = a; }
+    });
+    g._angoloTooltip = { chiave, x: migliore.x, y: migliore.y };
+    return g._angoloTooltip;
+  }
+
   function handleChartHover(e) {
     if (!chartGeom || !chartGeom.ptsCorrente || !chartGeom.ptsCorrente.length) return;
     const svg = el('payoffChart');
@@ -1729,7 +1778,6 @@ let rotellaZoomAttiva = false;
 
     // Greche accese: valore reale (non scalato) al prezzo del cursore
     const gh = chartGeom.greche;
-    let refYGreca = null;
     if (gh && gh.attive.length) {
       const iG = ptsCorrente.indexOf(nearestC);
       const vG = iG >= 0 ? gh.valori[iG] : null;
@@ -1753,7 +1801,6 @@ let rotellaZoomAttiva = false;
             righe.push({ tipo: 'greca', colore: gr.colore,
               testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}` });
           });
-          if (refYGreca === null) refYGreca = gh.y[gr.key](v);
         });
       }
     }
@@ -1761,13 +1808,8 @@ let rotellaZoomAttiva = false;
     // Riquadro più largo se una riga è lunga (delta con valore per punto)
     const boxW = Math.max(210, ...righe.map(r => 28 + 6 * (r.testo.length + (r.extra ? r.extra.length : 0))));
     const boxH = 8 + righe.length * 15;
-    let boxX = px + 12;
-    if (boxX + boxW > W - padR) boxX = px - boxW - 12;
-    boxX = Math.max(2, boxX); // su schermi stretti non esce dal grafico
-    const refY = (vis.corrente.expiry || vis.corrente.now)
-      ? (vis.corrente.expiry ? yPix(nearestC.pnlExpiry) : yPix(nearestC.pnlNow))
-      : (refYGreca !== null ? refYGreca : yPix(0));
-    let boxY = Math.max(padT + 4, Math.min(refY - boxH - 8, H - padB - boxH - 4));
+    // Posizione fissa nell'angolo più libero (vedi angoloTooltip), non legata al mouse
+    const { x: boxX, y: boxY } = angoloTooltip(boxW, boxH);
 
     box.setAttribute('x', boxX);
     box.setAttribute('y', boxY);
