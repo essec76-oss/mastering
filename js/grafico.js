@@ -145,17 +145,16 @@
     ];
     const ora = (typeof window.oraCongelataScheda === 'function') ? window.oraCongelataScheda(scheda) : null;
     if (ora) valori.push(['oraAnalisi', ora]);
-    const salvati = [];
+    const ripristini = [];
     valori.forEach(([id, v]) => {
       const e = el(id);
       if (!e || v === undefined || v === null || v === '') return;
-      salvati.push([e, e.value]);
-      e.value = v;
+      ripristini.push(valoreTemporaneo(e, v)); // la casella a video non cambia
     });
     try {
       return fn();
     } finally {
-      salvati.forEach(([e, v]) => { e.value = v; });
+      ripristini.reverse().forEach(r => r());
     }
   }
 
