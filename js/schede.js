@@ -77,7 +77,8 @@ function renderScheda() {
 // Clona la scheda attuale in una nuova "Comparazione N".
 // La nuova scheda diventa attiva; il grafico la confronterà con quella precedente.
 // Data analisi iniziale: presa dalla Matrice (immutabile).
-// Data analisi attuale: copiata dalla scheda di partenza, poi indipendente.
+// Data analisi attuale: parte da oggi (la Matrice resta ferma alla data iniziale),
+// poi indipendente e modificabile.
 // Premio vuoto o zero nella comparazione: prende il prezzo teorico attuale
 // della scheda di partenza (stessa funzione della colonna PREZZO ATT.).
 function creaComparazione() {
@@ -104,6 +105,8 @@ function creaComparazione() {
     ? stato.cash
     : (parseFloat(clone.par && clone.par.cash) || 0);
   clone.par = { ...(clone.par || {}), cash: String(cashOrigine) };
+  // La comparazione è la vista che scorre nel tempo: data analisi attuale = oggi
+  clone.par.dataAnalisi = dataOggiIso();
 
   (clone.opzioni || []).forEach((o, i) => {
     const vuoto = o.premio === '' || o.premio === null || o.premio === undefined || Number(o.premio) === 0;

@@ -135,15 +135,18 @@ function applicaDati(dati) {
     applicaModalita(modSalvata);
 
     // Data analisi attuale: all'apertura dell'app e al richiamo di una strategia
-    // si porta sempre a oggi (resta modificabile). La data analisi iniziale non cambia:
-    // se una scheda non l'aveva ancora fissata, prende la data salvata prima di aggiornarla.
+    // le comparazioni si portano a oggi (restano modificabili); la Matrice resta
+    // sempre ferma alla sua data iniziale (fotografia dell'operazione all'apertura).
+    // La data analisi iniziale non cambia: se una scheda non l'aveva ancora fissata,
+    // prende la data salvata prima di aggiornarla.
     const oggi = dataOggiIso();
-    (stato.schede || []).forEach(sc => {
+    (stato.schede || []).forEach((sc, i) => {
       if (!sc || !sc.par) return;
       if (!sc.par.dataAnalisiIniziale && sc.par.dataAnalisi) sc.par.dataAnalisiIniziale = sc.par.dataAnalisi;
-      sc.par.dataAnalisi = oggi;
+      sc.par.dataAnalisi = (i === 0 && sc.par.dataAnalisiIniziale) ? sc.par.dataAnalisiIniziale : oggi;
     });
-    if (el('dataAnalisi')) el('dataAnalisi').value = oggi;
+    const attivaPar = (stato.schede && stato.schede[stato.attiva] && stato.schede[stato.attiva].par) || null;
+    if (el('dataAnalisi')) el('dataAnalisi').value = (attivaPar && attivaPar.dataAnalisi) || oggi;
 }
 
 // ============================================================

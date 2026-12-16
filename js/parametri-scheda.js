@@ -50,6 +50,25 @@
     s.par.dataAnalisiIniziale = daMatrice || s.par.dataAnalisi || dataOggiIso();
   }
 
+  // Matrice: fotografia dell'operazione all'apertura. La sua data analisi attuale
+  // resta sempre uguale alla data analisi iniziale e non si modifica;
+  // per far scorrere il tempo si crea una comparazione.
+  function eMatrice(s) {
+    return !!s && stato.schede[0] === s;
+  }
+  function fissaDataMatrice(s) {
+    if (eMatrice(s) && s.par && s.par.dataAnalisiIniziale) s.par.dataAnalisi = s.par.dataAnalisiIniziale;
+  }
+  function aggiornaBloccoDataAnalisi(s) {
+    const e = document.getElementById('dataAnalisi');
+    if (!e) return;
+    const bloccata = eMatrice(s);
+    e.disabled = bloccata;
+    e.title = bloccata
+      ? 'Matrice: data analisi fissata alla data iniziale dell\'operazione (non modificabile). Per far scorrere il tempo crea una comparazione.'
+      : 'Data di riferimento per il time decay delle opzioni e i giorni residui della scheda corrente. Modificabile, indipendente per ogni scheda.';
+  }
+
   // Porta i campi sulla scheda attiva, se è cambiata
   function applica() {
     const s = schedaAttiva();
@@ -61,7 +80,9 @@
       delete s.par.dataAnalisiIniziale;
     }
     completaIniziale(s);
+    fissaDataMatrice(s);
     scrivi(s.par);
+    aggiornaBloccoDataAnalisi(s);
     _caricata = s;
   }
 
@@ -76,6 +97,7 @@
       if (precedente[k]) nuovo[k] = precedente[k];
     });
     s.par = nuovo;
+    fissaDataMatrice(s);
   }
 
   CAMPI.forEach(c => {
@@ -106,7 +128,8 @@
   // Comparazione: la nuova scheda riceve una COPIA dei parametri della scheda di partenza
   // (inclusa la data analisi iniziale, che resta quella della Matrice), cash compreso:
   // il cash fa parte della strategia e passa alla comparazione; poi ogni scheda
-  // ha il proprio, modificabile in modo indipendente (vedi creaComparazione in schede.js)
+  // ha il proprio, modificabile in modo indipendente (vedi creaComparazione in schede.js).
+  // La data analisi attuale della nuova comparazione parte da oggi.
   if (typeof window.creaComparazione === 'function') {
     const _cc = window.creaComparazione;
     window.creaComparazione = function () {
@@ -115,7 +138,7 @@
       const risultato = _cc.apply(this, arguments);
       const nuova = schedaAttiva();
       if (nuova && prev && nuova !== prev) {
-        nuova.par = { ...(prev.par || leggi()) };
+        nuova.par = { ...(prev.par || leggi()), dataAnalisi: dataOggiIso() };
       }
       _caricata = null; // forza il ricaricamento dei campi dalla nuova scheda
       applica();
