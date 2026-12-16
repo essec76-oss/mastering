@@ -198,11 +198,14 @@
     const nuovo = window.spotScenarioDati(sd, base);
     const spotPrima = spotSenzaScenario;
     spotSenzaScenario = base > 0 ? base : null;
-    if (inp && nuovo > 0 && nuovo !== base) inp.value = String(Math.round(nuovo * 100) / 100);
+    // Spot dello scenario solo per il calcolo: la casella a video non cambia
+    const ripristina = (inp && nuovo > 0 && nuovo !== base)
+      ? valoreTemporaneo(inp, String(Math.round(nuovo * 100) / 100))
+      : null;
     try {
       return window.conScenarioWhatIf(sd, fn);
     } finally {
-      if (inp) inp.value = prima;
+      if (ripristina) ripristina();
       spotSenzaScenario = spotPrima;
     }
   };

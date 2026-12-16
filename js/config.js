@@ -25,6 +25,25 @@
   }).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
+// Valore temporaneo di un campo durante un calcolo (es. parametri della scheda
+// «Precedente», spot dello scenario). Il calcolo legge e.value = v, ma il testo nella
+// casella non viene toccato: riscriverlo e poi ripristinarlo cancellava il punto
+// decimale mentre si digitava (es. «20.» diventava «20» e poi «205»).
+// Restituisce la funzione che ripristina il campo (chiamarle in ordine inverso).
+function valoreTemporaneo(e, v) {
+  const prima = Object.getOwnPropertyDescriptor(e, 'value');
+  let val = (v === undefined || v === null) ? '' : String(v);
+  Object.defineProperty(e, 'value', {
+    configurable: true,
+    get: function () { return val; },
+    set: function (x) { val = (x === undefined || x === null) ? '' : String(x); }
+  });
+  return function () {
+    if (prima) Object.defineProperty(e, 'value', prima);
+    else delete e.value;
+  };
+}
+
 // Moltiplicatori futures
 const MOLTIPLICATORI = {
   // Indici
