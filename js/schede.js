@@ -107,6 +107,7 @@ function creaComparazione() {
   clone.par = { ...(clone.par || {}), cash: String(cashOrigine) };
   // La comparazione è la vista che scorre nel tempo: data analisi attuale = oggi
   clone.par.dataAnalisi = dataOggiIso();
+  delete clone.par.oraAnalisiIniziale; // l'ora congelata (0DTE) è solo della Matrice
 
   (clone.opzioni || []).forEach((o, i) => {
     const vuoto = o.premio === '' || o.premio === null || o.premio === undefined || Number(o.premio) === 0;
