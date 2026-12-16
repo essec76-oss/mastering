@@ -83,12 +83,17 @@
       const out = { q: 0, pnl: 0, pxq: 0, fee: 0 };
       if (m.attivo === false) return out;
       const qAp = m.quantita || 0;
-      const q = Math.min(parseFloat(m.chQta) || 0, qAp);
+      const chQta = parseFloat(m.chQta) || 0;
+      const q = Math.min(chQta, qAp);
       if (q <= 0) return out;
       const segno = m.direzione === 'LONG' ? 1 : -1;
       const costo = (typeof m.chCosto === 'number') ? m.chCosto : sporco[idx];
-      const pxq = parseFloat(m.chPxQ) || 0;
-      const fee = parseFloat(m.chFee) || 0;
+      // Quantità della riga ridotta sotto la quantità chiusa (riga modificata a mano):
+      // prezzo × quantità e fee di chiusura si riproporzionano sulla quantità rimasta,
+      // così il prezzo medio di chiusura resta quello registrato
+      const quota = chQta > q ? q / chQta : 1;
+      const pxq = (parseFloat(m.chPxQ) || 0) * quota;
+      const fee = (parseFloat(m.chFee) || 0) * quota;
       out.q = q;
       out.pxq = pxq;
       out.fee = fee;

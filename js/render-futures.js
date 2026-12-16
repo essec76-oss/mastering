@@ -314,11 +314,12 @@
         <option value="LONG" ${!isShort ? 'selected' : ''}>BUY</option>
         <option value="SHORT" ${isShort ? 'selected' : ''}>SELL</option>
       `;
-      // Bloccato quando la riga ha già una posizione aperta (qAp > 0):
-      // l'unica inversione possibile è lo scarico.
-      selTipo.disabled = qAp > 0 || backLocked;
-      selTipo.title = (qAp > 0)
-        ? 'Direzione bloccata: l\'inversione avviene solo con lo scarico'
+      // Sempre modificabile (anche con quantità inserita o riga chiusa): si può
+      // correggere un movimento senza eliminarlo e ricrearlo. Bloccato solo con
+      // il Back in vista Front.
+      selTipo.disabled = backLocked;
+      selTipo.title = backLocked
+        ? 'Imposta il toggle su Back per modificare'
         : 'BUY = posizione long, SELL = posizione short';
       selTipo.addEventListener('change', e => {
         scheda[col][idx].direzione = e.target.value;
@@ -334,11 +335,16 @@
       inQta.type = 'number'; inQta.step = '1'; inQta.min = '0';
       inQta.value = (mov.quantita > 0) ? mov.quantita : '';
       inQta.placeholder = '—';
-      inQta.disabled = qCh > 0 || backLocked;
+      // Sempre modificabile, anche con una chiusura registrata sulla riga
+      inQta.disabled = backLocked;
       inQta.addEventListener('input', e => {
         const q = (e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0));
         scheda[col][idx].quantita = q;
         aggiornaCalcolati(col); calcolaTutto();
+      });
+      // Riga con chiusura: a fine modifica si ridisegna (stato aperta/chiusa, Q.tà Close)
+      inQta.addEventListener('change', () => {
+        if ((parseFloat(scheda[col][idx].chQta) || 0) > 0) { renderMovimenti(col); calcolaTutto(); }
       });
       tdQta.appendChild(inQta); tr.appendChild(tdQta);
 
@@ -350,7 +356,7 @@
       inPrezzo.className = 'prezzo-nominale';
       inPrezzo.value = (mov.prezzoPulito > 0) ? conv(mov.prezzoPulito) : '';
       inPrezzo.placeholder = '—';
-      inPrezzo.disabled = qCh > 0 || backLocked;
+      inPrezzo.disabled = backLocked; // sempre modificabile, anche con riga chiusa
       inPrezzo.addEventListener('input', e => {
         scheda[col][idx].prezzoPulito = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
         aggiornaCalcolati(col); calcolaTutto();
@@ -633,7 +639,8 @@ function aggiornaTitoloChiusure(col) {
 function annullaChiusuraRiga(col, idx) {
   const m = schedaAttiva()[col][idx];
   if (!m || !((parseFloat(m.chQta) || 0) > 0)) return;
-  if (!confirm('Riaprire la riga ' + (idx + 1) + ' annullando la sua chiusura (' + m.chQta + ' contratti)?')) return;
+  const qChiusa = Math.min(parseFloat(m.chQta) || 0, m.quantita || 0);
+  if (!confirm('Riaprire la riga ' + (idx + 1) + ' annullando la sua chiusura (' + qChiusa + ' contratti)?')) return;
   azzeraChiusuraRiga(m);
   renderMovimenti(col); calcolaTutto();
 }
