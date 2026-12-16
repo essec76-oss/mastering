@@ -55,7 +55,16 @@ function selezionaScheda(i) {
 function renderScheda() {
   const scheda = schedaAttiva();
   document.body.classList.toggle('scheda-comp', stato.attiva > 0);
-  
+
+  // Apertura di una comparazione (cambio scheda, nuova comparazione, strategia
+  // richiamata): le curve della scheda precedente partono spente; si riaccendono
+  // a mano (P&L a scadenza / Now o clic su «Precedente»). Prima del ricalcolo,
+  // così il grafico si disegna già senza.
+  if (stato.attiva > 0) {
+    ['showExpiryPrecedente', 'showNowPrecedente'].forEach(id => { if (el(id)) el(id).checked = false; });
+    if (typeof window.aggiornaEtichetteVisioni === 'function') window.aggiornaEtichetteVisioni();
+  }
+
   if (typeof applicaModalita === 'function') {
     applicaModalita(stato.modalita || '');
   } else {
