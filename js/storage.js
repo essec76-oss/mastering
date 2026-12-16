@@ -886,6 +886,18 @@ function reset(senzaConferma) {
     chartView.userMoved = false;
     chartView._sig = null;
   }
+  // Nuova operazione da zero: nessuno scenario acceso e comandi del grafico
+  // come all'apertura dell'app (greche, breakeven, Dev. std spenti; curve P&L accese)
+  if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
+  ['showExpiryCorrente', 'showNowCorrente', 'showExpiryPrecedente', 'showNowPrecedente',
+   'showBE', 'showSigmaUI', 'showGrecaDelta', 'showGrecaGamma', 'showGrecaVega',
+   'showGrecaTheta', 'showGrecaVanna', 'showGrecaCharm', 'showGrecaPop'].forEach(id => {
+    const c = el(id);
+    if (c) c.checked = c.defaultChecked;
+  });
+  if (el('showSigma') && el('showSigmaUI')) el('showSigma').checked = !el('showSigmaUI').checked; // ponte Dev. std (logica inversa)
+  if (el('nSD')) el('nSD').value = '2';
+  if (typeof window.aggiornaEtichetteVisioni === 'function') window.aggiornaEtichetteVisioni();
   if (el('nomeStrategia')) el('nomeStrategia').value = '';
   // Svuota esplicitamente i select globali: applicaModalita('') blocca l'UI
   // ma non ripulisce i valori precedenti.
