@@ -496,6 +496,7 @@ let rotellaZoomAttiva = false;
     if (!(window.scenarioDatiAttivo && window.scenarioDatiAttivo())) {
       updateBreakevenLabels(bes, spot);
       updatePOPLabel(popAttiva);
+      updateToccoLabel(calcolaTocco(scheda, spot, bes, rc));
     }
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
     const centered = centeredChartRange(spot, bes);
@@ -1122,6 +1123,7 @@ let rotellaZoomAttiva = false;
       chartView.hasPrecedente = false;
       updateBreakevenLabels([], 0);
       updatePOPLabel(null);
+      updateToccoLabel(null);
       aggiornaHeaderComparazione(spot);
       aggiornaRiquadriRiepilogo(scheda, rc, spot, []);
       chartView.sigma = null;
@@ -1177,6 +1179,7 @@ let rotellaZoomAttiva = false;
       }
       updateBreakevenLabels(besD, spotD);
       updatePOPLabel(popD);
+      updateToccoLabel(calcolaTocco(scheda, spotD, besD, rcD));
       // Riepilogo comparazione: va chiamato dopo updatePOPLabel
       aggiornaHeaderComparazione(spotD);
       aggiornaRiquadriRiepilogo(scheda, rcD, spotD, besD);
