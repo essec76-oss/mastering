@@ -126,6 +126,41 @@ if (el('showExpiryCorrente'))   el('showExpiryCorrente').addEventListener('chang
 if (el('showNowCorrente'))      el('showNowCorrente').addEventListener('change',      () => redrawChartFromView());
 if (el('showExpiryPrecedente')) el('showExpiryPrecedente').addEventListener('change', () => redrawChartFromView());
 if (el('showNowPrecedente'))    el('showNowPrecedente').addEventListener('change',    () => redrawChartFromView());
+
+// Clic sulla parola «Corrente» / «Precedente»: spegne con un clic unico tutta la visione
+// (P&L a scadenza + Now teorico). Se è già tutta spenta, la riaccende.
+// Il gruppo si attenua quando entrambe le curve sono spente.
+const VISIONI_GRAFICO = [
+  { gruppo: 'ctrlGroupCorrente',   expiry: 'showExpiryCorrente',   now: 'showNowCorrente' },
+  { gruppo: 'ctrlGroupPrecedente', expiry: 'showExpiryPrecedente', now: 'showNowPrecedente' }
+];
+window.aggiornaEtichetteVisioni = function () {
+  VISIONI_GRAFICO.forEach(v => {
+    const g = el(v.gruppo), exp = el(v.expiry), now = el(v.now);
+    if (!g || !exp || !now) return;
+    g.classList.toggle('spenta', !exp.checked && !now.checked);
+  });
+};
+VISIONI_GRAFICO.forEach(v => {
+  const g = el(v.gruppo);
+  const etichetta = g && g.querySelector('.ctrl-label');
+  if (!etichetta) return;
+  const commuta = () => {
+    const exp = el(v.expiry), now = el(v.now);
+    if (!exp || !now) return;
+    const accendi = !exp.checked && !now.checked; // tutto spento → riaccende; altrimenti spegne tutto
+    exp.checked = accendi;
+    now.checked = accendi;
+    window.aggiornaEtichetteVisioni();
+    redrawChartFromView();
+  };
+  etichetta.addEventListener('click', commuta);
+  etichetta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); commuta(); }
+  });
+  [v.expiry, v.now].forEach(id => { if (el(id)) el(id).addEventListener('change', window.aggiornaEtichetteVisioni); });
+});
+window.aggiornaEtichetteVisioni();
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
