@@ -1008,6 +1008,9 @@ let rotellaZoomAttiva = false;
   }
 
   function redrawChartFromView() {
+    // Etichette Corrente/Precedente attenuate se la visione è tutta spenta
+    // (serve anche quando lo Scenario spegne da solo le curve della comparazione)
+    if (typeof window.aggiornaEtichetteVisioni === 'function') window.aggiornaEtichetteVisioni();
     const { xMin, xMax, lastSpot, breakevens } = chartView;
     if (!(lastSpot > 0) || xMin == null || xMax == null) return;
     const showExpiryC = el('showExpiryCorrente')   ? el('showExpiryCorrente').checked   : true;
