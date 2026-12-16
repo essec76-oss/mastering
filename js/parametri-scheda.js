@@ -64,9 +64,15 @@
     if (!e) return;
     const bloccata = eMatrice(s);
     e.disabled = bloccata;
-    e.title = bloccata
-      ? 'Matrice: data analisi fissata alla data iniziale dell\'operazione (non modificabile). Per far scorrere il tempo crea una comparazione.'
-      : 'Data di riferimento per il time decay delle opzioni e i giorni residui della scheda corrente. Modificabile, indipendente per ogni scheda.';
+    // Nella Matrice la data analisi attuale è congelata alla data iniziale: il campo sparisce
+    const gruppo = document.getElementById('gruppoDataAnalisi');
+    if (gruppo) gruppo.style.display = bloccata ? 'none' : '';
+    const iniz = document.getElementById('dataAnalisiIniziale');
+    if (iniz) {
+      iniz.title = bloccata
+        ? 'Data di partenza dell\'operazione: fissata alla creazione e non modificabile. Nella Matrice l\'analisi è congelata a questa data; per far scorrere il tempo crea una comparazione.'
+        : 'Data di partenza dell\'operazione: fissata alla creazione e non modificabile. Usata per i giorni totali (PmG).';
+    }
   }
 
   // Porta i campi sulla scheda attiva, se è cambiata
