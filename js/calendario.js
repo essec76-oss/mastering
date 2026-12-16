@@ -7,6 +7,8 @@
 // Totali per mese e generale sulla riga più recente.
 // Max profitto / max perdita = estremi del P&L a scadenza (analisiPayoffScadenza);
 // ROE e PmG sul max profitto.
+// PmG dei totali = somma dei PmG delle operazioni: è il rendimento giornaliero
+// finché sono aperte tutte insieme, cioè fino alla scadenza minima.
 // Totali: anche «P&L a scadenza» in scenario prudente (rischio definito → max perdita,
 // perdita illimitata → premio incassato) e il suo PmG dalla prima apertura
 // alla scadenza più lontana.
@@ -129,8 +131,11 @@ function _calRiga(nome, tipo, v, ticker, sola) {
 
 // Riquadro dei totali (mese o generale)
 function _calTotali(ops, etichetta) {
-  let prof = 0, nProf = 0, perd = 0, nPerd = 0, marg = 0, pmg = 0;
+  let prof = 0, nProf = 0, perd = 0, nPerd = 0, marg = 0, pmg = 0, nPmg = 0;
   let profInf = false, perdInf = false;
+  // PmG: finestra in cui le operazioni sono aperte tutte insieme
+  // (dall'ultima apertura alla scadenza minima)
+  let pmgScadMin = '', pmgInizioMax = '';
   // Totali sulla riga più recente (ultima comparazione, o la Matrice se non ce ne sono)
   ops.forEach(o => {
     const c = o.corrente;
@@ -139,7 +144,11 @@ function _calTotali(ops, etichetta) {
     if (c.maxPerd === -Infinity) perdInf = true;
     else if (c.maxPerd !== null && c.maxPerd < 0) { perd += c.maxPerd; nPerd++; }
     if (c.margine !== null) marg += c.margine;
-    if (c.pmg !== null) pmg += c.pmg;
+    if (c.pmg !== null) {
+      pmg += c.pmg; nPmg++;
+      if (o.scadenza && (!pmgScadMin || o.scadenza < pmgScadMin)) pmgScadMin = o.scadenza;
+      if (o.inizio && (!pmgInizioMax || o.inizio > pmgInizioMax)) pmgInizioMax = o.inizio;
+    }
   });
   const roe = (nProf && marg) ? prof / marg : null;
 
@@ -164,6 +173,15 @@ function _calTotali(ops, etichetta) {
   const titoloScad = 'P&L totale a scadenza, scenario prudente: le operazioni a rischio definito (es. vertical) ' +
     'contano la loro max perdita, quelle con perdita illimitata (es. call venduta scoperta) il premio incassato.' +
     (nScadND ? ` ${nScadND} operazione/i senza dati sufficienti esclusa/e.` : '');
+  const labPmg = pmgScadMin ? 'PmG fino al ' + _calData(pmgScadMin) : 'PmG';
+  const titoloPmg = 'Somma dei PmG delle singole operazioni (max profitto / giorni dall\'apertura alla scadenza): ' +
+    'è quanto rende il portafoglio al giorno finché le operazioni sono aperte tutte insieme, ' +
+    'cioè fino alla scadenza minima' + (pmgScadMin ? ' (' + _calData(pmgScadMin) + ')' : '') +
+    '. Dopo quella data la prima operazione scade e il PmG cambia.' +
+    ((pmgInizioMax && pmgScadMin && pmgInizioMax >= pmgScadMin)
+      ? ' Attenzione: l\'ultima operazione è stata aperta il ' + _calData(pmgInizioMax) +
+        ', non prima della scadenza minima: le operazioni non sono mai aperte tutte insieme.'
+      : '');
   const titoloPmgScad = 'P&L a scadenza diviso i giorni dalla prima apertura (' + _calData(inizioMin) +
     ') alla scadenza più lontana (' + _calData(scadMax) + ')' + (giorniScad > 0 ? ': ' + giorniScad + ' giorni.' : '.');
 
@@ -178,7 +196,7 @@ function _calTotali(ops, etichetta) {
     voce('Max perdita', totPerd || '—', perdInf ? 'neg' : _calClasse(perd)) +
     voce('Margine', marg ? _calSoldi(marg) : '—') +
     voce('ROE', _calPct(roe), _calClasse(roe)) +
-    voce('PmG', pmg ? _calSoldi(pmg, true) + '/g' : '—', _calClasse(pmg)) +
+    voce(labPmg, nPmg ? _calSoldi(pmg, true) + '/g' : '—', _calClasse(pmg), titoloPmg) +
     voce('P&L a scadenza', nScad ? _calSoldi(pnlScad, true) + notaND : '—', _calClasse(pnlScad), titoloScad) +
     voce('PmG a scadenza', pmgScad !== null ? _calSoldi(pmgScad, true) + '/g' : '—', _calClasse(pmgScad), titoloPmgScad) +
     '</div>';
