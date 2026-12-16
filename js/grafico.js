@@ -1560,6 +1560,7 @@ let rotellaZoomAttiva = false;
       nomePrecedente: precedente ? precedente.nome : null,
       vis,
       activeColor: corrente.colore,
+      colorePrecedente: precedente ? precedente.colore : '#fb923c',
       // Valore scritto sull'asse accanto alla linea orizzontale (null = asse senza valori)
       etichettaY: asseYNascosto ? null : v => {
         if (popSolaReale) return v.toFixed(1) + '%';
@@ -1594,6 +1595,108 @@ let rotellaZoomAttiva = false;
     });
     // Righe del tooltip create a ogni passaggio: via anche loro, insieme al riquadro
     document.querySelectorAll('#hoverLayer text[data-hover-row]').forEach(n => n.remove());
+    // Proiezioni sugli assi (pallini, linee, etichette di P&L e prezzo)
+    document.querySelectorAll('#hoverLayer [data-hover-proj]').forEach(n => n.remove());
+  }
+
+  // Valori proiettati sugli assi all'altezza dei pallini (intersezione tra la verticale
+  // del cursore e le curve), non più in un riquadro:
+  // - P&L sull'asse sinistro, esattamente in linea con il proprio pallino; le etichette
+  //   coprono i numeri fissi dell'asse e scorrono su e giù con il cursore.
+  //   Scadenza = etichetta piena (come la linea spessa), Now = etichetta bordata
+  //   (linea sottile), scenari = bordo tratteggiato. Colori delle curve.
+  // - Prezzo sull'asse in basso, sotto la linea verticale.
+  // Etichette troppo vicine si scostano quanto basta per non sovrapporsi.
+  function disegnaProiezioni(layer, px, nearestC, nearestP, iC, fmt) {
+    const g = chartGeom;
+    if (!layer || !g) return;
+    layer.querySelectorAll('[data-hover-proj]').forEach(n => n.remove());
+    const NS = 'http://www.w3.org/2000/svg';
+    const crea = (tag, attr) => {
+      const n = document.createElementNS(NS, tag);
+      n.setAttribute('data-hover-proj', '');
+      Object.keys(attr).forEach(k => n.setAttribute(k, attr[k]));
+      layer.appendChild(n);
+      return n;
+    };
+    const misura = t => {
+      const w = t.getComputedTextLength ? t.getComputedTextLength() : 0;
+      return w > 0 ? w : t.textContent.length * 6.2;
+    };
+    const { padL, padR, padT, padB, W, H, yPix, vis } = g;
+    const font = 'Segoe UI, Roboto, sans-serif';
+
+    // Prezzo sull'asse in basso (3 decimali sotto 10, es. natural gas)
+    const S = nearestC.S;
+    const tP = crea('text', { y: H - padB + 15, fill: '#0c0e12', 'font-size': 11, 'font-weight': 700,
+      'font-family': font, 'text-anchor': 'middle' });
+    tP.textContent = S.toLocaleString('en-US',
+      { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(S) < 10 ? 3 : 2 });
+    const wP = misura(tP) + 12;
+    const xP = Math.max(padL + wP / 2, Math.min(W - padR - wP / 2, px));
+    tP.setAttribute('x', xP);
+    layer.insertBefore(crea('rect', { x: xP - wP / 2, y: H - padB + 2, width: wP, height: 17, rx: 3,
+      fill: '#a8b0c0' }), tP);
+
+    // P&L sull'asse sinistro (solo se l'asse mostra il P&L)
+    if (!g.etichettaY) return;
+    const voci = [];
+    const aggiungi = (v, colore, tipo) => { if (isFinite(v)) voci.push({ v, colore, tipo }); };
+    if (vis.corrente.expiry) aggiungi(nearestC.pnlExpiry, g.activeColor, 'scad');
+    if (vis.corrente.now) aggiungi(nearestC.pnlNow, g.activeColor, 'now');
+    if (nearestP && vis.precedente) {
+      if (vis.precedente.expiry) aggiungi(nearestP.pnlExpiry, g.colorePrecedente, 'scad');
+      if (vis.precedente.now) aggiungi(nearestP.pnlNow, g.colorePrecedente, 'now');
+    }
+    if (iC >= 0 && vis.corrente.now) (g.scenari || []).forEach(sc =>
+      aggiungi(sc.pnl ? sc.pnl[iC] : NaN, g.activeColor, 'scenario'));
+    // Now uguale alla scadenza della stessa curva (es. solo futures): una sola etichetta
+    for (let i = voci.length - 1; i >= 0; i--) {
+      const vc = voci[i];
+      if (vc.tipo !== 'now') continue;
+      if (voci.some(a => a.tipo === 'scad' && a.colore === vc.colore && Math.abs(a.v - vc.v) < 0.005)) voci.splice(i, 1);
+    }
+    if (!voci.length) return;
+    // Pallini pieni (scadenza) disegnati sopra quelli bordati
+    voci.sort((a, b) => (a.tipo === 'scad') - (b.tipo === 'scad'));
+
+    const hE = 16;
+    const yAlto = padT, yBasso = H - padB;
+    voci.forEach(vc => {
+      vc.yDot = yPix(vc.v);
+      vc.dentro = vc.yDot >= yAlto && vc.yDot <= yBasso;
+      vc.yEt = Math.max(yAlto + hE / 2, Math.min(yBasso - hE / 2, vc.yDot));
+    });
+    // Linee di proiezione dal pallino all'asse, poi i pallini
+    voci.forEach(vc => {
+      if (!vc.dentro) return;
+      crea('line', { x1: padL, y1: vc.yDot, x2: px, y2: vc.yDot, stroke: vc.colore,
+        'stroke-width': 1, 'stroke-dasharray': '2,3', opacity: 0.6 });
+    });
+    voci.forEach(vc => {
+      if (!vc.dentro) return;
+      if (vc.tipo === 'scad') crea('circle', { cx: px, cy: vc.yDot, r: 4, fill: vc.colore, stroke: '#0c0e12', 'stroke-width': 1.5 });
+      else crea('circle', { cx: px, cy: vc.yDot, r: 3.5, fill: '#0c0e12', stroke: vc.colore, 'stroke-width': 1.5 });
+    });
+    // Etichette: dall'alto in basso, scostate quanto basta per non sovrapporsi
+    const ord = voci.slice().sort((a, b) => a.yEt - b.yEt);
+    for (let i = 1; i < ord.length; i++) ord[i].yEt = Math.max(ord[i].yEt, ord[i - 1].yEt + hE);
+    if (ord[ord.length - 1].yEt > yBasso - hE / 2) {
+      ord[ord.length - 1].yEt = yBasso - hE / 2;
+      for (let i = ord.length - 2; i >= 0; i--) ord[i].yEt = Math.min(ord[i].yEt, ord[i + 1].yEt - hE);
+    }
+    ord.forEach(vc => {
+      const pieno = vc.tipo === 'scad';
+      const t = crea('text', { y: vc.yEt + 3.5, fill: pieno ? '#0c0e12' : vc.colore, 'font-size': 10,
+        'font-weight': pieno ? 700 : 600, 'font-family': font, 'text-anchor': 'end' });
+      t.textContent = fmt(vc.v);
+      const w = Math.max(padL - 2, misura(t) + 10);
+      t.setAttribute('x', 1 + w - 5);
+      const r = crea('rect', { x: 1, y: vc.yEt - hE / 2, width: w, height: hE, rx: 3,
+        fill: pieno ? vc.colore : '#0f1115', stroke: vc.colore, 'stroke-width': 1 });
+      if (vc.tipo === 'scenario') r.setAttribute('stroke-dasharray', '3,2');
+      layer.insertBefore(r, t);
+    });
   }
 
   // Tooltip in posizione fissa (non segue il mouse): nell'angolo del grafico dove
@@ -1657,8 +1760,8 @@ let rotellaZoomAttiva = false;
     if (!ctm) return;
     const svgPt = pt.matrixTransform(ctm.inverse());
 
-    const { padL, padR, padT, padB, W, H, xMin, xMax, xPix, yPix,
-            ptsCorrente, ptsPrecedente, vis } = chartGeom;
+    const { padL, padR, padT, padB, W, H, xMin, xMax, xPix,
+            ptsCorrente, ptsPrecedente } = chartGeom;
 
     if (svgPt.x < padL || svgPt.x > W - padR || svgPt.y < padT || svgPt.y > H - padB) {
       clearChartHover();
@@ -1691,27 +1794,13 @@ let rotellaZoomAttiva = false;
     line.setAttribute('x2', px);
     line.style.display = '';
 
-    // Linea orizzontale all'altezza del cursore, con il valore sull'asse
-    const lineH = document.getElementById('hoverLineH');
-    if (lineH) {
-      lineH.setAttribute('y1', svgPt.y);
-      lineH.setAttribute('y2', svgPt.y);
-      lineH.style.display = '';
-    }
-    const yBox = document.getElementById('hoverYBox');
-    const yText = document.getElementById('hoverYText');
-    if (yBox && yText && chartGeom.etichettaY) {
-      const { yMin, yMax } = chartGeom;
-      const valY = yMin + (1 - (svgPt.y - padT) / (H - padT - padB)) * (yMax - yMin);
-      yText.textContent = chartGeom.etichettaY(valY);
-      yText.setAttribute('y', svgPt.y + 3.5);
-      yBox.setAttribute('y', svgPt.y - 8);
-      yBox.style.display = '';
-      yText.style.display = '';
-    }
+    // Niente linea orizzontale all'altezza del cursore: i valori si proiettano
+    // sull'asse dai pallini sulle curve (vedi disegnaProiezioni)
+    ['hoverLineH', 'hoverYBox', 'hoverYText', 'hoverDotCorrente', 'hoverDotPrecedente'].forEach(id => {
+      const n = document.getElementById(id);
+      if (n) n.style.display = 'none';
+    });
 
-    const dotC = document.getElementById('hoverDotCorrente');
-    const dotP = document.getElementById('hoverDotPrecedente');
     const box = document.getElementById('hoverBox');
     const palC = document.getElementById('hoverPallinoC');
     const palP = document.getElementById('hoverPallinoP');
@@ -1720,65 +1809,16 @@ let rotellaZoomAttiva = false;
     const tPrec = document.getElementById('hoverTextPrecedente');
     if (!box || !tPrezzo || !tCorr) return;
 
-    if (dotC) {
-      const yValC = vis.corrente.expiry ? nearestC.pnlExpiry
-                  : (vis.corrente.now ? nearestC.pnlNow : null);
-      if (yValC != null) {
-        dotC.setAttribute('cx', px);
-        dotC.setAttribute('cy', yPix(yValC));
-        dotC.style.display = '';
-      } else {
-        dotC.style.display = 'none';
-      }
-    }
-
-    if (dotP) {
-      const yValP = nearestP
-        ? (vis.precedente.expiry ? nearestP.pnlExpiry
-           : (vis.precedente.now ? nearestP.pnlNow : null))
-        : null;
-      if (yValP != null) {
-        dotP.setAttribute('cx', px);
-        dotP.setAttribute('cy', yPix(yValP));
-        dotP.style.display = '';
-      } else {
-        dotP.style.display = 'none';
-      }
-    }
-
     const fmt = v => (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    const righe = [];
-    righe.push({ tipo: 'prezzo', testo: `Prezzo  ${nearestC.S.toFixed(2)}` });
-
-    if (vis.corrente.expiry && vis.corrente.now) {
-      righe.push({ tipo: 'corrente', testo: `● ${chartGeom.nomeCorrente} Scad.  ${fmt(nearestC.pnlExpiry)}` });
-      righe.push({ tipo: 'corrente', testo: `● ${chartGeom.nomeCorrente} Now   ${fmt(nearestC.pnlNow)}` });
-    } else if (vis.corrente.expiry) {
-      righe.push({ tipo: 'corrente', testo: `● ${chartGeom.nomeCorrente}  ${fmt(nearestC.pnlExpiry)}` });
-    } else if (vis.corrente.now) {
-      righe.push({ tipo: 'corrente', testo: `● ${chartGeom.nomeCorrente} Now  ${fmt(nearestC.pnlNow)}` });
-    }
-
-    if (nearestP) {
-      if (vis.precedente.expiry && vis.precedente.now) {
-        righe.push({ tipo: 'precedente', testo: `○ ${chartGeom.nomePrecedente} Scad.  ${fmt(nearestP.pnlExpiry)}` });
-        righe.push({ tipo: 'precedente', testo: `○ ${chartGeom.nomePrecedente} Now   ${fmt(nearestP.pnlNow)}` });
-      } else if (vis.precedente.expiry) {
-        righe.push({ tipo: 'precedente', testo: `○ ${chartGeom.nomePrecedente}  ${fmt(nearestP.pnlExpiry)}` });
-      } else if (vis.precedente.now) {
-        righe.push({ tipo: 'precedente', testo: `○ ${chartGeom.nomePrecedente} Now  ${fmt(nearestP.pnlNow)}` });
-      }
-    }
-
-    // Scenari con curva propria (VI o tempo): P&L Now dello scenario al prezzo del cursore.
-    // Il POP degli scenari è in legenda (non dipende dal cursore).
+    // Prezzo e P&L (comparazione, precedente, scenari): proiettati sugli assi
+    // all'altezza dei pallini, non più nel riquadro
     const iC = ptsCorrente.indexOf(nearestC);
-    if (iC >= 0 && vis.corrente.now) (chartGeom.scenari || []).forEach(sc => {
-      const v = sc.pnl ? sc.pnl[iC] : NaN;
-      if (!isFinite(v)) return;
-      righe.push({ tipo: 'greca', colore: chartGeom.activeColor, testo: `${sc.nome}  ${fmt(v)}` });
-    });
+    const layer = document.getElementById('hoverLayer');
+    disegnaProiezioni(layer, px, nearestC, nearestP, iC, fmt);
+
+    // Nel riquadro restano solo le greche accese (scale diverse dal P&L)
+    const righe = [];
 
     // Greche accese: valore reale (non scalato) al prezzo del cursore
     const gh = chartGeom.greche;
@@ -1807,6 +1847,14 @@ let rotellaZoomAttiva = false;
           });
         });
       }
+    }
+
+    // Nessuna greca accesa: niente riquadro
+    if (!righe.length) {
+      ['hoverBox', 'hoverPallinoC', 'hoverPallinoP', 'hoverTextPrezzo', 'hoverTextCorrente', 'hoverTextPrecedente']
+        .forEach(id => { const n = document.getElementById(id); if (n) n.style.display = 'none'; });
+      if (layer) layer.querySelectorAll('text[data-hover-row]').forEach(n => n.remove());
+      return;
     }
 
     // Riquadro più largo se una riga è lunga (delta con valore per punto)
@@ -1843,7 +1891,6 @@ let rotellaZoomAttiva = false;
       }
     }
 
-    const layer = document.getElementById('hoverLayer');
     if (layer) {
       layer.querySelectorAll('text[data-hover-row]').forEach(n => n.remove());
       for (let i = 0; i < righe.length; i++) {
