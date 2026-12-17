@@ -615,7 +615,7 @@ let rotellaZoomAttiva = false;
   }
 
   // ============================================================
-  // ESTREMI DEL PAYOFF A SCADENZA (riepilogo «Payoff a scadenza» e calendario)
+  // ESTREMI DEL PAYOFF A SCADENZA (riepilogo «Payoff a scadenza»)
   // Per i prezzi a sinistra dello spot (sotto) e a destra (sopra): massimo
   // profitto e massima perdita del P&L a scadenza. A destra possono essere
   // illimitati: lo si vede dalla pendenza della curva oltre l'ultimo strike.

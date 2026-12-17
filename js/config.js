@@ -183,7 +183,6 @@ const stato = {
   cashEscluso: false,
   note: '',     // appunti liberi della strategia (pulsante «Note»)
   conto: '',    // 'reale' | 'demo' — scelto al salvataggio; '' = non ancora scelto
-  calendario: false, // «Mostra nel calendario» (casella della finestra di salvataggio)
   modalita: ''  // vuoto = nessuna scelta; UI bloccata fino a selezione
 };
 
