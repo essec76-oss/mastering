@@ -68,6 +68,17 @@
     return qEv - need;
   }
 
+  // Quota del P&L realizzato della riga già trasferita nel Cash.
+  // m.inCash = [{ mov, q, pnl }]: un elemento per ogni trasferimento (mov = id del movimento di cash)
+  function trasferitoInCash(m) {
+    const out = { q: 0, pnl: 0 };
+    (Array.isArray(m && m.inCash) ? m.inCash : []).forEach(t => {
+      out.q += parseFloat(t.q) || 0;
+      out.pnl += parseFloat(t.pnl) || 0;
+    });
+    return out;
+  }
+
   // Annulla la chiusura di una riga
   function azzeraChiusuraRiga(m) {
     m.chQta = 0;
@@ -147,12 +158,17 @@
     let qtaAssolutaCorrente = 0;
     let pnlRealizzatoTot = 0;
     let feeTotAttive = 0;
+    // P&L realizzato già trasferito nel Cash (m.inCash) e quello ancora da trasferire:
+    // la parte nel Cash esce dai totali della colonna, altrimenti sarebbe contata due volte
+    let pnlInCashTot = 0;
+    let pnlDaTrasferireTot = 0;
+    let qDaTrasferireTot = 0;
 
     const righe = movimenti.map(m => ({
       tipo: 'vuota', qOriginale: m.quantita || 0, prezzo: m.prezzoPulito || 0,
       direzione: m.direzione, stato: 'APERTA',
       qAperta: 0, qChiusa: 0, mediaIngresso: 0, prezzoCloseMedio: 0, feeClose: 0,
-      pnlRealizzato: 0, pnlAperto: 0, pnlTotale: 0
+      pnlRealizzato: 0, pnlAperto: 0, pnlTotale: 0, pnlInCash: 0, qInCash: 0
     }));
 
     movimenti.forEach((m, idx) => {
@@ -176,10 +192,19 @@
       const residuo = qAp - qCh;
       const prezzoCaricoSporco = sporco[idx];
       const pnlRea = qCh > 0 ? a.pnl : 0;
-      if (qCh > 0 && !scheda.soloAperte) pnlRealizzatoTot += pnlRea;
+      const inC = trasferitoInCash(m);
+      const pnlNetto = pnlRea - inC.pnl;
+      if (qCh > 0 && !scheda.soloAperte) pnlRealizzatoTot += pnlNetto;
+      if (qCh > 0) {
+        pnlInCashTot += inC.pnl;
+        pnlDaTrasferireTot += pnlNetto;
+        qDaTrasferireTot += Math.max(0, qCh - inC.q);
+      }
 
       righe[idx].qChiusa = qCh;
       righe[idx].pnlRealizzato = pnlRea;
+      righe[idx].pnlInCash = inC.pnl;
+      righe[idx].qInCash = inC.q;
       righe[idx].mediaIngresso = prezzoCaricoSporco;
       righe[idx].prezzoCloseMedio = qCh > 0 ? a.pxq / a.q : 0;
       righe[idx].feeClose = a.fee;
@@ -227,7 +252,8 @@
 
     return {
       righe, mediaPulita, pnlAperto: pnlApertoTot, pnlRealizzato: pnlRealizzatoTot,
-      pnlTotale, qtaNetta, qtaAssolutaCorrente, tipo, feeTotali: feeTotAttive
+      pnlTotale, qtaNetta, qtaAssolutaCorrente, tipo, feeTotali: feeTotAttive,
+      pnlInCash: pnlInCashTot, pnlDaTrasferire: pnlDaTrasferireTot, qDaTrasferire: qDaTrasferireTot
     };
   }
 

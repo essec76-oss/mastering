@@ -125,6 +125,8 @@
       const e = el(id);
       if (e) e.classList.toggle('valorizzato', (parseFloat(e.value) || 0) !== 0);
     });
+    // Contatore dei trasferimenti della scheda accanto al Cash (cash-trasferimenti.js)
+    if (typeof aggiornaBadgeCash === 'function') aggiornaBadgeCash();
   }
 
   // Box "Escludi cash" eliminato: il cash entra sempre nei conteggi.

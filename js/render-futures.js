@@ -126,10 +126,12 @@
     if (!scheda.soloAperte && res.righe && Array.isArray(res.righe)) {
       res.righe.forEach(info => {
         if (info && info.pnlRealizzato) {
-          pnlRealizzatoTot += info.pnlRealizzato;
+          // La parte già trasferita nel Cash non si conta qui (è nel Cash)
+          pnlRealizzatoTot += info.pnlRealizzato - (info.pnlInCash || 0);
         }
       });
     }
+    if (typeof aggiornaPulsanteCashColonna === 'function') aggiornaPulsanteCashColonna(col, res);
 
     // 4. P&L NON REALIZZATO (calcolato in calcolaColonna con prezzo medio e spot)
     const pnlNonRealizzatoTot = res.pnlAperto || 0;
@@ -174,8 +176,13 @@
     }
     if (info.tipo === 'chiusura' || info.tipo === 'mista') {
       const v = info.pnlRealizzato || 0;
-      if (v === 0) return { testo: formatEuro(0), classe: 'muted' };
-      return { testo: formatEuro(v), classe: v >= 0 ? 'green' : 'red' };
+      // Trasferito nel Cash: tutto (badge «in cash») o solo una parte (chiusure successive)
+      const inCash = info.pnlInCash || 0;
+      const qInCash = info.qInCash || 0;
+      let extra = '';
+      if (qInCash > 0) extra = (Math.abs(v - inCash) < 0.005) ? ' rlzd-in-cash' : ' rlzd-parz-cash';
+      if (v === 0) return { testo: formatEuro(0), classe: 'muted' + extra };
+      return { testo: formatEuro(v), classe: (v >= 0 ? 'green' : 'red') + extra };
     }
     return { testo: '—', classe: 'muted' };
   }
@@ -436,7 +443,11 @@
       tdRlzd.title = 'P&L realizzato calcolato sul prezzo medio di carico al momento dello scarico.';
       const { testo, classe } = _valoreRlzdRiga(info, !isOn);
       tdRlzd.textContent = testo;
-      tdRlzd.classList.add(classe);
+      classe.split(' ').forEach(c => { if (c) tdRlzd.classList.add(c); });
+      if ((info.qInCash || 0) > 0) {
+        tdRlzd.title = 'Trasferito nel Cash: ' + formatEuro(info.pnlInCash || 0) +
+          ' (' + info.qInCash + ' contratti). Non entra più nei totali della colonna. Per annullare: storico del Cash.';
+      }
       tr.appendChild(tdRlzd);
 
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
@@ -639,6 +650,11 @@ function aggiornaTitoloChiusure(col) {
 function annullaChiusuraRiga(col, idx) {
   const m = schedaAttiva()[col][idx];
   if (!m || !((parseFloat(m.chQta) || 0) > 0)) return;
+  // Chiusura il cui P&L è già nel Cash: riaprirla lascerebbe nel Cash un realizzato che non c'è più
+  if (Array.isArray(m.inCash) && m.inCash.length) {
+    alert('Il P&L di questa chiusura è già stato trasferito nel Cash.\n\nPrima annulla il trasferimento dallo storico del Cash (passa il mouse sul campo Cash), poi riapri la riga.');
+    return;
+  }
   const qChiusa = Math.min(parseFloat(m.chQta) || 0, m.quantita || 0);
   if (!confirm('Riaprire la riga ' + (idx + 1) + ' annullando la sua chiusura (' + qChiusa + ' contratti)?')) return;
   azzeraChiusuraRiga(m);

@@ -667,7 +667,9 @@ function migraScheda(s) {
     comprimiChiuseback_2: !!s.comprimiChiuseback_2,
     comprimiAperteback_2: !!s.comprimiAperteback_2,
     // colonne futures da mostrare (solo visualizzazione); assente = valori predefiniti
-    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null
+    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null,
+    // storico dei trasferimenti nel Cash (cash-trasferimenti.js)
+    cashMov: Array.isArray(s.cashMov) ? s.cashMov.map(m => ({ ...m })) : []
   };
 }
 // v30 — Migrazione movimento:
@@ -712,7 +714,10 @@ function migraOpz(o) {
     vol: o.vol || 0,
     scadenza: o.scadenza || '',
     rlzd: (o.rlzd === undefined || o.rlzd === null) ? '' : o.rlzd,
-    stato: o.stato === 'CHIUSA' ? 'CHIUSA' : 'APERTA'
+    stato: o.stato === 'CHIUSA' ? 'CHIUSA' : 'APERTA',
+    // Chiusura a prezzo trasferita nel Cash (cash-trasferimenti.js) e id della riga di origine
+    ...(o.uid ? { uid: o.uid } : {}),
+    ...(o.chiusura && typeof o.chiusura === 'object' ? { chiusura: { ...o.chiusura } } : {})
   };
 }
 

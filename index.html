@@ -155,6 +155,21 @@
     </div>
   </div>
 </div>
+<!-- Modale «Trasferisci nel Cash»: futures chiusi e chiusura opzioni (js/cash-trasferimenti.js) -->
+<div class="modal-overlay" id="modalCashOverlay" style="display:none;" aria-hidden="true">
+  <div class="modal-strategie cash-dialog" role="dialog" aria-modal="true" aria-labelledby="modalCashTitolo">
+    <div class="modal-header">
+      <h3 id="modalCashTitolo">Trasferisci nel Cash</h3>
+      <p class="modal-sub" id="modalCashSub"></p>
+    </div>
+    <div class="cash-form" id="modalCashCampi"></div>
+    <div class="cash-riepilogo" id="modalCashRiepilogo"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="modalCashAnnulla">Annulla</button>
+      <button type="button" class="btn primary" id="modalCashConferma">Trasferisci nel Cash</button>
+    </div>
+  </div>
+</div>
 <!-- Modale scelta strategia salvata -->
 <div class="modal-overlay" id="modalStrategieOverlay" style="display:none;" aria-hidden="true">
   <div class="modal-strategie" role="dialog" aria-modal="true" aria-labelledby="modalStrategieTitolo">
@@ -828,6 +843,7 @@
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/cash-trasferimenti.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),

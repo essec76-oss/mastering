@@ -317,6 +317,23 @@
         if (!confirm('Eliminare questa riga di opzione?')) return;
         opzioniScheda.splice(idx, 1); renderOpzioni(); calcolaTutto();
       });
+      // Chiudi a un prezzo e trasferisci il P&L nel Cash (cash-trasferimenti.js);
+      // sulle righe chiuse in questo modo: ↺ annulla il trasferimento e riapre
+      const btnCash = document.createElement('button');
+      btnCash.type = 'button';
+      if (opz.stato === 'CHIUSA' && opz.chiusura && opz.chiusura.mov) {
+        btnCash.className = 'btn-cash-opz btn-cash-annulla';
+        btnCash.textContent = '↺';
+        btnCash.title = 'Annulla il trasferimento nel Cash e riapri la posizione';
+        btnCash.addEventListener('click', () => annullaMovimentoCash(opz.chiusura.mov));
+        tdDel.appendChild(btnCash);
+      } else if (opz.stato !== 'CHIUSA') {
+        btnCash.className = 'btn-cash-opz';
+        btnCash.textContent = 'Chiudi';
+        btnCash.title = 'Chiudi la posizione a un prezzo e trasferisci il P&L nel Cash';
+        btnCash.addEventListener('click', () => chiudiOpzioneInCash(idx));
+        tdDel.appendChild(btnCash);
+      }
       tdDel.appendChild(btnDel); // aggiunta in fondo alla riga, lontano da Nascondi
 
       // Lato (Front / Back): fissato alla creazione, sola lettura
@@ -551,6 +568,12 @@
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
       tr.appendChild(tdDel);
 
+      // Chiusa a prezzo con P&L nel Cash: riga spenta e non modificabile (si riapre con ↺)
+      if (opz.stato === 'CHIUSA' && opz.chiusura) {
+        tr.classList.add('row-chiusa-cash');
+        tr.querySelectorAll('input, select').forEach(i => { i.disabled = true; });
+      }
+
       tbody.appendChild(tr);
     });
     buildFooterOpzioni();
@@ -574,7 +597,16 @@
       const tdPnl = tr.querySelector('.pnl-riga[data-label="P&L NOW ($)"]');
       if (tdPnl) {
         // Mostra sempre il P&L della riga (anche se nascosta); solo CHIUSA → —
-        if (opz.stato === 'CHIUSA') {
+        if (opz.stato === 'CHIUSA' && opz.chiusura) {
+          // Chiusa a prezzo: P&L realizzato, già nel Cash (non entra nei totali)
+          const ch = opz.chiusura;
+          tdPnl.textContent = formatEuro(parseFloat(ch.pnl) || 0);
+          tdPnl.classList.remove('green', 'red', 'muted');
+          tdPnl.classList.add((parseFloat(ch.pnl) || 0) >= 0 ? 'green' : 'red', 'rlzd-in-cash');
+          tdPnl.title = 'Chiusa a ' + formatPrezzo(parseFloat(ch.prezzo) || 0) +
+            (ch.data ? ' il ' + ch.data.split('-').reverse().join('/') : '') +
+            ': P&L realizzato trasferito nel Cash, escluso dai totali';
+        } else if (opz.stato === 'CHIUSA') {
           tdPnl.textContent = '—';
           tdPnl.classList.remove('green', 'red');
           tdPnl.classList.add('muted');
