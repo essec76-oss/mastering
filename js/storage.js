@@ -90,7 +90,8 @@ function applicaDati(dati) {
     if (typeof dati.riskFree === 'number') el('riskFree').value = dati.riskFree;
     if (typeof dati.volAtm === 'number') el('volAtm').value = dati.volAtm || '';
     if (typeof dati.divYield === 'number' && el('divYield')) el('divYield').value = dati.divYield;
-    if (typeof dati.cash === 'number') { el('cash').value = dati.cash; stato.cash = dati.cash; aggiornaStileCash(); }
+    if (typeof dati.cash === 'number') { el('cash').value = dati.cash; stato.cash = dati.cash; }
+    aggiornaStileCash(); // colori di cash, risk-free e dividendo
     if (typeof dati.dataAnalisiIniziale === 'string' && dati.dataAnalisiIniziale && el('dataAnalisiIniziale')) {
       el('dataAnalisiIniziale').value = dati.dataAnalisiIniziale;
     }

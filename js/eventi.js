@@ -51,12 +51,14 @@ el('prezzoSpot').addEventListener('input', () => {
   calcolaTutto();
 });
 el('riskFree').addEventListener('input', () => {
+  aggiornaStileCash();
   calcolaTutto();
 });
 if (el('volAtm')) el('volAtm').addEventListener('input', () => {
   calcolaTutto();
 });
 if (el('divYield')) el('divYield').addEventListener('input', () => {
+  aggiornaStileCash();
   calcolaTutto();
 });
 // Vol storica: la usa solo la curva POP del grafico

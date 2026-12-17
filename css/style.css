@@ -905,8 +905,11 @@ tr.row-mista td { background: rgba(241,196,15,.06); }
   cursor: pointer;
   accent-color: var(--accent);
 }
-#cash.pos { background: rgba(46, 204, 113, 0.16); color: var(--green); font-weight: 700; }
-#cash.neg { background: rgba(231, 76, 60, 0.16); color: var(--red); font-weight: 700; }
+/* Campi della barra con un valore inserito: colori accesi per farli notare subito */
+#cash.pos { background: #00e676; color: #00210d; border-color: #69ffa8; font-weight: 800; box-shadow: 0 0 10px rgba(0, 230, 118, 0.75); }
+#cash.neg { background: #ff1744; color: #ffffff; border-color: #ff7b8f; font-weight: 800; box-shadow: 0 0 10px rgba(255, 23, 68, 0.75); }
+#riskFree.valorizzato,
+#divYield.valorizzato { background: #ff2bd6; color: #1a0016; border-color: #ff8ced; font-weight: 800; box-shadow: 0 0 10px rgba(255, 43, 214, 0.75); }
 
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {

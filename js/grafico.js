@@ -120,6 +120,11 @@
     inp.classList.remove('pos', 'neg');
     if (v > 0) inp.classList.add('pos');
     else if (v < 0) inp.classList.add('neg');
+    // Risk-free e dividendo: evidenziati quando contengono un valore diverso da 0
+    ['riskFree', 'divYield'].forEach(id => {
+      const e = el(id);
+      if (e) e.classList.toggle('valorizzato', (parseFloat(e.value) || 0) !== 0);
+    });
   }
 
   // Box "Escludi cash" eliminato: il cash entra sempre nei conteggi.
