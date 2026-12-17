@@ -123,7 +123,27 @@
   <button class="btn" id="btnEsporta" title="Scarica la strategia corrente come file JSON (backup o spostamento su altro PC)">Esporta file</button>
   <button class="btn" id="btnImporta" title="Carica una strategia da file JSON esportato in precedenza">Importa file</button>
   <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
+  <button class="btn btn-target" id="btnTarget" title="Target mensile: quanto del tuo obiettivo mensile coprono le operazioni in corso con «Conta nel target»">Target</button>
   <button class="btn btn-note" id="btnNote" title="Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia">Note</button>
+</div>
+<!-- Target mensile (pannello a tutta pagina, js/target.js) -->
+<div class="modal-overlay tgt-overlay" id="targetOverlay" style="display:none;" aria-hidden="true">
+  <div class="tgt-pannello" role="dialog" aria-modal="true" aria-labelledby="tgtTitolo">
+    <div class="tgt-testa">
+      <div>
+        <h3 id="tgtTitolo">Target mensile</h3>
+        <p class="modal-sub">Obiettivo = capitale × target %. Contano le strategie salvate con «Conta nel target» ancora in corso: profitto a scadenza ÷ giorni dall'apertura alla scadenza = PmG; al mese = PmG × 30. Clic su una riga per aprirla.</p>
+      </div>
+      <button type="button" class="btn" id="tgtChiudi" title="Chiudi (Esc)">Chiudi</button>
+    </div>
+    <div class="tgt-param">
+      <label>Capitale <input type="text" inputmode="decimal" id="tgtCapitale" placeholder="es. 3000" autocomplete="off"></label>
+      <label>Target mensile % <input type="text" inputmode="decimal" id="tgtPct" placeholder="es. 2" autocomplete="off"></label>
+      <span class="tgt-obiettivo">Obiettivo: <strong id="tgtObiettivo">—</strong> al mese</span>
+    </div>
+    <div class="conto-tabs" id="tgtTabs" role="tablist" aria-label="Conto"></div>
+    <div class="tgt-corpo" id="tgtCorpo"></div>
+  </div>
 </div>
 <!-- Modale scelta del conto al salvataggio (Reale / Demo) -->
 <div class="modal-overlay" id="modalContoOverlay" style="display:none;" aria-hidden="true">
@@ -131,6 +151,10 @@
     <div class="modal-header">
       <h3 id="modalContoTitolo">Salva in cloud</h3>
       <p class="modal-sub" id="modalContoSub">In quale conto va questa strategia?</p>
+    </div>
+    <div class="tgt-opzioni">
+      <label class="tgt-check"><input type="checkbox" id="salvaTarget"> Conta nel target</label>
+      <p class="tgt-info">Per operazioni con scadenza e profitto stimabile (es. sell put / call): il profitto a scadenza entra nel target mensile.</p>
     </div>
     <div class="conto-scelta" id="modalContoScelta">
       <button type="button" class="conto-opzione conto-opzione-reale" data-conto="reale">Reale</button>
@@ -828,6 +852,7 @@
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/target.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),

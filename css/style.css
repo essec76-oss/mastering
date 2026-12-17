@@ -1445,8 +1445,111 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
 .conto-opzione-reale:hover, .conto-opzione-reale.attuale { border-color: #2ecc71; background: rgba(46, 204, 113, 0.16); color: #2ecc71; }
 .conto-opzione-demo:hover, .conto-opzione-demo.attuale { border-color: #f59e0b; background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
 .conto-opzione.attuale { box-shadow: inset 0 0 0 1px currentColor; }
-/* Pulsante «Note»: staccato dagli altri, in fondo a destra della barra */
+/* Pulsanti «Target» e «Note»: staccati dagli altri, in fondo a destra della barra */
 .salvati-bar .btn-note { margin-left: auto; }
+.salvati-bar .btn-target { margin-left: auto; }
+.salvati-bar .btn-target ~ .btn-note { margin-left: 0; }
+/* Casella «Conta nel target» nella finestra di salvataggio */
+.tgt-opzioni { padding: 14px 20px 0; }
+.tgt-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tgt-check input { width: 16px; height: 16px; accent-color: var(--accent, #4f8cff); }
+.tgt-info { margin: 6px 0 0; font-size: 12px; color: var(--muted, #8b93a7); }
+
+/* ===== Target mensile (pannello a tutta pagina) ===== */
+body.tgt-aperto { overflow: hidden; }
+.tgt-overlay { align-items: stretch; justify-content: center; padding: 2vh 1vw; }
+.tgt-pannello {
+  width: min(1100px, 98vw);
+  max-height: 96vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel, #161a22);
+  border: 1px solid var(--border, #2a2f3a);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.tgt-testa {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px 4px;
+}
+.tgt-testa h3 { margin: 0 0 4px; font-size: 18px; }
+.tgt-param {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  padding: 10px 20px 12px;
+}
+.tgt-param label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted, #8b93a7); }
+.tgt-param input {
+  width: 110px;
+  background: var(--panel-2, #1e222b);
+  border: 1px solid var(--border, #2a2f3a);
+  border-radius: 6px;
+  color: var(--text, #e6e8ee);
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 14px;
+}
+.tgt-param input:focus { outline: none; border-color: var(--accent, #4f8cff); }
+.tgt-obiettivo { font-size: 14px; }
+.tgt-corpo { overflow: auto; padding: 12px 20px 20px; }
+.tgt-vuoto { color: var(--muted, #8b93a7); padding: 24px 0; text-align: center; }
+/* Indicatore: target coperto dalle operazioni in corso */
+.tgt-indicatore {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--panel-2, #1e222b);
+  border: 1px solid var(--accent, #4f8cff);
+  margin-bottom: 16px;
+}
+.tgt-ind-testa { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tgt-ind-lab { font-size: 15px; font-weight: 800; }
+.tgt-ind-pct { font-size: 28px; font-weight: 800; color: var(--accent, #4f8cff); font-variant-numeric: tabular-nums; }
+.tgt-ind-pct.pieno { color: var(--green, #2ecc71); }
+.tgt-barra { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin: 10px 0 8px; }
+.tgt-barra-pieno { height: 100%; background: var(--accent, #4f8cff); border-radius: 5px; transition: width 0.25s ease; }
+.tgt-barra-pieno.pieno { background: var(--green, #2ecc71); }
+.tgt-ind-dett { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted, #8b93a7); font-variant-numeric: tabular-nums; }
+.tgt-ind-dett b { color: var(--text, #e6e8ee); }
+.tgt-nota { margin: 8px 0 0; font-size: 12px; color: #f59e0b; }
+.tgt-sotto { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted, #8b93a7); }
+/* Tabella delle operazioni */
+.tgt-tabella-box { overflow-x: auto; }
+.tgt-tabella { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.tgt-tabella th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--muted, #8b93a7);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border, #2a2f3a);
+}
+.tgt-tabella td { padding: 7px 8px; border-top: 1px solid var(--border, #2a2f3a); }
+.tgt-tabella .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tgt-tabella .pos { color: var(--green, #2ecc71); }
+.tgt-fuori td { color: var(--muted, #8b93a7); }
+.tgt-riga { cursor: pointer; }
+.tgt-riga:hover td { background: rgba(79, 140, 255, 0.08); }
+.tgt-ticker {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(79, 140, 255, 0.18);
+  color: var(--accent, #4f8cff);
+}
+@media (max-width: 800px) {
+  .tgt-param input { font-size: 16px; }
+  .tgt-ind-pct { font-size: 24px; }
+}
 /* Con note presenti il pulsante si evidenzia, con un pallino */
 .salvati-bar .btn-note.ha-note {
   border-color: var(--accent, #4f8cff);

@@ -820,6 +820,8 @@ function apriSceltaConto(nome) {
     b.classList.toggle('attuale', on);
     if (on) attuale = b;
   });
+  // Casella «Conta nel target»: parte dal valore della strategia
+  if (el('salvaTarget')) el('salvaTarget').checked = !!stato.target;
   if (el('modalContoSub')) el('modalContoSub').textContent = attuale
     ? 'In quale conto va questa strategia? Quello attuale è evidenziato: Invio per confermarlo.'
     : 'In quale conto va questa strategia?';
@@ -841,8 +843,9 @@ function chiudiSceltaConto() {
 if (el('modalContoScelta')) el('modalContoScelta').addEventListener('click', e => {
   const b = e.target.closest('.conto-opzione');
   if (!b) return;
+  const tgt = el('salvaTarget');
   chiudiSceltaConto();
-  salvaConNome(_contoNomeDaSalvare, b.dataset.conto);
+  salvaConNome(_contoNomeDaSalvare, b.dataset.conto, tgt ? tgt.checked : undefined);
 });
 if (el('modalContoAnnulla')) el('modalContoAnnulla').addEventListener('click', chiudiSceltaConto);
 if (el('modalContoOverlay')) el('modalContoOverlay').addEventListener('click', e => {
