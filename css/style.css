@@ -2273,3 +2273,20 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   margin-top: 4px;
   letter-spacing: 0.3px;
 }
+
+/* Front e Back affiancati: testate della stessa altezza, così le righe delle due
+   tabelle partono alla stessa quota (la testata del Back ha in più Basis, toggle
+   e S Back e prima spingeva giù la sua tabella) */
+@supports (grid-template-rows: subgrid) {
+  /* lo spazio tra una fila di colonne e l'altra lo dà il margine di ogni colonna;
+     il margine negativo toglie quello dell'ultima fila, come prima */
+  .columns { row-gap: 0; margin-bottom: -16px; }
+  .column {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    margin-bottom: 16px;
+  }
+  .column > .col-header { min-height: 0; }
+}
