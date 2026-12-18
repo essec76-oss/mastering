@@ -103,6 +103,21 @@
     </select>
     <button class="btn" id="btnCreaComp" title="Clona l'ultima scheda in una nuova comparazione: modificala e confrontala sul grafico con la scheda precedente">+ Crea comparazione</button>
     <button class="btn danger" id="btnReset">Reset</button>
+    <div class="target-wrap">
+      <button type="button" class="btn target-box" id="btnTarget" aria-haspopup="true" aria-expanded="false">
+        <span class="tg-lbl">Target</span>
+        <span class="tg-pct" id="tgPct">—%</span>
+        <span class="tg-sep" aria-hidden="true"></span>
+        <span class="tg-usd" id="tgUsd">$—</span>
+      </button>
+      <div class="target-pop" id="targetPop" hidden>
+        <label for="tgCapitale">Capitale ($)</label>
+        <input type="number" lang="en-US" id="tgCapitale" step="100" min="0" placeholder="3000">
+        <label for="tgPctInput">Target mensile (%)</label>
+        <input type="number" lang="en-US" id="tgPctInput" step="0.1" min="0" placeholder="2">
+        <span class="tg-nota">Salvati su questo dispositivo</span>
+      </div>
+    </div>
     </div>
     <h1>Mastering <span class="badge-conto" id="badgeConto" hidden></span></h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
@@ -811,6 +826,7 @@
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/target.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),
