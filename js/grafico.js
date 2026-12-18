@@ -143,6 +143,9 @@
     if (!scheda || !scheda.par || scheda === schedaAttiva()) return fn();
     const p = scheda.par;
     const valori = [
+      // Spot della scheda: il premio vuoto delle sue opzioni (premioCarico) resta
+      // il teorico al SUO spot, non a quello della scheda attiva
+      ['prezzoSpot', p.spot],
       ['dataAnalisi', p.dataAnalisi],
       ['riskFree', p.riskFree],
       ['volAtm', p.volAtm],
@@ -156,9 +159,13 @@
       if (!e || v === undefined || v === null || v === '') return;
       ripristini.push(valoreTemporaneo(e, v)); // la casella a video non cambia
     });
+    // spotSenzaScenario riguarda solo la scheda attiva: qui non deve valere
+    const spotSSPrima = spotSenzaScenario;
+    spotSenzaScenario = null;
     try {
       return fn();
     } finally {
+      spotSenzaScenario = spotSSPrima;
       ripristini.reverse().forEach(r => r());
     }
   }
