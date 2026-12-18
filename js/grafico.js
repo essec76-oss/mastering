@@ -375,6 +375,42 @@ let rotellaZoomAttiva = false;
     });
   }
 
+  // Prezzo minimo dell'asse: proporzionale al sottostante. Il vecchio pavimento
+  // fisso a 1 bloccava zoom e spostamento sui sottostanti a prezzo basso (es. gas naturale a 3)
+  function prezzoMinimoAsse(spot) {
+    const ref = spot > 0 ? spot : (chartView.lastSpot > 0 ? chartView.lastSpot : 1);
+    return Math.max(ref * 0.001, 1e-6);
+  }
+
+  // Larghezza massima raggiungibile con lo zoom −: 6 volte la vista centrata e
+  // comunque almeno da ~0 al doppio del prezzo (prima 3-4 volte la vista centrata:
+  // con strutture strette l'operazione restava fuori dal grafico)
+  function larghezzaMassimaAsse(baseW) {
+    const spot = chartView.lastSpot > 0 ? chartView.lastSpot : 0;
+    return Math.max(baseW * 6, spot * 2);
+  }
+
+  // Strike delle opzioni aperte (su asse Front) della scheda attiva e, se le sue
+  // curve sono accese, della comparazione precedente: «Centra» li inquadra tutti
+  function strikeDaInquadrare() {
+    const mondo = mondoAttivo();
+    const out = [];
+    const aggiungi = scheda => {
+      if (!scheda) return;
+      const shift = parseFloat(scheda.basis) || 0;
+      (scheda.opzioni || []).forEach(o => {
+        if (!o || o.attivo === false || o.stato === 'CHIUSA') return;
+        if (mondoOpzione(o) !== mondo) return;
+        const k = strikeInFront(o, shift);
+        if (isFinite(k) && k > 0) out.push(k);
+      });
+    };
+    aggiungi(schedaAttiva());
+    const precAccesa = ['showExpiryPrecedente', 'showNowPrecedente'].some(id => el(id) && el(id).checked);
+    if (precAccesa) aggiungi(schedaPrecedente());
+    return out;
+  }
+
   function defaultChartRange(spot) {
     const rangePct = 0.12;
     let minS = spot * (1 - rangePct);
@@ -385,7 +421,7 @@ let rotellaZoomAttiva = false;
       minS = spot - minHalf;
       maxS = spot + minHalf;
     }
-    return { minS: Math.max(1, minS), maxS };
+    return { minS: Math.max(prezzoMinimoAsse(spot), minS), maxS };
   }
 
   function collectStructureAnchors(spot, scheda) {
@@ -417,7 +453,8 @@ let rotellaZoomAttiva = false;
   }
 
   function scanRangeForBE(spot) {
-    let minS = Math.max(1, spot * 0.55);
+    const pav = prezzoMinimoAsse(spot);
+    let minS = Math.max(pav, spot * 0.55);
     let maxS = spot * 1.45;
     const anchors = collectStructureAnchors(spot, schedaAttiva());
     const prec = schedaPrecedente();
@@ -425,13 +462,13 @@ let rotellaZoomAttiva = false;
       collectStructureAnchors(spot, prec).forEach(a => anchors.push(a));
     }
     anchors.forEach(a => {
-      minS = Math.min(minS, Math.max(1, a * 0.7));
+      minS = Math.min(minS, Math.max(pav, a * 0.7));
       maxS = Math.max(maxS, a * 1.3);
     });
     return { minS, maxS };
   }
 
-  function centeredChartRange(spot, bes) {
+  function centeredChartRange(spot, bes, strikes) {
     const valid = (bes || []).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
     // scala di riferimento della struttura: usa il BE se c'è, altrimenti lo spot.
     // Serve per minimi proporzionali al prezzo (5$ come 5000$).
@@ -462,7 +499,18 @@ let rotellaZoomAttiva = false;
 
     let minS = center - half;
     let maxS = center + half;
-    if (minS < 1) { minS = 1; maxS = 1 + half * 2; }
+
+    // Tutta l'operazione nel grafico: allarga fino agli strike fuori dalla zona dei breakeven
+    const ks = (strikes || []).filter(k => isFinite(k) && k > 0);
+    if (ks.length) {
+      const kLo = Math.min(...ks), kHi = Math.max(...ks);
+      const pad = (Math.max(maxS, kHi) - Math.min(minS, kLo)) * 0.08;
+      if (kLo - pad < minS) minS = kLo - pad;
+      if (kHi + pad > maxS) maxS = kHi + pad;
+    }
+
+    const pav = prezzoMinimoAsse(spot);
+    if (minS < pav) { maxS += pav - minS; minS = pav; }
 
     return { minS, maxS };
   }
@@ -472,12 +520,13 @@ let rotellaZoomAttiva = false;
     const mid = (chartView.xMin + chartView.xMax) / 2;
     let half = (chartView.xMax - chartView.xMin) / 2 * factor;
     const baseW = (chartView.baseMax - chartView.baseMin) || half * 2;
-    half = Math.max(baseW * 0.04 / 2, Math.min(baseW * 3, half));
+    half = Math.max(baseW * 0.04 / 2, Math.min(larghezzaMassimaAsse(baseW) / 2, half));
     let newMin = mid - half;
     let newMax = mid + half;
-    if (newMin < 1) {
-      newMax += (1 - newMin);
-      newMin = 1;
+    const pav = prezzoMinimoAsse();
+    if (newMin < pav) {
+      newMax += (pav - newMin);
+      newMin = pav;
     }
     chartView.xMin = newMin;
     chartView.xMax = newMax;
@@ -504,7 +553,7 @@ let rotellaZoomAttiva = false;
       updateToccoLabel(calcolaTocco(scheda, spot, bes, rc));
     }
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
-    const centered = centeredChartRange(spot, bes);
+    const centered = centeredChartRange(spot, bes, strikeDaInquadrare());
     chartView.userMoved = false;
     chartView.xMin = centered.minS;
     chartView.xMax = centered.maxS;
@@ -1195,7 +1244,7 @@ let rotellaZoomAttiva = false;
     chartView._sig = sig;
 
     if (chartView.xMin == null || (structureChanged && !chartView.userMoved)) {
-      const centered = centeredChartRange(spot, chartView.breakevens);
+      const centered = centeredChartRange(spot, chartView.breakevens, strikeDaInquadrare());
       chartView.xMin = centered.minS;
       chartView.xMax = centered.maxS;
       chartView.baseMin = centered.minS;
@@ -1994,11 +2043,12 @@ let rotellaZoomAttiva = false;
         const factor = e.deltaY < 0 ? 0.85 : 1.18;
         let newWidth = (chartView.xMax - chartView.xMin) * factor;
         const baseW = (chartView.baseMax - chartView.baseMin) || newWidth;
-        newWidth = Math.max(baseW * 0.05, Math.min(baseW * 4, newWidth));
+        newWidth = Math.max(baseW * 0.05, Math.min(larghezzaMassimaAsse(baseW), newWidth));
 
         let newMin = cursorS - frac * newWidth;
         let newMax = newMin + newWidth;
-        if (newMin < 1) { newMin = 1; newMax = newMin + newWidth; }
+        const pav = prezzoMinimoAsse();
+        if (newMin < pav) { newMin = pav; newMax = newMin + newWidth; }
 
         chartView.xMin = newMin;
         chartView.xMax = newMax;
@@ -2047,12 +2097,13 @@ let rotellaZoomAttiva = false;
           if (!(curDist > 0) || !(touchGesture.startDist > 0)) return;
           let newW = touchGesture.startW * (touchGesture.startDist / curDist);
           const baseW = (chartView.baseMax - chartView.baseMin) || touchGesture.startW;
-          newW = Math.max(baseW * 0.05, Math.min(baseW * 4, newW));
+          newW = Math.max(baseW * 0.05, Math.min(larghezzaMassimaAsse(baseW), newW));
           const frac = touchPointFrac(svg, t0, t1);
           if (frac == null) return;
           let newMin = touchGesture.anchorS - frac * newW;
           let newMax = newMin + newW;
-          if (newMin < 1) { newMin = 1; newMax = newMin + newW; }
+          const pav = prezzoMinimoAsse();
+          if (newMin < pav) { newMin = pav; newMax = newMin + newW; }
           chartView.xMin = newMin;
           chartView.xMax = newMax;
           chartView.userMoved = true;
@@ -2099,8 +2150,9 @@ let rotellaZoomAttiva = false;
         const dxS = -(dxPx / plotW) * range;
         let newMin = panStartMin + dxS;
         let newMax = panStartMax + dxS;
-        if (newMin < 1) {
-          const shift = 1 - newMin;
+        const pav = prezzoMinimoAsse();
+        if (newMin < pav) {
+          const shift = pav - newMin;
           newMin += shift;
           newMax += shift;
         }
