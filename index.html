@@ -103,8 +103,35 @@
     </select>
     <button class="btn" id="btnCreaComp" title="Clona l'ultima scheda in una nuova comparazione: modificala e confrontala sul grafico con la scheda precedente">+ Crea comparazione</button>
     <button class="btn danger" id="btnReset">Reset</button>
+    <div class="target-wrap">
+      <button type="button" class="btn target-box" id="btnTarget" aria-haspopup="true" aria-expanded="false">
+        <span class="tg-lbl">Target</span>
+        <span class="tg-pct" id="tgPct">—%</span>
+        <span class="tg-sep" aria-hidden="true"></span>
+        <span class="tg-usd" id="tgUsd">$—</span>
+        <span class="tg-pmg" id="tgPmgTarget"></span>
+        <span class="tg-sep" aria-hidden="true"></span>
+        <span class="tg-lbl">In corso</span>
+        <span class="tg-cop" id="tgCop">…</span>
+        <span class="tg-cop-usd" id="tgCopUsd"></span>
+        <span class="tg-pmg" id="tgPmgCorso"></span>
+        <span class="tg-n" id="tgN">▾</span>
+        <span class="tg-bar" aria-hidden="true"><i id="tgBar"></i></span>
+      </button>
+      <!-- Riquadro del target: operazioni reali con la spunta in corso (js/target.js) -->
+      <div class="tg-pannello" id="targetPop" hidden>
+        <div class="tp-head"><strong id="tpTitolo">Prossimi 30 giorni</strong><span class="tp-sub" id="tpSub">operazioni reali con la spunta, aperte oggi</span></div>
+        <div id="tpCorpo"></div>
+        <div class="tp-imp">
+          <label>Capitale ($)<input type="number" lang="en-US" id="tgCapitale" step="100" min="0" placeholder="3000"></label>
+          <label>Target mensile (%)<input type="number" lang="en-US" id="tgPctInput" step="0.1" min="0" placeholder="2"></label>
+          <span class="tp-dispositivo">salvati su questo dispositivo</span>
+        </div>
+        <div class="tp-nota">Clic su una riga per aprire l'operazione. Finestra mobile: sempre i prossimi 30 giorni da oggi. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30 finché l'operazione è aperta; % mese = al mese ÷ capitale, da confrontare col target %. Il PmG totale vale fino alla prima scadenza, poi l'operazione scaduta esce dal conteggio.</div>
+      </div>
     </div>
-    <h1>Mastering <span class="badge-conto" id="badgeConto" hidden></span></h1>
+    </div>
+    <h1>Mastering <span class="badge-conto" id="badgeConto" hidden></span><span class="badge-target" id="badgeTarget" hidden title="Questa strategia reale conta nel target mensile (si cambia da «Salva in cloud»)">TARGET</span></h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
   </div>
   <div class="actions">
@@ -131,6 +158,10 @@
     <div class="modal-header">
       <h3 id="modalContoTitolo">Salva in cloud</h3>
       <p class="modal-sub" id="modalContoSub">In quale conto va questa strategia?</p>
+    </div>
+    <div class="conto-target">
+      <label class="conto-target-check"><input type="checkbox" id="salvaTarget"> Conta nel target mensile</label>
+      <p class="conto-target-nota" id="salvaTargetNota">Vale solo con il conto Reale: se salvi in Demo non conta.</p>
     </div>
     <div class="conto-scelta" id="modalContoScelta">
       <button type="button" class="conto-opzione conto-opzione-reale" data-conto="reale">Reale</button>
@@ -649,6 +680,13 @@
       <span class="rg-label" id="pmgLabel" title="Profitto medio giornaliero: PL a scadenza di tutti i totali combinati (azioni/futures + opzioni + cash) / giorni totali dell'operazione (dalla Matrice: data analisi iniziale → prima scadenza tra le opzioni attive). Visibile ogni volta che c'è almeno un'opzione attiva, in qualunque modalità.">PmG giornaliero</span>
       <strong id="pmgValue" class="rg-val" title="Profitto medio giornaliero (PL a scadenza / giorni totali)">—</strong>
       <span class="rg-fill"></span>
+      <!-- Target mensile: solo strategie reali con «Conta nel target mensile» (js/target.js) -->
+      <span class="rg-label tg-riga" hidden title="Contributo dell'operazione al target mensile: PmG × 30 (finestra mobile dei prossimi 30 giorni, finché l'operazione è aperta)">AL MESE (PmG × 30)</span>
+      <strong id="tgMeseValue" class="rg-val tg-riga" hidden>—</strong>
+      <span class="rg-fill tg-riga" hidden></span>
+      <span class="rg-label tg-riga" hidden title="Rendimento mensile di questa operazione sul capitale: al mese ÷ capitale (stessa unità del target % della casella in alto)">RENDIMENTO MESE</span>
+      <strong id="tgQuotaValue" class="rg-val tg-riga" hidden>—</strong>
+      <span class="rg-nota-target tg-riga" id="tgQuotaNota" hidden></span>
       <span class="rg-label" title="Margine impiegato nell'operazione (lo digiti tu)">MARGINE</span>
       <input type="number" lang="en-US" id="margineInput" class="rg-val" step="1" min="0" placeholder="—" title="Inserisci il margine in uso per l'operazione">
       <span class="rg-fill"></span>
@@ -811,6 +849,7 @@
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/target.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),

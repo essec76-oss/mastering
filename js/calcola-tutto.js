@@ -182,7 +182,10 @@ function aggiornaPmG() {
   const visibile = schedaHaOpzioniAttive(scheda);
   label.style.display = visibile ? '' : 'none';
   val.style.display = visibile ? '' : 'none';
-  if (!visibile) return;
+  if (!visibile) {
+    if (window.targetMensile) window.targetMensile.aggiornaQuota(NaN);
+    return;
+  }
 
   const giorni = giorniTotaliScheda(scheda);
   const spot = parseFloat(el('prezzoSpot').value) || 0;
@@ -195,6 +198,8 @@ function aggiornaPmG() {
   const pmg = (giorni > 0 && isFinite(pnlScad)) ? pnlScad / giorni : NaN;
   val.textContent = isFinite(pmg) ? formatEuro(pmg) + ' /gg' : '—';
   val.className = 'rg-val ' + classeSegno(pmg);
+  // Target mensile: contributo della strategia (PmG × 30) e quota del target
+  if (window.targetMensile) window.targetMensile.aggiornaQuota(pmg);
 }
 
 // ============================================================

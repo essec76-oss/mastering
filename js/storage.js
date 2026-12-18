@@ -34,6 +34,8 @@ function raccogliDati() {
     note: stato.note || '',
     // Conto della strategia: 'reale' | 'demo' ('' = non ancora scelto)
     conto: stato.conto || '',
+    // Target mensile: spunta «Conta nel target mensile» (solo conto Reale)
+    target: !!stato.target,
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -101,6 +103,8 @@ function applicaDati(dati) {
     if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
     // Conto Reale/Demo: i salvataggi precedenti non lo hanno (= da classificare)
     stato.conto = (dati.conto === 'reale' || dati.conto === 'demo') ? dati.conto : '';
+    // Target mensile: assente nei salvataggi precedenti = non conta
+    stato.target = dati.target === true;
     if (typeof aggiornaConto === 'function') aggiornaConto();
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
@@ -419,6 +423,14 @@ async function renderListaSalvate(filtro) {
         nm.textContent = n;
         r.appendChild(nm);
         const dati = datiPerNome[n];
+        // Strategie reali che concorrono al target mensile
+        if (dati && dati.target === true && contoDi(dati) === 'reale') {
+          const tg = document.createElement('span');
+          tg.className = 'strategia-target';
+          tg.textContent = 'TARGET';
+          tg.title = 'Conta nel target mensile';
+          r.appendChild(tg);
+        }
         if (dati) {
           const wrap = document.createElement('span');
           wrap.className = 'strategia-spark';
@@ -436,7 +448,9 @@ async function renderListaSalvate(filtro) {
 }
 
 // conto: 'reale' | 'demo' scelto nella finestra di salvataggio; assente = apre la finestra
-async function salvaConNome(nome, conto) {
+// inTarget: spunta «Conta nel target mensile» della finestra (assente = invariata);
+// vale solo per il conto Reale: con Demo la strategia non conta mai nel target
+async function salvaConNome(nome, conto, inTarget) {
   if (!stato.modalita) {
     mostraStatus('Scegli prima un asset (azioni / indici / commodities)', true);
     if (el('modalitaGlobale')) el('modalitaGlobale').focus();
@@ -469,6 +483,7 @@ async function salvaConNome(nome, conto) {
   }
   // Confermato: la strategia aperta passa al conto scelto (etichetta REALE / DEMO)
   stato.conto = conto;
+  stato.target = conto === 'reale' && (inTarget !== undefined ? !!inTarget : !!stato.target);
   if (typeof aggiornaConto === 'function') aggiornaConto();
   autosalva();
   const dati = raccogliDati();
@@ -491,6 +506,8 @@ async function salvaConNome(nome, conto) {
     mostraStatus('✓ Strategia "' + nome + '" salvata · ' + nomeConto);
   }
   await renderListaSalvate();
+  // Target mensile: ricalcola le operazioni in corso
+  if (window.targetMensile) window.targetMensile.ricarica();
 }
 
 async function caricaSalvato(nome) {
@@ -550,6 +567,8 @@ async function eliminaSalvato(nome) {
     mostraStatus('✓ "' + nome + '" eliminata');
   }
   await renderListaSalvate();
+  // Target mensile: ricalcola le operazioni in corso
+  if (window.targetMensile) window.targetMensile.ricarica();
   return true;
 }
 
@@ -759,6 +778,7 @@ function reset(senzaConferma) {
   stato.note = '';
   if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
   stato.conto = '';
+  stato.target = false;
   if (typeof aggiornaConto === 'function') aggiornaConto();
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;

@@ -799,6 +799,11 @@ function aggiornaConto() {
   const c = stato.conto;
   document.body.classList.toggle('conto-reale', c === 'reale');
   document.body.classList.toggle('conto-demo', c === 'demo');
+  // Etichetta TARGET: strategia reale che concorre al target mensile
+  const bt = el('badgeTarget');
+  if (bt) bt.hidden = !(c === 'reale' && stato.target);
+  // Righe «Al mese» e «Quota del target» nel riepilogo
+  if (window.targetMensile) window.targetMensile.aggiornaQuota();
   const badge = el('badgeConto');
   if (!badge) return;
   badge.hidden = c !== 'reale' && c !== 'demo';
@@ -808,6 +813,15 @@ function aggiornaConto() {
     : (c === 'reale' ? 'Stai lavorando su una strategia del conto reale' : '');
 }
 
+// Target mensile: la spunta è ammessa solo con almeno un'opzione con scadenza
+// nell'ultima scheda (profitto a scadenza stimabile). Azioni o futures senza
+// opzioni non hanno tempo: il loro P&L entrerà nel mese in cui le chiudi.
+function puoContareNelTarget() {
+  const ultima = stato.schede[stato.schede.length - 1];
+  return !!(ultima && Array.isArray(ultima.opzioni)
+    && ultima.opzioni.some(o => o && o.stato !== 'CHIUSA' && o.scadenza));
+}
+
 // Finestra di salvataggio: Reale o Demo (il conto attuale è evidenziato); il clic salva
 let _contoNomeDaSalvare = '';
 function apriSceltaConto(nome) {
@@ -815,6 +829,17 @@ function apriSceltaConto(nome) {
   if (!ov) return;
   _contoNomeDaSalvare = nome;
   if (el('modalContoTitolo')) el('modalContoTitolo').textContent = 'Salva «' + nome + '» in cloud';
+  // Spunta «Conta nel target mensile»: parte dal valore della strategia
+  const tgt = el('salvaTarget');
+  if (tgt) {
+    const ammessa = puoContareNelTarget();
+    tgt.disabled = !ammessa;
+    tgt.checked = ammessa && !!stato.target;
+    tgt.closest('.conto-target').classList.toggle('disattiva', !ammessa);
+    el('salvaTargetNota').textContent = ammessa
+      ? 'Vale solo con il conto Reale: se salvi in Demo non conta.'
+      : 'Serve almeno un\u2019opzione con scadenza: azioni e futures senza opzioni entrano nel target quando le chiudi.';
+  }
   let attuale = null;
   document.querySelectorAll('#modalContoScelta .conto-opzione').forEach(b => {
     const on = b.dataset.conto === stato.conto;
@@ -842,8 +867,9 @@ function chiudiSceltaConto() {
 if (el('modalContoScelta')) el('modalContoScelta').addEventListener('click', e => {
   const b = e.target.closest('.conto-opzione');
   if (!b) return;
+  const tgt = el('salvaTarget');
   chiudiSceltaConto();
-  salvaConNome(_contoNomeDaSalvare, b.dataset.conto);
+  salvaConNome(_contoNomeDaSalvare, b.dataset.conto, !!(tgt && tgt.checked && !tgt.disabled));
 });
 if (el('modalContoAnnulla')) el('modalContoAnnulla').addEventListener('click', chiudiSceltaConto);
 if (el('modalContoOverlay')) el('modalContoOverlay').addEventListener('click', e => {
