@@ -44,6 +44,51 @@
   //  m.chFee   = fee di chiusura totali della riga
   //  m.chCosto = (solo dati legacy) prezzo di carico usato per il P&L al posto di quello sporco
   // Il blocco «Chiusure FIFO» inserisce una chiusura: la quantità va alle righe aperte più vecchie.
+  //
+  // Dettaglio delle chiusure (restyling essenziale): m.chiusure = [{ q, px, fee, off }],
+  // una voce per chiusura, mostrata come riga contraria sotto l'apertura.
+  // off = chiusura nascosta con l'occhio: conta come non fatta (la quantità torna
+  // aperta e il suo P&L esce dai totali), ma resta nell'elenco per riattivarla.
+  // I totali chQta/chPxQ/chFee restano la base di tutti i calcoli: l'elenco li
+  // dettaglia. Se manca o non torna con i totali (salvataggi precedenti, modifiche
+  // fatte con versioni vecchie) vale una sola chiusura al prezzo medio.
+  function elencoChiusure(m) {
+    const q = parseFloat(m && m.chQta) || 0;
+    const pxq = parseFloat(m && m.chPxQ) || 0;
+    const fee = parseFloat(m && m.chFee) || 0;
+    const lista = (m && Array.isArray(m.chiusure)) ? m.chiusure : [];
+    let sq = 0, spxq = 0, sfee = 0;
+    lista.forEach(c => {
+      if (c.off) return;
+      const cq = parseFloat(c.q) || 0;
+      sq += cq;
+      spxq += (parseFloat(c.px) || 0) * cq;
+      sfee += parseFloat(c.fee) || 0;
+    });
+    const uguale = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
+    if (lista.length && uguale(sq, q) && uguale(spxq, pxq) && uguale(sfee, fee)) return lista;
+    return q > 0 ? [{ q: q, px: pxq / q, fee: fee }] : [];
+  }
+  // Come elencoChiusure, ma fissa l'elenco sulla riga (per modificarlo)
+  function chiusureRiga(m) {
+    m.chiusure = elencoChiusure(m);
+    return m.chiusure;
+  }
+  // Riporta nei totali della riga (chQta/chPxQ/chFee) le chiusure dell'elenco
+  function sincronizzaChiusure(m) {
+    let q = 0, pxq = 0, fee = 0;
+    (Array.isArray(m.chiusure) ? m.chiusure : []).forEach(c => {
+      if (c.off) return;   // chiusura nascosta: non conta
+      const cq = parseFloat(c.q) || 0;
+      q += cq;
+      pxq += (parseFloat(c.px) || 0) * cq;
+      fee += parseFloat(c.fee) || 0;
+    });
+    m.chQta = q;
+    m.chPxQ = pxq;
+    m.chFee = fee;
+  }
+
   function chiudiRighe(movimenti, qta, prezzo, fee, lotIdx) {
     const qEv = parseFloat(qta) || 0;
     if (!(qEv > 0)) return 0;
@@ -60,21 +105,16 @@
       const aperta = qAp - Math.min(parseFloat(m.chQta) || 0, qAp);
       if (aperta <= 0) return;
       const take = Math.min(aperta, need);
-      m.chQta = (parseFloat(m.chQta) || 0) + take;
-      m.chPxQ = (parseFloat(m.chPxQ) || 0) + px * take;
-      m.chFee = (parseFloat(m.chFee) || 0) + fe * take / qEv;
+      // Nuovo elenco (non si modifica quello esistente: l'anteprima lavora su copie)
+      m.chiusure = elencoChiusure(m).concat([{ q: take, px: px, fee: fe * take / qEv }]);
+      sincronizzaChiusure(m);
       need -= take;
     });
     return qEv - need;
   }
 
-  // Annulla la chiusura di una riga
-  function azzeraChiusuraRiga(m) {
-    m.chQta = 0;
-    m.chPxQ = 0;
-    m.chFee = 0;
-    delete m.chCosto;
-  }
+  // [RIMOSSA: azzeraChiusuraRiga — usata solo dal vecchio «Riapri» ↺; ora ogni
+  //  chiusura si elimina dalla sua riga (render-futures.js).]
 
   // Ripartisce le chiusure delle righe: per ogni riga ritorna { q, pnl, pxq, fee }
   // - q: quantità chiusa; pnl: P&L realizzato; pxq: prezzo × quantità; fee: fee di chiusura
@@ -98,6 +138,15 @@
       out.pxq = pxq;
       out.fee = fee;
       out.pnl = (pxq - costo * q) * segno * molt - fee;
+      // P&L di ogni singola chiusura (stessa formula, stessa riproporzione): la somma
+      // delle voci è il P&L realizzato della riga
+      out.dettaglio = elencoChiusure(m).map(c => {
+        if (c.off) return { q: parseFloat(c.q) || 0, px: parseFloat(c.px) || 0, fee: parseFloat(c.fee) || 0, pnl: NaN, off: true };
+        const cq = (parseFloat(c.q) || 0) * quota;
+        const cpx = parseFloat(c.px) || 0;
+        const cfee = (parseFloat(c.fee) || 0) * quota;
+        return { q: cq, px: cpx, fee: cfee, pnl: (cpx - costo) * cq * segno * molt - cfee };
+      });
       return out;
     });
   }
@@ -183,6 +232,8 @@
       righe[idx].mediaIngresso = prezzoCaricoSporco;
       righe[idx].prezzoCloseMedio = qCh > 0 ? a.pxq / a.q : 0;
       righe[idx].feeClose = a.fee;
+      righe[idx].feeOpen = feeOpen;
+      righe[idx].chiusure = a.dettaglio || [];
       righe[idx].stato = qCh > 0 ? 'CHIUSA' : 'APERTA';
 
       if (residuo > 0) {

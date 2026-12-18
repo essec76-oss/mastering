@@ -2209,3 +2209,98 @@ body.modo-azioni .columns { grid-template-columns: 1fr; }
 .price-bar .vol-stack { display: flex; flex-direction: row; align-items: center; gap: 16px; flex-wrap: nowrap; }
 body.modo-azioni #volAtmBackGroup { display: none; }
 .colonne-voci { display: flex; flex-direction: column; gap: 2px; }
+
+/* Righe di chiusura separate e «+» sotto l'ultima riga (colonne futures/azioni) */
+.movimenti tr.row-aggiungi td { border-bottom: none; padding-top: 8px; }
+.movimenti .btn-add-riga { font-size: 16px; }
+.movimenti .btn-add-riga:disabled { opacity: 0.4; cursor: not-allowed; }
+@media (max-width: 800px) {
+  /* Telefono: il «+» resta un pulsante sotto le schede, senza riquadro intorno */
+  .column .movimenti tbody tr.row-aggiungi {
+    display: block;
+    padding: 0;
+    border: none;
+    background: none;
+    margin: 0;
+  }
+  .column .movimenti tbody tr.row-aggiungi td { display: block; padding: 0; border: none; }
+  .column .movimenti tbody tr.row-aggiungi td::before { content: none; }
+  .column .movimenti tbody tr.row-aggiungi td:empty { display: none; }
+  .column .movimenti .btn-add-riga { min-width: 44px; min-height: 36px; }
+}
+
+/* PMC della piattaforma sulla @ in testa alla colonna (al posto del riquadro FIFO) */
+.col-summary .cs-prezzo.pmc-modificabile { cursor: pointer; }
+.col-summary .cs-prezzo.pmc-modificabile:hover strong { text-decoration: underline dotted; text-underline-offset: 4px; }
+.col-summary .cs-prezzo strong.pmc-piattaforma { color: var(--accent); }
+.col-summary .cs-prezzo .tag-pmc {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--accent);
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  background: rgba(79, 140, 255, 0.08);
+  border-radius: 4px;
+  padding: 2px 5px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.col-summary .cs-prezzo.in-modifica {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.col-summary .cs-prezzo .in-pmc-testata {
+  width: 110px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--yellow);
+  text-align: right;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: inherit;
+}
+.col-summary .cs-prezzo .nota-pmc-testata {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+  letter-spacing: 0.3px;
+}
+
+/* Front e Back affiancati: testate della stessa altezza, così le righe delle due
+   tabelle partono alla stessa quota (la testata del Back ha in più Basis, toggle
+   e S Back e prima spingeva giù la sua tabella) */
+@supports (grid-template-rows: subgrid) {
+  /* lo spazio tra una fila di colonne e l'altra lo dà il margine di ogni colonna;
+     il margine negativo toglie quello dell'ultima fila, come prima */
+  .columns { row-gap: 0; margin-bottom: -16px; }
+  .column {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    margin-bottom: 16px;
+  }
+  .column > .col-header { min-height: 0; }
+}
+
+/* Totali sotto la tabella delle colonne futures/azioni: sempre su una riga.
+   --sp (scala) vale 1 e la mette adattaPiedeColonna (render-futures.js) solo
+   quando i valori non ci starebbero: caratteri e spazi si stringono quanto basta.
+   Se la colonna è davvero troppo stretta si torna ad andare a capo (.a-capo). */
+@media (min-width: 801px) {
+  /* min-width 0: la riga non allarga la colonna, è lei a stringersi */
+  .column, .column .movimenti { min-width: 0; }
+  .column .col-footer { --sp: 1; flex-wrap: nowrap; white-space: nowrap; gap: calc(18px * var(--sp)); min-width: 0; overflow: hidden; }
+  .column .col-footer > div { gap: calc(16px * var(--sp)) !important; }
+  .column .col-footer .cf-item { gap: calc(8px * var(--sp)); }
+  .column .col-footer .label { font-size: calc(10px * var(--sp)) !important; letter-spacing: calc(1px * var(--sp)); }
+  .column .col-footer .value { font-size: calc(15px * var(--sp)); }
+  .column .col-footer.a-capo { flex-wrap: wrap; white-space: normal; }
+}
