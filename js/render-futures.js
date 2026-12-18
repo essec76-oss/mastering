@@ -253,6 +253,19 @@
       tr.dataset.kind = 'open';
       statoRiga(tr);
 
+      // Riga di verso contrario alla posizione aperta (SELL su una colonna long,
+      // BUY su una short) = scarico: uscendo dalla riga, o con Invio, con
+      // quantità e prezzo compilati diventa una chiusura FIFO sotto le aperture
+      if (!backLocked) {
+        tr.addEventListener('focusout', e => {
+          if (e.relatedTarget && tr.contains(e.relatedTarget)) return;
+          scaricoDaRiga(col, idx);
+        });
+        tr.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); scaricoDaRiga(col, idx); }
+        });
+      }
+
       // DEL (la cella va in fondo alla riga: vedi dopo RLZD)
       const tdDel = document.createElement('td');
       tdDel.className = 'td-del';
@@ -659,6 +672,40 @@ function aggiornaTitoloChiusure(col) {
   if (!t) return;
   const aperta = calcolaColonna(schedaAttiva(), col).qtaAssolutaCorrente || 0;
   t.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
+}
+
+// Riga nuova di verso contrario alla posizione aperta: è uno scarico.
+// La riga si toglie e la sua quantità, il prezzo e la fee diventano una
+// chiusura FIFO sulle aperture (prima le più vecchie), con il suo RLZD.
+const _avvisiScarico = new WeakMap();   // riga → ultimo avviso mostrato (niente avvisi ripetuti)
+function scaricoDaRiga(col, idx) {
+  const scheda = schedaAttiva();
+  const movimenti = scheda[col] || [];
+  const m = movimenti[idx];
+  if (!m || m.attivo === false) return false;
+  const q = parseFloat(m.quantita) || 0;
+  const px = parseFloat(m.prezzoPulito) || 0;
+  if (q <= 0 || px <= 0) return false;
+  // Un'apertura che ha già chiusure sotto resta un'apertura
+  if (elencoChiusure(m).length) return false;
+  // Posizione aperta delle altre righe della colonna
+  const netta = calcolaColonna({ ...scheda, [col]: movimenti.filter((_, i) => i !== idx) }, col).qtaNetta || 0;
+  const contraria = (netta > 0 && m.direzione === 'SHORT') || (netta < 0 && m.direzione === 'LONG');
+  if (!contraria) return false;
+  const aperta = Math.abs(netta);
+  if (q > aperta + 1e-9) {
+    const chiave = q + '|' + aperta;
+    if (_avvisiScarico.get(m) !== chiave) {
+      _avvisiScarico.set(m, chiave);
+      alert('Questa riga chiude ' + q + ', ma la posizione aperta è ' + aperta + '. Correggi la quantità (al massimo ' + aperta + ').');
+    }
+    return false;
+  }
+  const fee = (typeof m.feeOpen === 'number') ? m.feeOpen : (parseFloat(m.fee) || 0);
+  movimenti.splice(idx, 1);
+  chiudiRighe(movimenti, q, px, fee);   // FIFO: prima le aperture più vecchie
+  renderMovimenti(col); calcolaTutto();
+  return true;
 }
 
 // ↺ su una riga di chiusura: annulla quella chiusura, la quantità torna aperta
