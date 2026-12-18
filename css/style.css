@@ -2209,3 +2209,91 @@ body.modo-azioni .columns { grid-template-columns: 1fr; }
 .price-bar .vol-stack { display: flex; flex-direction: row; align-items: center; gap: 16px; flex-wrap: nowrap; }
 body.modo-azioni #volAtmBackGroup { display: none; }
 .colonne-voci { display: flex; flex-direction: column; gap: 2px; }
+
+/* ============================================================
+   FUTURES ESSENZIALI: apertura → chiusure (contrarie) → TOT
+   ============================================================ */
+/* Caselle compatte: larghe quanto il contenuto, non quanto la colonna */
+.column .movimenti tbody td:nth-child(3) input { width: 64px; }
+.column .movimenti tbody td input.prezzo-nominale { width: 110px; }
+.column .movimenti tbody td input.in-fee { width: 70px; }
+.column .movimenti td.pnl-riga { min-width: 80px; }
+/* Ogni lotto si separa dal precedente */
+.column .movimenti tr.row-open:not(:first-child) td { border-top: 2px solid var(--border); }
+/* Chiusure: stessa riga dell'apertura, leggermente rientrate */
+.column .movimenti tr.row-close td { background: rgba(255, 255, 255, 0.015); }
+.column .movimenti td.td-marker { color: var(--muted); font-size: 14px; text-align: center; padding-left: 8px; }
+.movimenti .tipo-badge {
+  display: inline-block;
+  min-width: 58px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  box-sizing: border-box;
+}
+.movimenti .tipo-badge[data-tipo="BUY"] {
+  color: var(--green);
+  border-color: rgba(46, 204, 113, 0.35);
+  background: rgba(46, 204, 113, 0.05);
+}
+.movimenti .tipo-badge[data-tipo="SELL"] {
+  color: var(--red);
+  border-color: rgba(231, 76, 60, 0.35);
+  background: rgba(231, 76, 60, 0.05);
+}
+/* Riga TOT del lotto e riga PMC di sintesi */
+.column .movimenti tr.row-lotto-tot td,
+.column .movimenti tr.row-summary-aperte td {
+  background: rgba(79, 140, 255, 0.06);
+  font-weight: 700;
+  font-size: 13px;
+}
+.column .movimenti td.tot-label { color: var(--accent); font-size: 11px; letter-spacing: 0.5px; text-align: center; }
+.column .movimenti td.tot-qta.green { color: var(--green); }
+.column .movimenti td.tot-qta.red { color: var(--red); }
+.column .movimenti td.tot-qta.muted,
+.column .movimenti td.tot-fee { color: var(--muted); }
+/* Lotto chiuso: apertura e chiusure attenuate, il TOT resta leggibile */
+.column .movimenti tr.row-lotto-chiuso { opacity: 0.55; }
+
+/* Telefono: resta una tabella compatta (niente schede per riga) */
+@media (max-width: 800px) {
+  .column .movimenti { padding: 8px 6px 10px; }
+  .column .movimenti table { display: table; width: 100%; table-layout: auto; }
+  .column .movimenti thead { display: table-header-group; }
+  .column .movimenti tbody { display: table-row-group; width: auto; }
+  .column .movimenti tbody tr {
+    display: table-row;
+    padding: 0; margin: 0; border: none; border-radius: 0; background: none;
+  }
+  .column .movimenti th,
+  .column .movimenti tbody td {
+    display: table-cell;
+    padding: 4px 2px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    vertical-align: middle;
+  }
+  .column .movimenti tbody td::before { content: none; }
+  .column .movimenti th { font-size: 9px; letter-spacing: 0.3px; }
+  .column .movimenti tbody td input {
+    text-align: right;
+    padding: 5px 3px;
+    min-width: 0;
+  }
+  .column .movimenti tbody td input.prezzo-nominale { width: 68px; }
+  .column .movimenti tbody td:nth-child(3) input { width: 34px; }
+  .column .movimenti tbody td input.in-fee { width: 44px; }
+  .column .movimenti select.select-tipo,
+  .column .movimenti .tipo-badge { min-width: 44px; padding: 4px 1px; }
+  .column .movimenti .btn-del,
+  .column .movimenti .btn-stato { min-width: 24px; padding: 3px 3px; font-size: 11px; }
+  .column .movimenti tbody td.td-del .btn-del { padding: 3px 3px; font-size: 11px; }
+  .column .movimenti td.pnl-riga { font-size: 10px; white-space: nowrap; min-width: 0; }
+  .column .movimenti td.td-marker { padding-left: 2px; }
+  .column .movimenti tr.row-lotto-tot td,
+  .column .movimenti tr.row-summary-aperte td { font-size: 11px; white-space: nowrap; }
+}
