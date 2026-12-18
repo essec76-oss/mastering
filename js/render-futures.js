@@ -184,7 +184,38 @@
       feeTotEl.textContent = feeTot === 0 ? '—' : formatEuro(feeTot);
       feeTotEl.className = 'value ' + (feeTot === 0 ? 'muted' : 'red');
     }
+
+    // 7. I totali restano su una riga anche con valori lunghi
+    adattaPiedeColonna(col);
   }
+
+  // Totali sotto la tabella su una riga: se non ci stanno, caratteri e spazi si
+  // stringono quanto basta (variabile CSS --sp, minimo 0.7); sotto quel minimo
+  // (colonna molto stretta) vanno a capo. Su telefono hanno il loro layout.
+  function adattaPiedeColonna(col) {
+    const corpo = el('body' + col);
+    const box = corpo && corpo.closest('.movimenti');
+    const piede = box && box.querySelector('.col-footer');
+    if (!piede || !piede.offsetParent) return;
+    piede.classList.remove('a-capo');
+    piede.style.setProperty('--sp', '1');
+    if (window.matchMedia && window.matchMedia('(max-width: 800px)').matches) return;
+    const trabocca = () => piede.scrollWidth > piede.clientWidth + 1;
+    if (!trabocca()) return;
+    let sp = Math.max(0.7, Math.floor(piede.clientWidth / piede.scrollWidth * 100) / 100);
+    piede.style.setProperty('--sp', String(sp));
+    while (trabocca() && sp > 0.7) {
+      sp = Math.max(0.7, Math.round((sp - 0.02) * 100) / 100);
+      piede.style.setProperty('--sp', String(sp));
+    }
+    if (trabocca()) { piede.style.setProperty('--sp', '1'); piede.classList.add('a-capo'); }
+  }
+  // Cambiando la larghezza della finestra si riadattano tutte le colonne
+  let _timerPiede = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(_timerPiede);
+    _timerPiede = setTimeout(() => COLONNE_FUT.forEach(c => adattaPiedeColonna(c)), 120);
+  });
 
   // [RIMOSSA: _valoreRlzdRiga — il P&L realizzato ora è sulle singole righe
   //  di chiusura (_scriviPnlChiusura).]

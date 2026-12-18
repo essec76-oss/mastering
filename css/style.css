@@ -2289,3 +2289,18 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   }
   .column > .col-header { min-height: 0; }
 }
+
+/* Totali sotto la tabella delle colonne futures/azioni: sempre su una riga.
+   --sp (scala) vale 1 e la mette adattaPiedeColonna (render-futures.js) solo
+   quando i valori non ci starebbero: caratteri e spazi si stringono quanto basta.
+   Se la colonna è davvero troppo stretta si torna ad andare a capo (.a-capo). */
+@media (min-width: 801px) {
+  /* min-width 0: la riga non allarga la colonna, è lei a stringersi */
+  .column, .column .movimenti { min-width: 0; }
+  .column .col-footer { --sp: 1; flex-wrap: nowrap; white-space: nowrap; gap: calc(18px * var(--sp)); min-width: 0; overflow: hidden; }
+  .column .col-footer > div { gap: calc(16px * var(--sp)) !important; }
+  .column .col-footer .cf-item { gap: calc(8px * var(--sp)); }
+  .column .col-footer .label { font-size: calc(10px * var(--sp)) !important; letter-spacing: calc(1px * var(--sp)); }
+  .column .col-footer .value { font-size: calc(15px * var(--sp)); }
+  .column .col-footer.a-capo { flex-wrap: wrap; white-space: normal; }
+}
