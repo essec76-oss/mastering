@@ -11,7 +11,11 @@
 // I calcoli usano scenarioWhatIf (config.js), letto da anniAllaScadenza,
 // volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js), solo dentro
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
-// Gli scenari (e quali sono accesi) sono salvati su questo dispositivo.
+// Lo scenario vale SOLO per la scheda su cui è applicato: ogni scheda (Matrice,
+// comparazioni) ha le sue voci accese con i loro valori; cambiando scheda lo
+// scenario non la segue e la scheda precedente si confronta sempre con i dati reali.
+// Le voci del menu (valori proposti e personalizzati) sono salvate su questo
+// dispositivo; quali sono accese per ogni scheda resta solo in memoria.
 (function () {
   const CHIAVE = 'mastering_scenari_v2';
   // Anteprime precedenti: se ne recuperano gli scenari personalizzati
@@ -86,7 +90,54 @@
   stato_wi.lista.forEach(s => { if (!s.stile) s.stile = stileLibero(); });
 
   function salva() {
-    try { localStorage.setItem(CHIAVE, JSON.stringify(stato_wi)); } catch (e) { /* memoria piena o non disponibile */ }
+    // Le voci accese sono per scheda e non si salvano (all'avvio lo scenario è spento)
+    try { localStorage.setItem(CHIAVE, JSON.stringify({ lista: stato_wi.lista, attivi: [] })); } catch (e) { /* memoria piena o non disponibile */ }
+  }
+
+  // ---- SCENARIO PER SCHEDA ----
+  // scheda → { attivi: [id], valori: { id: valori della voce su quella scheda }, precedenti }
+  // (WeakMap: una strategia richiamata ha schede nuove, quindi parte senza scenario)
+  const perScheda = new WeakMap();
+  function corrente() {
+    const s = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
+    if (!s) return { attivi: [], valori: {}, precedenti: null };
+    let c = perScheda.get(s);
+    if (!c) { c = { attivi: [], valori: {}, precedenti: null }; perScheda.set(s, c); }
+    return c;
+  }
+  const copiaValori = s => ({
+    giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0,
+    dPrezzo: s.dPrezzo || 0, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct'
+  });
+  // Voce con i valori della scheda attiva se lì è accesa, altrimenti quelli proposti dal menu
+  function eff(def) {
+    const v = corrente().valori[def.id];
+    return v ? Object.assign({}, def, v) : def;
+  }
+  function eAccesa(id) { return corrente().attivi.includes(id); }
+  // Voci accese sulla scheda attiva, con i loro valori
+  function accesiScheda() {
+    const c = corrente();
+    return c.attivi.map(id => {
+      const def = stato_wi.lista.find(s => s.id === id);
+      const v = c.valori[id];
+      return def ? Object.assign({}, def, v || {}) : (v ? Object.assign({ id, preset: false }, v) : null);
+    }).filter(Boolean);
+  }
+  function accendi(def) {
+    const c = corrente();
+    if (!c.attivi.includes(def.id)) c.attivi.push(def.id);
+    if (!c.valori[def.id]) c.valori[def.id] = copiaValori(eff(def));
+  }
+  function spegni(id) {
+    const c = corrente();
+    c.attivi = c.attivi.filter(x => x !== id);
+    delete c.valori[id];
+  }
+  function spegniTutto() {
+    const c = corrente();
+    c.attivi = [];
+    c.valori = {};
   }
 
   const conSegno = v => (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -113,7 +164,7 @@
   // accesi le variazioni si sommano (tempo, VI, VI ATM, prezzo in % e in punti),
   // come i dati del riepilogo (scenarioDatiAttivo).
   window.whatIfAttivi = function () {
-    const acc = stato_wi.lista.filter(s => stato_wi.attivi.includes(s.id));
+    const acc = accesiScheda();
     if (!acc.length) return [];
     const tot = { giorni: 0, dvStrike: 0, dvAtm: 0, pct: 0, pt: 0 };
     acc.forEach(s => {
@@ -169,7 +220,7 @@
   // giorni, VI di riga, VI ATM, movimento di prezzo (% sullo spot e punti).
   // null = nessuna variazione in corso: i dati restano quelli reali.
   window.scenarioDatiAttivo = function () {
-    const acc = stato_wi.lista.filter(s => stato_wi.attivi.includes(s.id) && haVariazione(s));
+    const acc = accesiScheda().filter(haVariazione);
     if (!acc.length) return null;
     const sd = { giorni: 0, dvStrike: 0, dvAtm: 0, pct: 0, pt: 0, nomi: acc.map(nomeScenario) };
     acc.forEach(s => {
@@ -211,23 +262,29 @@
   };
 
   // Curve della comparazione (versione precedente): spente in automatico quando inizia
-  // una variazione di scenario; quando lo scenario si azzera tornano come erano prima.
-  let precedentiSalvate = null; // { now, expiry } prima dello scenario; null = nessuna variazione in corso
+  // una variazione di scenario sulla scheda; quando lo scenario si azzera tornano come
+  // erano prima. Lo stato salvato è della scheda (precedenti: { now, expiry } o null).
+  // Ritorna true se ha cambiato le curve (serve ridisegnare il grafico).
   function gestisciComparazione(inCorso) {
+    const c = corrente();
     const now = el('showNowPrecedente'), exp = el('showExpiryPrecedente');
-    if (inCorso && !precedentiSalvate) {
-      precedentiSalvate = { now: now ? now.checked : false, expiry: exp ? exp.checked : false };
+    if (inCorso && !c.precedenti) {
+      c.precedenti = { now: now ? now.checked : false, expiry: exp ? exp.checked : false };
       if (now) now.checked = false;
       if (exp) exp.checked = false;
-    } else if (!inCorso && precedentiSalvate) {
-      if (now && precedentiSalvate.now) now.checked = true;
-      if (exp && precedentiSalvate.expiry) exp.checked = true;
-      precedentiSalvate = null;
+      return c.precedenti.now || c.precedenti.expiry;
+    } else if (!inCorso && c.precedenti) {
+      if (now && c.precedenti.now) now.checked = true;
+      if (exp && c.precedenti.expiry) exp.checked = true;
+      const cambiate = c.precedenti.now || c.precedenti.expiry;
+      c.precedenti = null;
+      return cambiate;
     }
+    return false;
   }
 
   function aggiornaPulsante() {
-    const accesi = stato_wi.lista.filter(s => stato_wi.attivi.includes(s.id));
+    const accesi = accesiScheda();
     const btn = el('btnWhatIf');
     btn.textContent = accesi.length === 0 ? 'Scenario ▾'
       : (accesi.length === 1 ? nomeScenario(accesi[0]) + ' ▾' : 'Scenari (' + accesi.length + ') ▾');
@@ -243,15 +300,23 @@
       st.hidden = !inCorso;
       st.textContent = inCorso ? 'Variazione in corso: ' + variazioni.map(nomeScenario).join(' · ') : '';
     }
-    gestisciComparazione(inCorso);
+    return gestisciComparazione(inCorso);
   }
 
-  // Spegne tutti gli scenari (es. all'apertura di una strategia salvata)
+  // Spegne tutti gli scenari di tutte le schede (es. all'apertura di una strategia salvata)
   window.azzeraScenari = function () {
-    stato_wi.attivi = [];
+    if (typeof stato === 'object' && stato && Array.isArray(stato.schede)) stato.schede.forEach(s => perScheda.delete(s));
     salva();
     aggiornaPulsante();
     chiudiMenu();
+  };
+
+  // Cambio di scheda (renderScheda): pulsante, etichetta e menu seguono lo scenario
+  // della scheda attiva. I dati sono già stati ricalcolati con quello giusto.
+  window.aggiornaScenarioScheda = function () {
+    const ridisegnare = aggiornaPulsante();
+    if (!el('whatIfMenu').hidden) disegnaMenu();
+    if (ridisegnare && typeof redrawChartFromView === 'function') redrawChartFromView();
   };
 
   function voce(s) {
@@ -260,10 +325,9 @@
     const lab = document.createElement('label');
     const chk = document.createElement('input');
     chk.type = 'checkbox';
-    chk.checked = stato_wi.attivi.includes(s.id);
+    chk.checked = eAccesa(s.id);
     chk.addEventListener('change', () => {
-      stato_wi.attivi = stato_wi.attivi.filter(id => id !== s.id);
-      if (chk.checked) stato_wi.attivi.push(s.id);
+      if (chk.checked) accendi(s); else spegni(s.id);
       ridisegna();
     });
     // Campione del tratteggio dello scenario
@@ -276,7 +340,7 @@
      ['stroke-linecap', 'round'], ['stroke-dasharray', TRATTI[s.stile] || TRATTI.tratteggio]].forEach(([k, v]) => ln.setAttribute(k, v));
     sw.appendChild(ln);
     const nome = document.createElement('span');
-    nome.textContent = (s.preset && DIM[s.dim]) ? DIM[s.dim].etichetta : nomeScenario(s);
+    nome.textContent = (s.preset && DIM[s.dim]) ? DIM[s.dim].etichetta : nomeScenario(eff(s));
     lab.append(chk, sw, nome);
     if (s.preset && DIM[s.dim]) {
       riga.append(lab, regolatore(s, chk));
@@ -286,16 +350,20 @@
     mod.type = 'button';
     mod.textContent = '✎';
     mod.title = 'Modifica';
-    mod.setAttribute('aria-label', 'Modifica ' + nomeScenario(s));
+    mod.setAttribute('aria-label', 'Modifica ' + nomeScenario(eff(s)));
     mod.addEventListener('click', () => apriDialogo(s));
     const del = document.createElement('button');
     del.type = 'button';
     del.textContent = '🗑';
     del.title = 'Elimina';
-    del.setAttribute('aria-label', 'Elimina ' + nomeScenario(s));
+    del.setAttribute('aria-label', 'Elimina ' + nomeScenario(eff(s)));
     del.addEventListener('click', () => {
       stato_wi.lista = stato_wi.lista.filter(x => x !== s);
-      stato_wi.attivi = stato_wi.attivi.filter(id => id !== s.id);
+      // Lo scenario eliminato si spegne su tutte le schede
+      (stato.schede || []).forEach(sch => {
+        const c = perScheda.get(sch);
+        if (c) { c.attivi = c.attivi.filter(id => id !== s.id); delete c.valori[s.id]; }
+      });
       ridisegna();
     });
     riga.append(lab, mod, del);
@@ -303,7 +371,8 @@
   }
 
   // − valore + (e unità per il prezzo): cambia il valore della voce fissa senza finestre.
-  // Il grafico si aggiorna subito; se la voce era spenta, si accende.
+  // Il grafico si aggiorna subito; se la voce era spenta, si accende. Il valore vale
+  // per la scheda attiva (e resta proposto nel menu per le altre, che non cambiano).
   function regolatore(s, chk) {
     const d = DIM[s.dim];
     const box = document.createElement('span');
@@ -320,20 +389,22 @@
     inp.setAttribute('lang', 'en-US');
     inp.setAttribute('aria-label', d.etichetta);
     if (d.min !== undefined) inp.min = String(d.min);
-    const passo = () => (s.dim === 'prezzo' && s.unitaPrezzo === 'pt') ? d.passoPunti : d.passo;
-    const mostra = () => { inp.value = String(s[d.campo] || 0); inp.step = String(passo()); };
+    const passo = () => (s.dim === 'prezzo' && eff(s).unitaPrezzo === 'pt') ? d.passoPunti : d.passo;
+    const mostra = () => { inp.value = String(eff(s)[d.campo] || 0); inp.step = String(passo()); };
     const applica = v => {
       if (!isFinite(v)) return;
       if (d.min !== undefined) v = Math.max(d.min, v);
       v = d.intero ? Math.round(v) : Math.round(v * 100) / 100;
-      s[d.campo] = v;
-      if (!stato_wi.attivi.includes(s.id)) { stato_wi.attivi.push(s.id); chk.checked = true; }
+      s[d.campo] = v;                       // valore proposto dal menu
+      accendi(s);                           // acceso sulla scheda attiva
+      chk.checked = true;
+      Object.assign(corrente().valori[s.id], { [d.campo]: v, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct' });
       aggiornaSenzaMenu();
     };
     inp.addEventListener('input', () => applica(parseFloat(inp.value)));
     inp.addEventListener('change', mostra);
-    meno.addEventListener('click', () => { applica((s[d.campo] || 0) - passo()); mostra(); });
-    piu.addEventListener('click', () => { applica((s[d.campo] || 0) + passo()); mostra(); });
+    meno.addEventListener('click', () => { applica((eff(s)[d.campo] || 0) - passo()); mostra(); });
+    piu.addEventListener('click', () => { applica((eff(s)[d.campo] || 0) + passo()); mostra(); });
     box.append(meno, inp, piu);
     if (s.dim === 'prezzo') {
       const u = document.createElement('select');
@@ -341,8 +412,13 @@
       [['pct', '%'], ['pt', 'punti']].forEach(([v, t]) => {
         const o = document.createElement('option'); o.value = v; o.textContent = t; u.appendChild(o);
       });
-      u.value = s.unitaPrezzo === 'pt' ? 'pt' : 'pct';
-      u.addEventListener('change', () => { s.unitaPrezzo = u.value; mostra(); applica(s[d.campo] || 0); });
+      u.value = eff(s).unitaPrezzo === 'pt' ? 'pt' : 'pct';
+      u.addEventListener('change', () => {
+        const v = eff(s)[d.campo] || 0;
+        s.unitaPrezzo = u.value;
+        if (corrente().valori[s.id]) corrente().valori[s.id].unitaPrezzo = u.value;
+        mostra(); applica(v);
+      });
       box.appendChild(u);
     } else {
       const u = document.createElement('span');
@@ -387,11 +463,12 @@
     inModifica = s || null;
     el('whatIfTitolo').textContent = s ? 'Modifica scenario' : 'Aggiungi scenario';
     el('wiSalva').textContent = s ? 'Salva' : 'Aggiungi';
-    el('wiGiorni').value = s && s.giorni ? s.giorni : '';
-    el('wiStrike').value = s && s.dvStrike ? s.dvStrike : '';
-    el('wiAtm').value = s && s.dvAtm ? s.dvAtm : '';
-    el('wiPrezzo').value = s && s.dPrezzo ? s.dPrezzo : '';
-    el('wiPrezzoUnita').value = s && s.unitaPrezzo === 'pt' ? 'pt' : 'pct';
+    const v = s ? eff(s) : null;   // valori della scheda attiva se lì è acceso
+    el('wiGiorni').value = v && v.giorni ? v.giorni : '';
+    el('wiStrike').value = v && v.dvStrike ? v.dvStrike : '';
+    el('wiAtm').value = v && v.dvAtm ? v.dvAtm : '';
+    el('wiPrezzo').value = v && v.dPrezzo ? v.dPrezzo : '';
+    el('wiPrezzoUnita').value = v && v.unitaPrezzo === 'pt' ? 'pt' : 'pct';
     el('wiStile').value = s && TRATTI[s.stile] ? s.stile : stileLibero();
     const ov = el('whatIfOverlay');
     ov.style.display = 'flex';
@@ -416,10 +493,13 @@
     };
     if (inModifica) {
       Object.assign(inModifica, dati); // un preimpostato modificato resta al suo posto
+      // Acceso sulla scheda attiva: prende i nuovi valori (le altre schede non cambiano)
+      const v = corrente().valori[inModifica.id];
+      if (v) Object.assign(v, copiaValori(dati));
     } else {
       const nuovo = Object.assign({ id: 'sc-' + Date.now().toString(36), preset: false }, dati);
       stato_wi.lista.push(nuovo);
-      stato_wi.attivi.push(nuovo.id); // appena creato si accende
+      accendi(nuovo); // appena creato si accende sulla scheda attiva
     }
     chiudiDialogo();
     ridisegna();
@@ -429,8 +509,9 @@
     ev.stopPropagation();
     if (el('whatIfMenu').hidden) apriMenu(); else chiudiMenu();
   });
-  el('btnWhatIfX').addEventListener('click', () => { stato_wi.attivi = []; ridisegna(); });
-  el('btnWhatIfAzzera').addEventListener('click', () => { stato_wi.attivi = []; ridisegna(); });
+  // × e «Azzera»: spengono lo scenario della scheda attiva (le altre restano come sono)
+  el('btnWhatIfX').addEventListener('click', () => { spegniTutto(); ridisegna(); });
+  el('btnWhatIfAzzera').addEventListener('click', () => { spegniTutto(); ridisegna(); });
   el('btnWhatIfAggiungi').addEventListener('click', () => apriDialogo(null));
   el('whatIfMenu').addEventListener('click', ev => ev.stopPropagation());
   document.addEventListener('click', chiudiMenu);

@@ -100,6 +100,8 @@ function renderScheda() {
   
   // Riallinea il toggle Front/Back della scheda attiva
   if (typeof syncFrontBackUI === 'function') syncFrontBackUI();
+  // Scenario: ogni scheda ha il suo (pulsante e menu seguono la scheda attiva)
+  if (typeof window.aggiornaScenarioScheda === 'function') window.aggiornaScenarioScheda();
 }
 
 // Clona la scheda attuale in una nuova "Comparazione N".
