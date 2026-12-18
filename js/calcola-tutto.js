@@ -39,7 +39,6 @@ function calcolaTutto() {
   const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
 
   COLONNE_FUT.forEach(col => renderRigaTotale(col, rcD[col]));
-  COLONNE_FUT.forEach(col => { if (typeof aggiornaTitoloChiusure === "function") aggiornaTitoloChiusure(col); });
 
   // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
   // il totale P&L NOW delle opzioni vive solo nel footer della tabella.

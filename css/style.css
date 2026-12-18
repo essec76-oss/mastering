@@ -2229,3 +2229,47 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   .column .movimenti tbody tr.row-aggiungi td:empty { display: none; }
   .column .movimenti .btn-add-riga { min-width: 44px; min-height: 36px; }
 }
+
+/* PMC della piattaforma sulla @ in testa alla colonna (al posto del riquadro FIFO) */
+.col-summary .cs-prezzo.pmc-modificabile { cursor: pointer; }
+.col-summary .cs-prezzo.pmc-modificabile:hover strong { text-decoration: underline dotted; text-underline-offset: 4px; }
+.col-summary .cs-prezzo strong.pmc-piattaforma { color: var(--accent); }
+.col-summary .cs-prezzo .tag-pmc {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--accent);
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  background: rgba(79, 140, 255, 0.08);
+  border-radius: 4px;
+  padding: 2px 5px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.col-summary .cs-prezzo.in-modifica {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.col-summary .cs-prezzo .in-pmc-testata {
+  width: 110px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--yellow);
+  text-align: right;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: inherit;
+}
+.col-summary .cs-prezzo .nota-pmc-testata {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+  letter-spacing: 0.3px;
+}

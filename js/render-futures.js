@@ -77,6 +77,26 @@
       } else {
         prezzoEl.textContent = isNaN(res.mediaPulita) ? '—' : formatPrezzo(res.mediaPulita);
       }
+      // PMC della piattaforma (clic sulla @): in blu con l'etichetta «PIATTAFORMA»
+      const contenitore = prezzoEl.parentElement;
+      const aperta = (res.qtaAssolutaCorrente || 0) > 0;
+      const usaPmc = aperta && (parseFloat((scheda.pmcOverride || {})[col]) || 0) > 0;
+      const bloccato = isBackCol(col) && scheda.toggleBackView === false;
+      prezzoEl.classList.toggle('pmc-piattaforma', usaPmc);
+      let tag = contenitore.querySelector('.tag-pmc');
+      if (usaPmc && !tag) {
+        tag = document.createElement('span');
+        tag.className = 'tag-pmc';
+        tag.textContent = 'PIATTAFORMA';
+        contenitore.insertBefore(tag, contenitore.firstChild);
+      } else if (!usaPmc && tag) {
+        tag.remove();
+      }
+      contenitore.classList.toggle('pmc-modificabile', aperta && !bloccato);
+      contenitore.title = (aperta && !bloccato)
+        ? (usaPmc ? 'PMC della piattaforma. Clic per cambiarlo; vuoto = calcolato'
+                  : 'Prezzo medio di carico. Clic per scrivere quello della piattaforma')
+        : '';
     }
 
     // 1. QUANTITÀ NETTA
@@ -205,7 +225,6 @@
 
     const res = calcolaColonna(scheda, col);
     renderRigaTotale(col, res);
-    renderBlocchiChiusure(col, res);
 
     // Back bloccato in modifica se toggle visuale è su Front
     const backLocked = (isBackCol(col) && scheda.toggleBackView === false);
@@ -561,118 +580,73 @@
     tbody.appendChild(trAdd);
   }
 
+// [RIMOSSI: renderBlocchiChiusure e aggiornaTitoloChiusure — il riquadro
+//  «Chiusure FIFO» sotto la colonna non c'è più. Una chiusura si inserisce con il
+//  «+» e il verso contrario (scaricoDaRiga, stessa logica FIFO); il PMC della
+//  piattaforma si scrive cliccando la @ in testa alla colonna (modificaPmcTestata).]
+
 // ============================================================
-// BLOCCO CHIUSURE (FIFO) — sotto ogni colonna, come Interactive Brokers
+// PMC DELLA PIATTAFORMA — clic sulla @ in testa alla colonna
 // ============================================================
-// La chiusura si inserisce una sola volta sulla colonna (quantità, prezzo, fee):
-// le righe aperte più vecchie vengono chiuse per prime.
-function renderBlocchiChiusure(col, res) {
+// Il valore scritto sostituisce il prezzo medio di carico calcolato della colonna
+// (scheda.pmcOverride[col], come faceva il campo «PMC piattaforma»); vuoto = calcolato.
+function modificaPmcTestata(col) {
   const scheda = schedaAttiva();
-  // Il riquadro va in fondo alla colonna, dove prima c'era «+ Aggiungi movimento»
-  const corpo = el('body' + col);
-  const contenitore = corpo && corpo.closest('.movimenti');
-  if (!contenitore) return;
-  let box = document.getElementById('chiusure-' + col);
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'chiusure-' + col;
-    box.className = 'chiusure-box';
-    contenitore.appendChild(box);
-  }
-  box.innerHTML = '';
+  const strong = el('csPrezzo' + col);
+  if (!scheda || !strong) return;
+  const contenitore = strong.parentElement;
+  if (contenitore.querySelector('input')) return;            // già in modifica
+  if (isBackCol(col) && scheda.toggleBackView === false) return;   // Back in vista Front: bloccato
+  const res = calcolaColonna(scheda, col);
+  if (!((res.qtaAssolutaCorrente || 0) > 0)) return;          // niente posizione aperta, niente PMC
+  const calcolato = calcolaColonna({ ...scheda, pmcOverride: {} }, col).mediaPulita;
+  const ovr = parseFloat((scheda.pmcOverride || {})[col]) || 0;
 
-  const backLocked = isBackCol(col) && scheda.toggleBackView === false;
-  const aperta = (res && res.qtaAssolutaCorrente) || 0;
+  const inp = document.createElement('input');
+  inp.type = 'number'; inp.step = '0.01'; inp.min = '0';
+  inp.className = 'in-pmc-testata';
+  inp.value = ovr > 0 ? ovr : '';
+  inp.placeholder = isFinite(calcolato) ? formatPrezzo(calcolato) : '—';
+  inp.setAttribute('lang', 'en-US');
+  inp.setAttribute('aria-label', 'PMC piattaforma');
+  const nota = document.createElement('div');
+  nota.className = 'nota-pmc-testata';
+  nota.textContent = 'PMC piattaforma · Invio per confermare · vuoto = calcolato';
 
-  const titolo = document.createElement('div');
-  titolo.className = 'chiusure-titolo';
-  titolo.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
-  box.appendChild(titolo);
+  strong.style.display = 'none';
+  strong.insertAdjacentElement('afterend', inp);
+  contenitore.appendChild(nota);
+  contenitore.classList.add('in-modifica');
+  inp.focus();
+  inp.select();
 
-
-  const form = document.createElement('div');
-  form.className = 'chiusura-form';
-  const mk = (ph, step, min) => {
-    const inp = document.createElement('input');
-    inp.type = 'number'; inp.step = step; inp.min = min; inp.placeholder = ph;
-    inp.disabled = backLocked;
-    return inp;
-  };
-  const inQ = mk('Q.tà', '1', '0');
-  const inP = mk('Prezzo', '0.25', '0');
-  const inF = mk('Fee', '0.01', '0');
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'btn';
-  btn.textContent = 'Chiudi (FIFO)';
-  btn.disabled = backLocked;
-  btn.addEventListener('click', () => {
-    const q = parseFloat(inQ.value) || 0;
-    const p = parseFloat(inP.value) || 0;
-    const f = parseFloat(inF.value) || 0;
-    if (q <= 0 || p <= 0) return;
-    const apertaOra = calcolaColonna(scheda, col).qtaAssolutaCorrente || 0;
-    if (q > apertaOra) {
-      alert('La quantità di chiusura (' + q + ') supera la quantità aperta (' + apertaOra + ').');
-      return;
+  let chiuso = false;
+  const chiudi = (salva) => {
+    if (chiuso) return;
+    chiuso = true;
+    if (salva) {
+      const sch = schedaAttiva();
+      if (!sch.pmcOverride || typeof sch.pmcOverride !== 'object') sch.pmcOverride = {};
+      const v = parseFloat(inp.value);
+      if (v > 0) sch.pmcOverride[col] = v; else delete sch.pmcOverride[col];
     }
-    chiudiRighe(schedaAttiva()[col], q, p, f);   // FIFO: la chiusura va sulle righe aperte più vecchie
+    inp.remove(); nota.remove();
+    strong.style.display = '';
+    contenitore.classList.remove('in-modifica');
     renderMovimenti(col); calcolaTutto();
-  });
-  // PMC da piattaforma: se compilato sostituisce il prezzo medio di carico dell'header di questa colonna
-  const inPmc = mk('PMC piattaforma', '0.01', '0');
-  inPmc.className = 'in-pmc';
-  inPmc.title = 'Prezzo medio di carico letto a piattaforma. Se compilato sostituisce il PMC dell\'header della colonna. Vuoto = PMC calcolato.';
-  const ovrAttuale = parseFloat((schedaAttiva().pmcOverride || {})[col]) || 0;
-  inPmc.value = ovrAttuale > 0 ? ovrAttuale : '';
-  inPmc.addEventListener('change', () => {
-    const sch = schedaAttiva();
-    if (!sch.pmcOverride || typeof sch.pmcOverride !== 'object') sch.pmcOverride = {};
-    const v = parseFloat(inPmc.value);
-    if (v > 0) sch.pmcOverride[col] = v; else delete sch.pmcOverride[col];
-    renderMovimenti(col); calcolaTutto();
-  });
-  form.appendChild(inQ); form.appendChild(inP); form.appendChild(inF); form.appendChild(btn); form.appendChild(inPmc);
-  box.appendChild(form);
-
-  // Anteprima del P&L di chiusura, aggiornata mentre si digita (stessa logica FIFO della chiusura)
-  const anteprima = document.createElement('div');
-  anteprima.className = 'chiusura-anteprima muted';
-  anteprima.textContent = 'P&L di chiusura: —';
-  const aggiornaAnteprima = () => {
-    const sch = schedaAttiva();
-    const q = parseFloat(inQ.value) || 0;
-    const p = parseFloat(inP.value) || 0;
-    const f = parseFloat(inF.value) || 0;
-    const aperta = calcolaColonna(sch, col).qtaAssolutaCorrente || 0;
-    if (q <= 0 || p <= 0 || q > aperta) {
-      anteprima.textContent = 'P&L di chiusura: —';
-      anteprima.className = 'chiusura-anteprima muted';
-      return;
-    }
-    // Copia delle righe: la chiusura si simula senza toccare i dati reali.
-    // «Solo aperte» spento sulle copie: con il toggle acceso il realizzato vale
-    // sempre 0 e l'anteprima mostrerebbe 0 qualunque chiusura.
-    const prima = { ...sch, soloAperte: false };
-    const copia = { ...sch, soloAperte: false, [col]: (sch[col] || []).map(m => ({ ...m })) };
-    chiudiRighe(copia[col], q, p, f);
-    const pnl = calcolaColonna(copia, col).pnlRealizzato - calcolaColonna(prima, col).pnlRealizzato;
-    anteprima.textContent = 'P&L di chiusura: ' + formatEuro(pnl);
-    anteprima.className = 'chiusura-anteprima ' + (pnl > 0 ? 'green' : (pnl < 0 ? 'red' : 'muted'));
   };
-  [inQ, inP, inF].forEach(inp => inp.addEventListener('input', aggiornaAnteprima));
-  box.appendChild(anteprima);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); chiudi(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); chiudi(false); }
+  });
+  inp.addEventListener('blur', () => chiudi(true));
 }
-
-// Aggiorna solo il titolo (quantità aperta) del blocco, senza ricostruire il form
-function aggiornaTitoloChiusure(col) {
-  const box = document.getElementById('chiusure-' + col);
-  if (!box) return;
-  const t = box.querySelector('.chiusure-titolo');
-  if (!t) return;
-  const aperta = calcolaColonna(schedaAttiva(), col).qtaAssolutaCorrente || 0;
-  t.textContent = 'Chiusure FIFO · quantità aperta: ' + aperta;
-}
+document.addEventListener('click', e => {
+  const sp = e.target.closest && e.target.closest('.cs-prezzo');
+  if (!sp || e.target.tagName === 'INPUT') return;
+  const strong = sp.querySelector('strong[id^="csPrezzo"]');
+  if (strong) modificaPmcTestata(strong.id.slice('csPrezzo'.length));
+});
 
 // Riga nuova di verso contrario alla posizione aperta: è uno scarico.
 // La riga si toglie e la sua quantità, il prezzo e la fee diventano una
