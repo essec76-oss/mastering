@@ -33,6 +33,25 @@ function renderTabs() {
     b.addEventListener('click', () => selezionaScheda(i));
     wrap.appendChild(b);
   });
+  aggiornaPulsanteComparazione();
+}
+
+// La comparazione si crea solo dall'ultima scheda (Matrice se è l'unica).
+// Su una scheda non ultima il pulsante «Crea comparazione» è spento.
+// Si usa aria-disabled (non l'attributo disabled) così il tooltip si vede sempre.
+function eUltimaScheda() {
+  return !!stato && Array.isArray(stato.schede) && stato.attiva === stato.schede.length - 1;
+}
+function aggiornaPulsanteComparazione() {
+  const btn = el('btnCreaComp');
+  if (!btn) return;
+  const ok = eUltimaScheda();
+  btn.classList.toggle('comp-bloccata', !ok);
+  btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+  const ultima = stato.schede[stato.schede.length - 1];
+  btn.title = ok
+    ? 'Clona l\'ultima scheda in una nuova comparazione: modificala e confrontala sul grafico con la scheda precedente'
+    : 'Le comparazioni si creano solo dall\'ultima scheda: vai su «' + (ultima ? ultima.nome : 'ultima scheda') + '» per crearne una nuova';
 }
 
 function selezionaScheda(i) {
@@ -91,6 +110,12 @@ function renderScheda() {
 // Premio vuoto o zero nella comparazione: prende il prezzo teorico attuale
 // della scheda di partenza (stessa funzione della colonna PREZZO ATT.).
 function creaComparazione() {
+  // Blocco di sicurezza: si copia solo dall'ultima scheda
+  // (evita anche il doppio clic durante il cambio scheda)
+  if (!eUltimaScheda()) {
+    aggiornaPulsanteComparazione();
+    return;
+  }
   const origine = schedaAttiva();
 
   const prezziTeorici = (origine.opzioni || []).map(o => {
