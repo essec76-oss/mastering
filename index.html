@@ -101,7 +101,6 @@
       <option value="futures-indici">Futures su indici</option>
       <option value="futures-commodities">Futures su commodities</option>
     </select>
-    <button class="btn" id="btnCreaComp" title="Clona l'ultima scheda in una nuova comparazione: modificala e confrontala sul grafico con la scheda precedente">+ Crea comparazione</button>
     <button class="btn danger" id="btnReset">Reset</button>
     <div class="target-wrap">
       <button type="button" class="btn target-box" id="btnTarget" aria-haspopup="true" aria-expanded="false">
@@ -146,7 +145,10 @@
   </div>
 </div>
 <div class="schede-bar">
-  <div class="schede-tabs" id="schedeTabs"></div>
+  <div class="schede-tabs" id="schedeTabs">
+    <!-- «Crea comparazione»: sempre in fondo alla riga, a destra dell'ultima scheda (renderTabs in schede.js) -->
+    <button class="btn" id="btnCreaComp" title="Clona l'ultima scheda in una nuova comparazione: modificala e confrontala sul grafico con la scheda precedente">+ Crea comparazione</button>
+  </div>
 </div>
 <div class="salvati-bar">
   <input type="text" id="nomeStrategia" placeholder="Nome (es. AMZN, AAPL)" title="Nome con cui salvare la strategia corrente">
