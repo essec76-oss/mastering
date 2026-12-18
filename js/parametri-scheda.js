@@ -197,20 +197,14 @@
   // il cash fa parte della strategia e passa alla comparazione; poi ogni scheda
   // ha il proprio, modificabile in modo indipendente (vedi creaComparazione in schede.js).
   // La data analisi attuale della nuova comparazione parte da oggi.
+  // Qui basta salvare i campi nella scheda di partenza prima della copia:
+  // i parametri della nuova scheda li prepara creaComparazione, e i campi
+  // si caricano dalla nuova scheda quando diventa attiva (renderScheda → applica).
   if (typeof window.creaComparazione === 'function') {
     const _cc = window.creaComparazione;
     window.creaComparazione = function () {
       salva();
-      const prev = schedaAttiva();
-      const risultato = _cc.apply(this, arguments);
-      const nuova = schedaAttiva();
-      if (nuova && prev && nuova !== prev) {
-        nuova.par = { ...(prev.par || leggi()), dataAnalisi: dataOggiIso() };
-        delete nuova.par.oraAnalisiIniziale; // l'ora congelata è solo della Matrice
-      }
-      _caricata = null; // forza il ricaricamento dei campi dalla nuova scheda
-      applica();
-      return risultato;
+      return _cc.apply(this, arguments);
     };
   }
 })();
