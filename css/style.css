@@ -146,6 +146,17 @@ select optgroup {
 .btn:active {
   transform: translateY(1px);
 }
+/* «Crea comparazione» spento su una scheda non ultima (vedi schede.js) */
+#btnCreaComp.comp-bloccata,
+#btnCreaComp.comp-bloccata:hover,
+#btnCreaComp.comp-bloccata:active {
+  opacity: 0.42;
+  filter: grayscale(30%);
+  cursor: not-allowed;
+  border-color: var(--border);
+  color: var(--text);
+  transform: none;
+}
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
