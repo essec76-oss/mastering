@@ -229,27 +229,36 @@
     const ob = obiettivoMensile();
     el('tgPct').textContent = (imp.pct !== '' && isFinite(p) && p > 0) ? numPct(p) + '%' : '—%';
     el('tgUsd').textContent = ob === null ? '$—' : '$' + num(ob);
+    // PmG richiesto dal target: obiettivo ÷ 30 (es. $60 → $2.00 al giorno)
+    const pmgTarget = ob !== null ? ob / GIORNI_MESE : NaN;
+    el('tgPmgTarget').innerHTML = isFinite(pmgTarget) ? '<b>' + soldi(pmgTarget) + '</b>/gg' : '';
     // In corso: quota del target coperta dalle operazioni reali con la spunta
     let titoloCorso = '';
     if (!caricato) {
       el('tgCop').textContent = '…';
       el('tgCopUsd').textContent = '';
+      el('tgPmgCorso').innerHTML = '';
       el('tgN').textContent = '▾';
       el('tgBar').style.width = '0';
     } else {
       const tot = totaleMese();
+      const totPmg = ops.reduce((t, o) => t + o.pmg, 0);
       const q = ob !== null ? tot / ob * 100 : NaN;
       el('tgCop').textContent = isFinite(q) ? pct2(q) : '—%';
       el('tgCop').classList.toggle('neg', tot < 0);
       el('tgCopUsd').textContent = soldi(tot);
+      // PmG attuale: somma dei PmG delle operazioni in corso
+      el('tgPmgCorso').innerHTML = '<b>' + soldi(totPmg) + '</b>/gg';
       el('tgN').textContent = ops.length + ' op. ▾';
       el('tgBar').style.width = (isFinite(q) ? Math.max(0, Math.min(100, q)) : 0) + '%';
-      titoloCorso = '\nIn corso: ' + soldi(tot) + ' al mese' + (isFinite(q) ? ' = ' + pct2(q) + ' del target' : '') +
+      titoloCorso = '\nIn corso: ' + soldi(totPmg) + ' al giorno, ' + soldi(tot) + ' al mese' +
+        (isFinite(q) ? ' = ' + pct2(q) + ' del target' : '') +
         ' (' + ops.length + ' operazion' + (ops.length === 1 ? 'e' : 'i') + ' reali con la spunta)';
     }
     el('btnTarget').title = (ob === null
       ? 'Target mensile: clic per impostare capitale e percentuale'
-      : 'Target mensile: ' + numPct(p) + '% di $' + num(Number(imp.capitale)) + ' = $' + num(ob) + ' al mese') +
+      : 'Target mensile: ' + numPct(p) + '% di $' + num(Number(imp.capitale)) + ' = $' + num(ob) + ' al mese, ' +
+        soldi(pmgTarget) + ' al giorno (÷ 30)') +
       titoloCorso + '\nClic per il dettaglio';
   }
 

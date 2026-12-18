@@ -320,6 +320,10 @@ select:focus {
 .target-box .tg-cop { color: var(--green); font-weight: 700; }
 .target-box .tg-cop.neg { color: var(--red); }
 .target-box .tg-cop-usd { color: var(--text); font-weight: 600; }
+/* Profitto medio giornaliero: richiesto dal target ($ ÷ 30) e attuale delle operazioni in corso */
+.target-box .tg-pmg { color: var(--muted); font-weight: 600; font-size: 12px; }
+.target-box .tg-pmg b { color: var(--text); font-weight: 700; }
+.target-box .tg-pmg:empty { display: none; }
 .target-box .tg-n { color: var(--muted); font-size: 11px; font-weight: 600; }
 .target-box .tg-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.06); }
 .target-box .tg-bar i { display: block; width: 0; height: 100%; background: var(--green); transition: width .3s ease; }
