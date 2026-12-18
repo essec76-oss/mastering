@@ -119,7 +119,7 @@
       </div>
     </div>
     </div>
-    <h1>Mastering <span class="badge-conto" id="badgeConto" hidden></span></h1>
+    <h1>Mastering <span class="badge-conto" id="badgeConto" hidden></span><span class="badge-target" id="badgeTarget" hidden title="Questa strategia reale conta nel target mensile (si cambia da «Salva in cloud»)">TARGET</span></h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
   </div>
   <div class="actions">
@@ -146,6 +146,10 @@
     <div class="modal-header">
       <h3 id="modalContoTitolo">Salva in cloud</h3>
       <p class="modal-sub" id="modalContoSub">In quale conto va questa strategia?</p>
+    </div>
+    <div class="conto-target">
+      <label class="conto-target-check"><input type="checkbox" id="salvaTarget"> Conta nel target mensile</label>
+      <p class="conto-target-nota" id="salvaTargetNota">Vale solo con il conto Reale: se salvi in Demo non conta.</p>
     </div>
     <div class="conto-scelta" id="modalContoScelta">
       <button type="button" class="conto-opzione conto-opzione-reale" data-conto="reale">Reale</button>

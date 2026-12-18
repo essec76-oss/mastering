@@ -1454,6 +1454,40 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
 .badge-conto.reale { background: #2ecc71; }
 .badge-conto.demo { background: #f59e0b; }
 .badge-conto[hidden] { display: none; }
+/* Etichetta TARGET accanto a REALE: la strategia conta nel target mensile */
+.badge-target {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  vertical-align: middle;
+}
+.badge-target[hidden] { display: none; }
+/* Finestra di salvataggio: spunta «Conta nel target mensile» */
+.conto-target { padding: 14px 20px 0; }
+.conto-target-check { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.conto-target-check input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+.conto-target-nota { margin: 6px 0 0 27px; font-size: 12px; color: var(--muted); }
+.conto-target.disattiva .conto-target-check { opacity: 0.45; cursor: not-allowed; }
+.conto-target.disattiva .conto-target-check input { cursor: not-allowed; }
+/* Elenco strategie (Carica / Elimina): strategia reale che conta nel target */
+.strategia-target {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
 /* Finestra di salvataggio: scelta del conto */
 .conto-dialog { width: min(420px, 94vw); }
 .conto-scelta {
