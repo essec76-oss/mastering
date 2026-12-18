@@ -121,7 +121,7 @@
         if (dLabelEl) dLabelEl.textContent = 'Delta azioni';
         if (res.qtaNetta !== 0) {
           const dAz = res.qtaNetta / 100;
-          dEl.textContent = formatGreek(dAz, 2);
+          dEl.textContent = formatGreek(dAz, 4);
           dEl.className = 'value ' + (dAz >= 0 ? 'green' : 'red');
         } else {
           dEl.textContent = '—';
@@ -132,7 +132,7 @@
         if (res.qtaNetta !== 0) {
           const tipoRif = tipoRiferimentoFut(scheda);
           const dRif = deltaInRiferimento(res.qtaNetta, res.tipo, tipoRif);
-          dEl.textContent = formatGreek(dRif, 2);
+          dEl.textContent = formatGreek(dRif, 4);
           dEl.className = 'value ' + (dRif >= 0 ? 'green' : 'red');
         } else {
           dEl.textContent = '—';

@@ -896,14 +896,14 @@ let rotellaZoomAttiva = false;
     // Greche allo spot (delta come nella colonna Valore)
     const g = grecheTotaliAt(scheda, spot, rc);
     const delta = deltaNettoTotale(scheda, rc);
-    set('rgDelta', conSegno(delta, 3), delta);
+    set('rgDelta', conSegno(delta, 4), delta);
     const sens = deltaSensibilitaPerPunto(delta);
     set('rgDeltaL', sens ? sens.replace(/[()]/g, '') : '—', 0);
     set('rgGamma', conSegno(g.gamma, 4), g.gamma);
-    set('rgGammaL', conSegno(g.gamma * 100, 2) + ' delta ogni 100 pt', 0);
-    set('rgVega', conSegno(g.vega, 2), g.vega);
+    set('rgGammaL', conSegno(g.gamma * 100, 4) + ' delta ogni 100 pt', 0);
+    set('rgVega', conSegno(g.vega, 4), g.vega);
     set('rgVegaL', conSegno(g.vegaUsd, 2) + ' per +1 punto vol', 0);
-    set('rgTheta', conSegno(g.theta, 2), g.theta);
+    set('rgTheta', conSegno(g.theta, 4), g.theta);
     set('rgThetaL', conSegno(g.thetaUsd, 2) + ' al giorno', 0);
     set('rgVanna', conSegno(g.vanna, 4), g.vanna);
     set('rgCharm', conSegno(g.charm, 4), g.charm);
@@ -1223,7 +1223,7 @@ let rotellaZoomAttiva = false;
       }
       const delta = deltaNettoTotale(scheda, rcD);
       if (deltaEl) {
-        deltaEl.textContent = formatGreek(delta, 3);
+        deltaEl.textContent = formatGreek(delta, 4);
         deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
       }
       if (deltaSensEl) {
@@ -1888,7 +1888,7 @@ let rotellaZoomAttiva = false;
           // POP: probabilità di finire sopra (la curva) e sotto il prezzo del cursore; greche con segno
           const fmtG = x => gr.key === 'pop'
             ? `sopra ${x.toFixed(2)}% · sotto ${(100 - x).toFixed(2)}%`
-            : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+            : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
           const txt = fmtG(v);
           // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
           const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v) : null;
