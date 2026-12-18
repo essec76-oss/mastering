@@ -326,6 +326,14 @@ select:focus {
 .target-box .tg-pmg b { color: var(--text); font-weight: 700; }
 .target-box .tg-pmg:empty { display: none; }
 .target-box .tg-n { color: var(--muted); font-size: 11px; font-weight: 600; }
+.target-box .tg-n:empty { display: none; }
+/* Realizzato: operazioni chiuse o scadute con la spunta, media al mese sul capitale */
+.target-box .tg-rea-wrap { display: inline-flex; align-items: center; gap: 10px; }
+.target-box .tg-rea-wrap[hidden] { display: none; }
+.target-box .tg-rea { font-weight: 700; }
+.target-box .tg-rea.pos { color: var(--green); }
+.target-box .tg-rea.sotto { color: var(--yellow); }
+.target-box .tg-rea.neg { color: var(--red); }
 .target-box .tg-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.06); }
 .target-box .tg-bar i { display: block; width: 0; height: 100%; background: var(--green); transition: width .3s ease; }
 /* Riquadro del target (clic sulla casella) */
@@ -361,6 +369,12 @@ select:focus {
 .tg-pannello .tp-scala b { color: var(--text); }
 .tg-pannello .tp-scala > span { white-space: nowrap; }
 .tg-pannello .tp-scala .tp-freccia { margin: 0 6px; }
+/* Sezione Realizzato del riquadro */
+.tg-pannello .tp-rea { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tg-pannello .tp-rea-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.tg-pannello .tp-rea-head strong { font-size: 13px; }
+.tg-pannello .tp-rea .tp-manca { margin-top: 8px; }
+.tg-pannello .tp-rea .tp-manca b:not([class]) { color: var(--text); }
 .tg-pannello .tp-fuori { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .tg-pannello .tp-fuori button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
 .tg-pannello .tp-fuori button:hover { color: var(--accent); }

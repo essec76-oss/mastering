@@ -813,13 +813,22 @@ function aggiornaConto() {
     : (c === 'reale' ? 'Stai lavorando su una strategia del conto reale' : '');
 }
 
-// Target mensile: la spunta è ammessa solo con almeno un'opzione con scadenza
-// nell'ultima scheda (profitto a scadenza stimabile). Azioni o futures senza
-// opzioni non hanno tempo: il loro P&L entrerà nel mese in cui le chiudi.
+// Target mensile: la spunta è ammessa con almeno un'opzione con scadenza
+// nell'ultima scheda (profitto a scadenza stimabile → in corso), oppure se la
+// strategia è chiusa (nessuna posizione aperta: es. azioni vendute → realizzato).
+// Azioni o futures ancora aperti senza opzioni non hanno tempo: niente spunta.
+function strategiaSenzaPosizioni(s) {
+  if (!s) return false;
+  const opzAperte = (s.opzioni || []).some(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && (parseFloat(o.qta) || 0) > 0);
+  if (opzAperte) return false;
+  const rc = calcolaTutteLeColonne(s);
+  return !COLONNE_FUT.some(c => rc[c] && rc[c].tipo && rc[c].tipo !== '-' && rc[c].qtaNetta);
+}
 function puoContareNelTarget() {
   const ultima = stato.schede[stato.schede.length - 1];
-  return !!(ultima && Array.isArray(ultima.opzioni)
+  const conScadenza = !!(ultima && Array.isArray(ultima.opzioni)
     && ultima.opzioni.some(o => o && o.stato !== 'CHIUSA' && o.scadenza));
+  return conScadenza || strategiaSenzaPosizioni(ultima);
 }
 
 // Finestra di salvataggio: Reale o Demo (il conto attuale è evidenziato); il clic salva
@@ -836,9 +845,12 @@ function apriSceltaConto(nome) {
     tgt.disabled = !ammessa;
     tgt.checked = ammessa && !!stato.target;
     tgt.closest('.conto-target').classList.toggle('disattiva', !ammessa);
-    el('salvaTargetNota').textContent = ammessa
-      ? 'Vale solo con il conto Reale: se salvi in Demo non conta.'
-      : 'Serve almeno un\u2019opzione con scadenza: azioni e futures senza opzioni entrano nel target quando le chiudi.';
+    const chiusa = ammessa && strategiaSenzaPosizioni(stato.schede[stato.schede.length - 1]);
+    el('salvaTargetNota').textContent = !ammessa
+      ? 'Azioni e futures senza opzioni: la spunta si attiva quando la posizione è chiusa (il profitto entra nel realizzato).'
+      : (chiusa
+        ? 'Posizione chiusa: il P&L entra nel realizzato del target. Vale solo con il conto Reale.'
+        : 'Vale solo con il conto Reale: se salvi in Demo non conta.');
   }
   let attuale = null;
   document.querySelectorAll('#modalContoScelta .conto-opzione').forEach(b => {

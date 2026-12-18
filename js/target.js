@@ -99,7 +99,9 @@
   // OPERAZIONI IN CORSO — strategie salvate reali con la spunta
   // ============================================================
   let ops = [];          // in corso (contano nel target)
-  let fuori = [];        // con la spunta ma fuori dal conteggio (scadute, non calcolabili)
+  let realizzate = [];   // chiuse (nessuna posizione aperta) o scadute: profitto realizzato
+  let inizioPrima = '';  // data di partenza della prima operazione con la spunta
+  let fuori = [];        // con la spunta ma fuori dal conteggio (non calcolabili, aperte senza scadenza)
   let caricato = false;  // primo calcolo concluso
   let seqCalcolo = 0;    // scarta i risultati di un calcolo superato da uno più recente
 
@@ -113,27 +115,39 @@
     return (isFinite(a) && isFinite(b)) ? Math.round((b - a) / 86400000) : null;
   }
 
-  // Una strategia salvata → { nome, scadenza, giorni, pl, pmg, mese, motivo }.
-  // motivo non vuoto = fuori dal conteggio. Il PL a scadenza si calcola in un
-  // contesto temporaneo (come le anteprime dell'elenco): la pagina non cambia.
+  // Una strategia salvata → { nome, tipo, inizio, esito, scadenza, giorni, pl, pmg, mese, motivo }.
+  // tipo 'corso': opzioni con scadenza da oggi in poi → PmG × 30 nell'in corso.
+  // tipo 'realizzata': chiusa (nessuna posizione aperta, es. azioni vendute) o
+  //   scaduta → pl = profitto realizzato (P&L a scadenza dell'ultima scheda, cash incluso).
+  // motivo non vuoto = fuori dal conteggio. Il PL si calcola in un contesto
+  // temporaneo (come le anteprime dell'elenco): la pagina non cambia.
   function calcolaOperazione(nome, dati) {
-    const op = { nome, scadenza: '', giorni: null, pl: NaN, pmg: NaN, mese: NaN, motivo: '' };
+    const op = { nome, tipo: '', inizio: '', esito: '', scadenza: '', giorni: null, pl: NaN, pmg: NaN, mese: NaN, motivo: '' };
     if (!dati || !Array.isArray(dati.schede) || !dati.schede.length) { op.motivo = 'dati mancanti'; return op; }
     const schede = dati.schede.map(migraScheda);
     const idx = schede.length - 1;
     const s = schede[idx];                 // ultima comparazione (o la Matrice)
     const par = s.par || {};
     const par0 = schede[0].par || {};      // Matrice: data di partenza dell'operazione
+    op.inizio = primo(par0.dataAnalisiIniziale, par.dataAnalisiIniziale, dati.dataAnalisiIniziale, par0.dataAnalisi, dati.dataAnalisi);
     // Stesse opzioni del PmG del riepilogo: attive, non chiuse, con scadenza
     const opz = (s.opzioni || []).filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && o.scadenza);
-    if (!opz.length) { op.motivo = 'nessuna opzione aperta con scadenza'; return op; }
-    op.scadenza = opz.map(o => o.scadenza).sort()[0];
-    if (op.scadenza < dataOggiIso()) { op.motivo = 'scaduta il ' + op.scadenza; return op; }
-    const inizio = primo(par0.dataAnalisiIniziale, par.dataAnalisiIniziale, dati.dataAnalisiIniziale, par0.dataAnalisi, dati.dataAnalisi);
-    op.giorni = giorniTra(inizio, op.scadenza);
-    if (!(op.giorni > 0)) { op.motivo = 'durata non calcolabile'; return op; }
-    const spot = parseFloat(primo(par.spot, dati.prezzoSpot));
+    const chiusa = !opz.length && strategiaSenzaPosizioni(s);
+    if (!opz.length && !chiusa) { op.motivo = 'posizione aperta senza scadenza: conterà quando la chiudi'; return op; }
+    if (opz.length) op.scadenza = opz.map(o => o.scadenza).sort()[0];
+    const scaduta = !!opz.length && op.scadenza < dataOggiIso();
+    op.tipo = (chiusa || scaduta) ? 'realizzata' : 'corso';
+    op.esito = chiusa ? 'chiusa' : (scaduta ? 'scaduta il ' + op.scadenza : '');
+    if (op.tipo === 'corso') {
+      op.giorni = giorniTra(op.inizio, op.scadenza);
+      if (!(op.giorni > 0)) { op.motivo = 'durata non calcolabile'; return op; }
+    }
+    // Chiusa: nessuna posizione aperta, il P&L non dipende dal prezzo (spot di ripiego)
+    let spot = parseFloat(primo(par.spot, dati.prezzoSpot));
+    if (!(spot > 0) && chiusa) spot = 1;
     if (!(spot > 0)) { op.motivo = 'prezzo spot mancante'; return op; }
+    const strumento = s.strumentoOpzioni || (opz[0] && opz[0].strumento) ||
+      (dati.modalitaGlobale === 'azioni' ? 'AZIONI' : 'MES');
 
     const bk = { schede: stato.schede, attiva: stato.attiva, cash: stato.cash, spotSS: spotSenzaScenario };
     const ripristini = [];
@@ -150,7 +164,7 @@
         ['divYield', primo(par.divYield, dati.divYield, 0)],
         ['dataAnalisi', primo(par.dataAnalisi, dati.dataAnalisi, dataOggiIso())],
         ['cash', stato.cash],
-        ['strumentoOpzioni', s.strumentoOpzioni || opz[0].strumento || 'MES']
+        ['strumentoOpzioni', strumento]
       ];
       const ora = (typeof window.oraCongelataScheda === 'function') ? window.oraCongelataScheda(s) : null;
       if (ora) valori.push(['oraAnalisi', ora]);
@@ -168,9 +182,22 @@
       spotSenzaScenario = bk.spotSS;
     }
     if (!isFinite(op.pl)) { op.motivo = 'PL a scadenza non calcolabile'; return op; }
-    op.pmg = op.pl / op.giorni;
-    op.mese = op.pmg * GIORNI_MESE;
+    if (op.tipo === 'corso') {
+      op.pmg = op.pl / op.giorni;
+      op.mese = op.pmg * GIORNI_MESE;
+    }
     return op;
+  }
+
+  // Realizzato dall'inizio della prima operazione con la spunta fino a oggi:
+  // totale ÷ giorni trascorsi = PmG realizzato; × 30 = al mese; ÷ capitale = % mese
+  function statoRealizzato() {
+    const tot = realizzate.reduce((t, o) => t + o.pl, 0);
+    const gg = inizioPrima ? giorniTra(inizioPrima, dataOggiIso()) : null;
+    const giorni = gg === null ? null : Math.max(1, gg);
+    const pmg = giorni ? tot / giorni : NaN;
+    const mese = pmg * GIORNI_MESE;
+    return { tot, giorni, pmg, mese, r: rendimentoPct(mese) };
   }
 
   // Scarica le strategie salvate (cloud, altrimenti locale) e ricalcola il conteggio
@@ -179,17 +206,20 @@
     let tutte = {};
     try { tutte = await mappaSalvatiDati(); } catch (e) { tutte = {}; }
     if (mio !== seqCalcolo) return;
-    const dentro = [], escluse = [];
+    const dentro = [], chiuse = [], escluse = [];
     Object.keys(tutte).sort((a, b) => a.localeCompare(b)).forEach(nome => {
       const d = tutte[nome];
       if (!d || d.target !== true || contoDi(d) !== 'reale') return;
       const op = calcolaOperazione(nome, d);
-      (op.motivo ? escluse : dentro).push(op);
+      (op.motivo ? escluse : (op.tipo === 'realizzata' ? chiuse : dentro)).push(op);
     });
     // Ordine di scadenza: in alto la prossima a scadere (quella che fa cambiare il PmG)
     dentro.sort((a, b) => a.scadenza.localeCompare(b.scadenza) || b.mese - a.mese);
     ops = dentro;
+    realizzate = chiuse;
     fuori = escluse;
+    // Partenza della prima operazione (in corso o realizzata) con la spunta
+    inizioPrima = dentro.concat(chiuse).map(o => o.inizio).filter(Boolean).sort()[0] || '';
     caricato = true;
     aggiornaCasella();
     renderPannello();
@@ -266,6 +296,21 @@
           .join('<span class="tp-freccia">→</span>') +
         '</div>';
     }
+    // Realizzato: operazioni chiuse o scadute, dall'inizio della prima operazione
+    if (realizzate.length) {
+      const st = statoRealizzato();
+      html += '<div class="tp-rea"><div class="tp-rea-head"><strong>Realizzato</strong>' +
+        `<span class="tp-sub">dal ${esc(inizioPrima)}, inizio della prima operazione · ${st.giorni} giorn${st.giorni === 1 ? 'o' : 'i'}</span></div>` +
+        '<div class="tp-scroll"><table><thead><tr><th>Operazione</th><th>Esito</th><th>Profitto realizzato</th></tr></thead><tbody>' +
+        realizzate.map(o => `<tr data-nome="${esc(o.nome)}" title="Apri ${esc(o.nome)}"><td>${esc(o.nome)}</td><td>${esc(o.esito)}</td>` +
+          `<td class="${cls(o.pl)}">${soldi(o.pl)}</td></tr>`).join('') +
+        `</tbody><tfoot><tr><td>Totale realizzato</td><td></td><td class="${cls(st.tot)}">${soldi(st.tot)}</td></tr></tfoot></table></div>` +
+        `<div class="tp-manca"><span>Media: <b>${soldi(st.pmg)}/gg</b> · ${soldi(st.mese)} al mese</span>` +
+        (isFinite(st.r)
+          ? `<span>= <b class="${esitoTarget(st.r)}">${pct2(st.r)}</b> al mese sul capitale${p !== null ? ' (target ' + numPct(p) + '%)' : ''}</span>`
+          : '<span>imposta il capitale per la % al mese</span>') +
+        '</div></div>';
+    }
     if (fuori.length) {
       html += '<div class="tp-fuori">Fuori dal conteggio: ' +
         fuori.map(o => `<button type="button" data-nome="${esc(o.nome)}" title="Apri ${esc(o.nome)}">${esc(o.nome)}</button> <em>(${esc(o.motivo)})</em>`).join(' · ') +
@@ -296,7 +341,7 @@
       el('tgCop').textContent = '…';
       el('tgCopUsd').textContent = '';
       el('tgPmgCorso').innerHTML = '';
-      el('tgN').textContent = '▾';
+      el('tgN').textContent = '';
       el('tgBar').style.width = '0';
     } else {
       const tot = totaleMese();
@@ -308,13 +353,24 @@
       el('tgCopUsd').textContent = soldi(tot);
       // PmG attuale: somma dei PmG delle operazioni in corso
       el('tgPmgCorso').innerHTML = '<b>' + soldi(totPmg) + '</b>/gg';
-      el('tgN').textContent = ops.length + ' op. ▾';
+      el('tgN').textContent = ops.length + ' op.';
       el('tgBar').style.width = (isFinite(q) ? Math.max(0, Math.min(100, q)) : 0) + '%';
       const passi = scalaPmG();
       titoloCorso = '\nIn corso: ' + soldi(totPmg) + ' al giorno' + (passi.length ? ' fino al ' + passi[0].fino : '') +
         ', ' + soldi(tot) + ' al mese' +
         (isFinite(r) ? ' = ' + pct2(r) + ' del capitale (target ' + numPct(p) + '%)' : '') +
         ' (' + ops.length + ' operazion' + (ops.length === 1 ? 'e' : 'i') + ' reali con la spunta)';
+    }
+    // Realizzato: visibile solo con almeno un'operazione chiusa o scaduta con la spunta
+    const conRea = caricato && realizzate.length > 0;
+    el('tgReaWrap').hidden = !conRea;
+    if (conRea) {
+      const st = statoRealizzato();
+      el('tgReaUsd').textContent = soldi(st.tot);
+      el('tgRea').textContent = isFinite(st.r) ? pct2(st.r) + '/mese' : '—';
+      el('tgRea').className = 'tg-rea ' + esitoTarget(st.r);
+      titoloCorso += '\nRealizzato dal ' + inizioPrima + ' (' + st.giorni + ' gg): ' + soldi(st.tot) +
+        ' = ' + soldi(st.pmg) + ' al giorno' + (isFinite(st.r) ? ', ' + pct2(st.r) + ' al mese sul capitale' : '');
     }
     el('btnTarget').title = (ob === null
       ? 'Target mensile: clic per impostare capitale e percentuale'
