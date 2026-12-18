@@ -174,16 +174,16 @@
     const segno = opz.pos === 'SELL' ? -1 : 1;
     const qta = opz.qta || 0;
 
-    setG('[data-field="teorico"]', g.price, 2);
+    setG('[data-field="teorico"]', g.price, 3);
 
     const setPos = (f, v, minD, maxD) => {
       const cell = tr.querySelector(`[data-field="${f}"]`);
       if (cell) cell.textContent = formatGreekAuto(v, minD, maxD);
     };
-    setPos('delta', segno * qta * g.delta, 2, 3);
-    setPos('gamma', segno * qta * g.gamma, 2, 4);
-    setPos('vega',  segno * qta * g.vega,  2, 3);
-    setPos('theta', segno * qta * g.theta, 2, 3);
+    setPos('delta', segno * qta * g.delta, 4, 4);
+    setPos('gamma', segno * qta * g.gamma, 4, 4);
+    setPos('vega',  segno * qta * g.vega,  4, 4);
+    setPos('theta', segno * qta * g.theta, 4, 4);
     aggiornaExtraOpzione(tr, opz);
   }
 
@@ -251,11 +251,11 @@
       cell.classList.remove('green', 'red');
       if (cls) cell.classList.add(cls);
     };
-    set('delta',  formatGreekAuto(tot.delta, 2, 3));
-    set('gamma',  formatGreekAuto(tot.gamma, 2, 4));
-    set('vega',   formatGreekAuto(tot.vega, 2, 3));
-    set('theta',  formatGreekAuto(tot.theta, 2, 3));
-    set('price',  formatGreekAuto(tot.price, 2, 2));
+    set('delta',  formatGreekAuto(tot.delta, 4, 4));
+    set('gamma',  formatGreekAuto(tot.gamma, 4, 4));
+    set('vega',   formatGreekAuto(tot.vega, 4, 4));
+    set('theta',  formatGreekAuto(tot.theta, 4, 4));
+    set('price',  formatGreekAuto(tot.price, 3, 3));
     set('temp',   formatGreekAuto(tot.temp, 2, 2));
     set('intr',   formatGreekAuto(tot.intr, 2, 2));
     if (tot.pop === null || !isFinite(tot.pop)) {
@@ -604,15 +604,15 @@
         const segno = opz.pos === 'SELL' ? -1 : 1;
         const qta = opz.qta || 0;
 
-        setG('[data-field="teorico"]', g.price, 2);
+        setG('[data-field="teorico"]', g.price, 3);
         const setPos = (f, v, minD, maxD) => {
           const cell = tr.querySelector(`[data-field="${f}"]`);
           if (cell) cell.textContent = formatGreekAuto(v, minD, maxD);
         };
-        setPos('delta', segno * qta * g.delta, 2, 3);
-        setPos('gamma', segno * qta * g.gamma, 2, 4);
-        setPos('vega',  segno * qta * g.vega,  2, 3);
-        setPos('theta', segno * qta * g.theta, 2, 3);
+        setPos('delta', segno * qta * g.delta, 4, 4);
+        setPos('gamma', segno * qta * g.gamma, 4, 4);
+        setPos('vega',  segno * qta * g.vega,  4, 4);
+        setPos('theta', segno * qta * g.theta, 4, 4);
       }
     });
 
