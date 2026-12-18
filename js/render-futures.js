@@ -531,14 +531,17 @@
 // le righe aperte più vecchie vengono chiuse per prime.
 function renderBlocchiChiusure(col, res) {
   const scheda = schedaAttiva();
-  const btnAdd = document.querySelector('.btn-add[data-col="' + col + '"]');
-  if (!btnAdd || !btnAdd.parentNode) return;
+  // Il riquadro va in fondo alla colonna, dove prima c'era «+ Aggiungi movimento»
+  // (ora il «+» è nell'intestazione della tabella, accanto all'occhio)
+  const corpo = el('body' + col);
+  const contenitore = corpo && corpo.closest('.movimenti');
+  if (!contenitore) return;
   let box = document.getElementById('chiusure-' + col);
   if (!box) {
     box = document.createElement('div');
     box.id = 'chiusure-' + col;
     box.className = 'chiusure-box';
-    btnAdd.parentNode.insertBefore(box, btnAdd);
+    contenitore.appendChild(box);
   }
   box.innerHTML = '';
 

@@ -2209,3 +2209,25 @@ body.modo-azioni .columns { grid-template-columns: 1fr; }
 .price-bar .vol-stack { display: flex; flex-direction: row; align-items: center; gap: 16px; flex-wrap: nowrap; }
 body.modo-azioni #volAtmBackGroup { display: none; }
 .colonne-voci { display: flex; flex-direction: column; gap: 2px; }
+
+/* «+» per aggiungere un movimento: nell'intestazione della tabella futures,
+   accanto all'occhio (sostituisce la barra «+ Aggiungi movimento») */
+.movimenti th.th-add { white-space: nowrap; width: 44px; }
+.movimenti th .btn-add.btn-add-plus {
+  width: 20px;
+  height: 20px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 5px;
+  vertical-align: middle;
+}
+@media (max-width: 800px) {
+  /* Su telefono l'intestazione è nascosta: resta visibile solo la cella con 👁 e + */
+  .column .movimenti thead { display: block; }
+  .column .movimenti thead tr { display: flex; }
+  .column .movimenti thead th { display: none; }
+  .column .movimenti thead th.th-add { display: block; width: auto; border: none; padding: 0 0 8px; }
+  .column .movimenti th .btn-add.btn-add-plus { width: 28px; height: 28px; font-size: 16px; }
+}
