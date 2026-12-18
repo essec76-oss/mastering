@@ -466,7 +466,7 @@ function syncFrontBackUI() {
 
   // Blocca inserimento/modifica sul Back se toggle su Front
   ['MES', 'back_2'].forEach(c => {
-    const btnAddBack = document.querySelector(`.btn-add[data-col="${c}"]`);
+    const btnAddBack = document.querySelector(`.btn-add-riga[data-col="${c}"]`);
     if (btnAddBack) {
       btnAddBack.disabled = !onBack;
       btnAddBack.title = onBack
@@ -568,29 +568,28 @@ document.querySelectorAll('.compress-btn').forEach(btn => {
 // ============================================================
 // ALTRI EVENTI
 // ============================================================
-document.querySelectorAll('.btn-add[data-col]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const col = btn.dataset.col;
-    // Blocco: non permettere inserimento sul Back se toggle è su Front
-    if (isBackCol(col)) {
-      const scheda = schedaAttiva();
-      if (scheda && scheda.toggleBackView === false) {
-        alert('Imposta il toggle su Back per inserire posizioni sul Back (prezzi reali).');
-        return;
-      }
-    }
-    // Senza ticker non c'è il moltiplicatore: prima si sceglie lo strumento
-    if ((schedaAttiva()['tipo' + col] || '-') === '-') {
-      alert('Scegli prima il ticker in testa alla colonna.');
+// «+» sotto l'ultima riga di una colonna futures (al posto della barra
+// «+ Aggiungi movimento»): il pulsante è creato da renderMovimenti
+function aggiungiMovimentoFutures(col) {
+  // Blocco: non permettere inserimento sul Back se toggle è su Front
+  if (isBackCol(col)) {
+    const scheda = schedaAttiva();
+    if (scheda && scheda.toggleBackView === false) {
+      alert('Imposta il toggle su Back per inserire posizioni sul Back (prezzi reali).');
       return;
     }
-    schedaAttiva()[col].push(nuovoMovimentoFutures('LONG'));
-    renderMovimenti(col); calcolaTutto();
-  });
-});
+  }
+  // Senza ticker non c'è il moltiplicatore: prima si sceglie lo strumento
+  if ((schedaAttiva()['tipo' + col] || '-') === '-') {
+    alert('Scegli prima il ticker in testa alla colonna.');
+    return;
+  }
+  schedaAttiva()[col].push(nuovoMovimentoFutures('LONG'));
+  renderMovimenti(col); calcolaTutto();
+}
 
 // Apertura di una colonna futures dal menu «Colonne»: se è vuota si crea subito
-// la prima riga (come «+ Aggiungi movimento»). Senza ticker la riga resta
+// la prima riga (come il «+» sotto le righe). Senza ticker la riga resta
 // in attesa e si crea appena si sceglie il ticker. Valgono le stesse regole
 // del pulsante (ticker obbligatorio, Back solo con toggle su Back).
 const righeFuturesInAttesa = new WeakMap(); // scheda → Set di colonne in attesa
