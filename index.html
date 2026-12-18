@@ -115,7 +115,14 @@
         <span class="tg-cop" id="tgCop">…</span>
         <span class="tg-cop-usd" id="tgCopUsd"></span>
         <span class="tg-pmg" id="tgPmgCorso"></span>
-        <span class="tg-n" id="tgN">▾</span>
+        <span class="tg-n" id="tgN"></span>
+        <span class="tg-rea-wrap" id="tgReaWrap" hidden>
+          <span class="tg-sep" aria-hidden="true"></span>
+          <span class="tg-lbl">Realizzato</span>
+          <span class="tg-cop-usd" id="tgReaUsd"></span>
+          <span class="tg-rea" id="tgRea"></span>
+        </span>
+        <span class="tg-n" aria-hidden="true">▾</span>
         <span class="tg-bar" aria-hidden="true"><i id="tgBar"></i></span>
       </button>
       <!-- Riquadro del target: operazioni reali con la spunta in corso (js/target.js) -->
@@ -127,7 +134,7 @@
           <label>Target mensile (%)<input type="number" lang="en-US" id="tgPctInput" step="0.1" min="0" placeholder="2"></label>
           <span class="tp-dispositivo">salvati su questo dispositivo</span>
         </div>
-        <div class="tp-nota">Clic su una riga per aprire l'operazione. Finestra mobile: sempre i prossimi 30 giorni da oggi. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30 finché l'operazione è aperta; % mese = al mese ÷ capitale, da confrontare col target %. Il PmG totale vale fino alla prima scadenza, poi l'operazione scaduta esce dal conteggio.</div>
+        <div class="tp-nota">Clic su una riga per aprire l'operazione. Finestra mobile: sempre i prossimi 30 giorni da oggi. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30 finché l'operazione è aperta; % mese = al mese ÷ capitale, da confrontare col target %. Il PmG totale vale fino alla prima scadenza, poi l'operazione scaduta passa nel realizzato. Realizzato: operazioni chiuse (es. azioni vendute) o scadute, dall'inizio della prima operazione; media = totale ÷ giorni trascorsi × 30 ÷ capitale.</div>
       </div>
     </div>
     </div>
