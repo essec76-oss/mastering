@@ -1027,8 +1027,12 @@ let rotellaZoomAttiva = false;
     if (!prec || !(spot > 0)) { nascondi(); return; }
 
     const rcp = calcolaTutteLeColonne(prec);
-    const pnlNowP = conParametriScheda(prec, () => pnlCombinatoAt(prec, spot, 'now', rcp));
-    const pnlScadP = conParametriScheda(prec, () => pnlCombinatoAt(prec, spot, 'expiry', rcp));
+    // Lo scenario vale solo per la scheda su cui è applicato: la precedente si
+    // calcola sempre con i suoi dati reali (niente tempo, VI o prezzo dello scenario)
+    const spotP = (typeof spotSenzaScenario === 'number' && spotSenzaScenario > 0) ? spotSenzaScenario : spot;
+    const senzaScenario = fn => (window.conScenarioWhatIf ? window.conScenarioWhatIf(null, fn) : fn());
+    const pnlNowP = senzaScenario(() => conParametriScheda(prec, () => pnlCombinatoAt(prec, spotP, 'now', rcp)));
+    const pnlScadP = senzaScenario(() => conParametriScheda(prec, () => pnlCombinatoAt(prec, spotP, 'expiry', rcp)));
 
     const nomePrec = prec.nome || 'Precedente';
 
