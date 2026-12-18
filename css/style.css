@@ -311,20 +311,52 @@ select:focus {
 .top-riga #modalitaGlobale { margin-bottom: 0; }
 /* Target mensile: casella in linea con asset, «Crea comparazione» e «Reset», più distanziata */
 .target-wrap { position: relative; margin-left: 32px; }
-.target-box { gap: 10px; font-variant-numeric: tabular-nums; }
+.target-box { position: relative; overflow: hidden; gap: 10px; font-variant-numeric: tabular-nums; }
 .target-box .tg-lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .target-box .tg-pct { color: var(--accent); font-weight: 700; }
 .target-box .tg-sep { width: 1px; height: 14px; background: var(--border-strong); }
 .target-box .tg-usd { color: var(--green); font-weight: 700; }
-.target-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content;
-  display: grid; grid-template-columns: auto 110px; gap: 8px 12px; align-items: center; padding: 12px 14px;
+/* In corso: quota del target coperta dalle operazioni reali con la spunta, barra in basso */
+.target-box .tg-cop { color: var(--green); font-weight: 700; }
+.target-box .tg-cop.neg { color: var(--red); }
+.target-box .tg-cop-usd { color: var(--text); font-weight: 600; }
+.target-box .tg-n { color: var(--muted); font-size: 11px; font-weight: 600; }
+.target-box .tg-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.06); }
+.target-box .tg-bar i { display: block; width: 0; height: 100%; background: var(--green); transition: width .3s ease; }
+/* Riquadro del target (clic sulla casella) */
+.tg-pannello { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 640px; max-width: 94vw; box-sizing: border-box;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.5);
-  color: var(--text); font-size: 13px; }
-.target-pop[hidden] { display: none; }
-.target-pop input { width: 110px; height: 30px; box-sizing: border-box; padding: 0 8px; text-align: right; font: inherit;
+  color: var(--text); font-size: 13px; padding: 12px 14px; }
+.tg-pannello[hidden] { display: none; }
+.tg-pannello .tp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.tg-pannello .tp-head strong { font-size: 14px; }
+.tg-pannello .tp-sub { color: var(--muted); font-size: 11px; }
+.tg-pannello .tp-scroll { overflow-x: auto; }
+.tg-pannello table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tg-pannello th { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tg-pannello td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tg-pannello th:first-child, .tg-pannello td:first-child { text-align: left; }
+.tg-pannello tbody tr { cursor: pointer; }
+.tg-pannello tbody tr:hover td { background: rgba(79,140,255,.08); }
+.tg-pannello td.pos { color: var(--green); font-weight: 700; }
+.tg-pannello td.neg { color: var(--red); font-weight: 700; }
+.tg-pannello tfoot td { font-weight: 800; border-bottom: 0; padding-top: 9px; }
+.tg-pannello .tp-vuoto { margin: 6px 0 10px; color: var(--muted); }
+.tg-pannello .tp-barra { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.07); margin: 10px 0 6px; overflow: hidden; }
+.tg-pannello .tp-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); border-radius: 4px; }
+.tg-pannello .tp-manca { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.tg-pannello .tp-manca b { color: var(--yellow); }
+.tg-pannello .tp-manca b.ok { color: var(--green); }
+.tg-pannello .tp-fuori { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.tg-pannello .tp-fuori button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
+.tg-pannello .tp-fuori button:hover { color: var(--accent); }
+.tg-pannello .tp-fuori em { color: var(--muted); }
+.tg-pannello .tp-imp { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.tg-pannello .tp-imp input { width: 84px; height: 28px; box-sizing: border-box; margin-left: 6px; padding: 0 8px; text-align: right; font: inherit;
   font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; }
-.target-pop input:focus { outline: none; border-color: var(--accent); }
-.target-pop .tg-nota { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.tg-pannello .tp-imp input:focus { outline: none; border-color: var(--accent); }
+.tg-pannello .tp-dispositivo { font-size: 11px; }
+.tg-pannello .tp-nota { margin-top: 8px; font-size: 11px; color: var(--muted); }
 @media (max-width: 700px) { .target-wrap { margin-left: 0; } }
 /* What-if: pulsante, menu a tendina e finestra di modifica */
 .whatif-wrap { position: relative; }

@@ -506,6 +506,8 @@ async function salvaConNome(nome, conto, inTarget) {
     mostraStatus('✓ Strategia "' + nome + '" salvata · ' + nomeConto);
   }
   await renderListaSalvate();
+  // Target mensile: ricalcola le operazioni in corso
+  if (window.targetMensile) window.targetMensile.ricarica();
 }
 
 async function caricaSalvato(nome) {
@@ -565,6 +567,8 @@ async function eliminaSalvato(nome) {
     mostraStatus('✓ "' + nome + '" eliminata');
   }
   await renderListaSalvate();
+  // Target mensile: ricalcola le operazioni in corso
+  if (window.targetMensile) window.targetMensile.ricarica();
   return true;
 }
 
