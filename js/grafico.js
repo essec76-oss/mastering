@@ -2128,8 +2128,6 @@ let rotellaZoomAttiva = false;
         resetChartZoom();
       });
 
-      const btnReset = el('btnResetZoom');
-      if (btnReset) btnReset.addEventListener('click', resetChartZoom);
       const btnFit = el('btnFitView');
       if (btnFit) btnFit.addEventListener('click', fitChartToStructure);
       const btnIn = el('btnZoomIn');
