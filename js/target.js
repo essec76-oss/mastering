@@ -11,9 +11,11 @@
 //   del riepilogo); al mese = PmG × 30; quota = al mese ÷ obiettivo mensile.
 // Clic sulla casella: riquadro con le operazioni, il totale, quanto manca al
 // target, capitale e percentuale.
+// Finestra mobile: sempre i prossimi 30 giorni da oggi (non il mese solare). Ogni
+//   operazione aperta vale PmG × 30 pieni; il PmG totale (somma di tutte) vale fino
+//   alla prima scadenza, poi l'operazione scaduta esce e si passa alla successiva.
 // Strategia reale con «Conta nel target mensile»: nel riepilogo, sotto il PmG,
-//   al mese = PmG × 30 (mese fisso di 30 giorni: il mese solare è solo il periodo
-//   di riferimento) e quota del target = al mese ÷ obiettivo mensile.
+//   al mese = PmG × 30 e quota del target = al mese ÷ obiettivo mensile.
 (function () {
   const CHIAVE = 'mastering_target_v1';
   const PREDEFINITI = { capitale: 3000, pct: 2 };
@@ -161,7 +163,8 @@
       const op = calcolaOperazione(nome, d);
       (op.motivo ? escluse : dentro).push(op);
     });
-    dentro.sort((a, b) => b.mese - a.mese);
+    // Ordine di scadenza: in alto la prossima a scadere (quella che fa cambiare il PmG)
+    dentro.sort((a, b) => a.scadenza.localeCompare(b.scadenza) || b.mese - a.mese);
     ops = dentro;
     fuori = escluse;
     caricato = true;
@@ -171,11 +174,33 @@
 
   const totaleMese = () => ops.reduce((t, o) => t + o.mese, 0);
 
+  // Andamento del PmG totale: somma di tutte le operazioni fino alla prima scadenza,
+  // poi di quelle rimaste fino alla scadenza successiva, e così via.
+  // → [{ fino: 'AAAA-MM-GG', pmg, scadono: [nomi] }]
+  function scalaPmG() {
+    const passi = [];
+    let resto = ops.slice().sort((a, b) => a.scadenza.localeCompare(b.scadenza));
+    while (resto.length) {
+      const fino = resto[0].scadenza;
+      passi.push({
+        fino,
+        pmg: resto.reduce((t, o) => t + o.pmg, 0),
+        scadono: resto.filter(o => o.scadenza === fino).map(o => o.nome)
+      });
+      resto = resto.filter(o => o.scadenza !== fino);
+    }
+    return passi;
+  }
+
   function renderPannello() {
     const corpo = el('tpCorpo');
     if (!corpo) return;
-    const mese = new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-    el('tpTitolo').textContent = 'Target di ' + mese;
+    // Finestra mobile: da oggi ai prossimi 30 giorni
+    const breve = d => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+    const fine = new Date();
+    fine.setDate(fine.getDate() + GIORNI_MESE);
+    el('tpTitolo').textContent = 'Prossimi 30 giorni';
+    el('tpSub').textContent = 'dal ' + breve(new Date()) + ' al ' + breve(fine) + ' · operazioni reali con la spunta, aperte oggi';
     if (!caricato) { corpo.innerHTML = '<p class="tp-vuoto">Calcolo in corso…</p>'; return; }
     const ob = obiettivoMensile();
     const quota = v => (ob !== null ? v / ob * 100 : NaN);
@@ -207,6 +232,12 @@
         '</div>';
     } else {
       html += '<p class="tp-vuoto">Imposta capitale e target mensile qui sotto.</p>';
+    }
+    if (ops.length) {
+      html += '<div class="tp-scala">PmG giornaliero: ' +
+        scalaPmG().map(p => `<span title="Il ${esc(p.fino)} scade: ${esc(p.scadono.join(', '))}"><b>${soldi(p.pmg)}/gg</b> fino al ${esc(p.fino)}</span>`)
+          .join('<span class="tp-freccia">→</span>') +
+        '</div>';
     }
     if (fuori.length) {
       html += '<div class="tp-fuori">Fuori dal conteggio: ' +
@@ -251,7 +282,9 @@
       el('tgPmgCorso').innerHTML = '<b>' + soldi(totPmg) + '</b>/gg';
       el('tgN').textContent = ops.length + ' op. ▾';
       el('tgBar').style.width = (isFinite(q) ? Math.max(0, Math.min(100, q)) : 0) + '%';
-      titoloCorso = '\nIn corso: ' + soldi(totPmg) + ' al giorno, ' + soldi(tot) + ' al mese' +
+      const passi = scalaPmG();
+      titoloCorso = '\nIn corso: ' + soldi(totPmg) + ' al giorno' + (passi.length ? ' fino al ' + passi[0].fino : '') +
+        ', ' + soldi(tot) + ' al mese' +
         (isFinite(q) ? ' = ' + pct2(q) + ' del target' : '') +
         ' (' + ops.length + ' operazion' + (ops.length === 1 ? 'e' : 'i') + ' reali con la spunta)';
     }

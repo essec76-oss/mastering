@@ -120,14 +120,14 @@
       </button>
       <!-- Riquadro del target: operazioni reali con la spunta in corso (js/target.js) -->
       <div class="tg-pannello" id="targetPop" hidden>
-        <div class="tp-head"><strong id="tpTitolo">Target del mese</strong><span class="tp-sub">operazioni reali con la spunta, aperte oggi</span></div>
+        <div class="tp-head"><strong id="tpTitolo">Prossimi 30 giorni</strong><span class="tp-sub" id="tpSub">operazioni reali con la spunta, aperte oggi</span></div>
         <div id="tpCorpo"></div>
         <div class="tp-imp">
           <label>Capitale ($)<input type="number" lang="en-US" id="tgCapitale" step="100" min="0" placeholder="3000"></label>
           <label>Target mensile (%)<input type="number" lang="en-US" id="tgPctInput" step="0.1" min="0" placeholder="2"></label>
           <span class="tp-dispositivo">salvati su questo dispositivo</span>
         </div>
-        <div class="tp-nota">Clic su una riga per aprire l'operazione. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30. Le operazioni scadute escono dal conteggio.</div>
+        <div class="tp-nota">Clic su una riga per aprire l'operazione. Finestra mobile: sempre i prossimi 30 giorni da oggi. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30 finché l'operazione è aperta. Il PmG totale vale fino alla prima scadenza, poi l'operazione scaduta esce dal conteggio.</div>
       </div>
     </div>
     </div>
@@ -681,7 +681,7 @@
       <strong id="pmgValue" class="rg-val" title="Profitto medio giornaliero (PL a scadenza / giorni totali)">—</strong>
       <span class="rg-fill"></span>
       <!-- Target mensile: solo strategie reali con «Conta nel target mensile» (js/target.js) -->
-      <span class="rg-label tg-riga" hidden title="Contributo dell'operazione al target mensile: PmG × 30 (mese fisso di 30 giorni, qualunque sia il mese solare)">AL MESE (PmG × 30)</span>
+      <span class="rg-label tg-riga" hidden title="Contributo dell'operazione al target mensile: PmG × 30 (finestra mobile dei prossimi 30 giorni, finché l'operazione è aperta)">AL MESE (PmG × 30)</span>
       <strong id="tgMeseValue" class="rg-val tg-riga" hidden>—</strong>
       <span class="rg-fill tg-riga" hidden></span>
       <span class="rg-label tg-riga" hidden title="Quanto del target mensile copre questa operazione: al mese ÷ target in $ (casella Target in alto)">QUOTA DEL TARGET</span>

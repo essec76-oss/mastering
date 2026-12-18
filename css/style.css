@@ -351,6 +351,11 @@ select:focus {
 .tg-pannello .tp-manca { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .tg-pannello .tp-manca b { color: var(--yellow); }
 .tg-pannello .tp-manca b.ok { color: var(--green); }
+/* Andamento del PmG totale: vale fino alla prima scadenza, poi scende a quello delle restanti */
+.tg-pannello .tp-scala { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.tg-pannello .tp-scala b { color: var(--text); }
+.tg-pannello .tp-scala > span { white-space: nowrap; }
+.tg-pannello .tp-scala .tp-freccia { margin: 0 6px; }
 .tg-pannello .tp-fuori { margin-top: 10px; font-size: 12px; color: var(--muted); }
 .tg-pannello .tp-fuori button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
 .tg-pannello .tp-fuori button:hover { color: var(--accent); }
