@@ -8,14 +8,15 @@
 //   Per ognuna, sull'ultima scheda salvata (ultima comparazione, altrimenti la
 //   Matrice) e con i suoi parametri: PmG = PL a scadenza (allo spot della scheda)
 //   ÷ giorni dalla data iniziale della Matrice alla prima scadenza (come il PmG
-//   del riepilogo); al mese = PmG × 30; quota = al mese ÷ obiettivo mensile.
+//   del riepilogo); al mese = PmG × 30; % mese = al mese ÷ capitale, confrontata
+//   col target % (verde se lo raggiunge, giallo sotto, rosso se negativa).
 // Clic sulla casella: riquadro con le operazioni, il totale, quanto manca al
 // target, capitale e percentuale.
 // Finestra mobile: sempre i prossimi 30 giorni da oggi (non il mese solare). Ogni
 //   operazione aperta vale PmG × 30 pieni; il PmG totale (somma di tutte) vale fino
 //   alla prima scadenza, poi l'operazione scaduta esce e si passa alla successiva.
 // Strategia reale con «Conta nel target mensile»: nel riepilogo, sotto il PmG,
-//   al mese = PmG × 30 e quota del target = al mese ÷ obiettivo mensile.
+//   al mese = PmG × 30 e rendimento mese = al mese ÷ capitale.
 (function () {
   const CHIAVE = 'mastering_target_v1';
   const PREDEFINITI = { capitale: 3000, pct: 2 };
@@ -50,7 +51,29 @@
   const num = v => v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
   const numPct = v => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-  // Riepilogo: righe «Al mese (PmG × 30)» e «Quota del target», visibili solo
+  // Rendimento mensile % sul capitale: stessa unità del target % (es. 3.80% contro 2%),
+  // al posto della «quota del target» (es. 189.89%), che non era confrontabile col 2%.
+  function capitaleNum() {
+    const c = Number(imp.capitale);
+    return (imp.capitale !== '' && isFinite(c) && c > 0) ? c : null;
+  }
+  function pctNum() {
+    const p = Number(imp.pct);
+    return (imp.pct !== '' && isFinite(p) && p > 0) ? p : null;
+  }
+  function rendimentoPct(mese) {
+    const c = capitaleNum();
+    return (c !== null && isFinite(mese)) ? mese / c * 100 : NaN;
+  }
+  // Confronto col target: 'pos' raggiunto, 'sotto' non ancora, 'neg' rendimento negativo
+  function esitoTarget(r) {
+    if (!isFinite(r)) return '';
+    if (Math.round(r * 100) < 0) return 'neg';
+    const p = pctNum();
+    return (p !== null && Math.round(r * 100) >= Math.round(p * 100)) ? 'pos' : 'sotto';
+  }
+
+  // Riepilogo: righe «Al mese (PmG × 30)» e «Rendimento mese», visibili solo
   // se la strategia aperta è reale e ha la spunta. pmg: PmG giornaliero appena
   // calcolato da aggiornaPmG (calcola-tutto.js); assente = riusa l'ultimo.
   let ultimoPmG = NaN;
@@ -60,16 +83,16 @@
     document.querySelectorAll('.tg-riga').forEach(n => { n.hidden = !conta; });
     if (!conta) return;
     const mese = isFinite(ultimoPmG) ? ultimoPmG * GIORNI_MESE : NaN;
-    const ob = obiettivoMensile();
-    const quota = (isFinite(mese) && ob !== null) ? mese / ob * 100 : NaN;
+    const r = rendimentoPct(mese);
     el('tgMeseValue').textContent = isFinite(mese) ? formatEuro(mese) + ' /mese' : '—';
     el('tgMeseValue').className = 'rg-val tg-riga ' + classeSegno(mese);
-    el('tgQuotaValue').textContent = isFinite(quota)
-      ? quota.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : '—';
-    el('tgQuotaValue').className = 'rg-val tg-riga ' + classeSegno(quota);
-    el('tgQuotaNota').textContent = ob === null
+    el('tgQuotaValue').textContent = isFinite(r)
+      ? r.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : '—';
+    el('tgQuotaValue').className = 'rg-val tg-riga ' + classeSegno(r);
+    const c = capitaleNum(), p = pctNum(), ob = obiettivoMensile();
+    el('tgQuotaNota').textContent = (c === null || p === null)
       ? 'imposta capitale e % nella casella Target'
-      : 'del target di $' + num(ob) + ' al mese';
+      : 'sul capitale di $' + num(c) + ' · target ' + numPct(p) + '% ($' + num(ob) + ')';
   }
 
   // ============================================================
@@ -203,7 +226,9 @@
     el('tpSub').textContent = 'dal ' + breve(new Date()) + ' al ' + breve(fine) + ' · operazioni reali con la spunta, aperte oggi';
     if (!caricato) { corpo.innerHTML = '<p class="tp-vuoto">Calcolo in corso…</p>'; return; }
     const ob = obiettivoMensile();
-    const quota = v => (ob !== null ? v / ob * 100 : NaN);
+    const p = pctNum();
+    // % mese = al mese ÷ capitale (stessa unità del target %)
+    const fmtR = v => { const r = rendimentoPct(v); return isFinite(r) ? pct2(r) : '—'; };
     const cls = v => (v < 0 ? 'neg' : 'pos');
     let html = '';
     if (!ops.length) {
@@ -212,23 +237,25 @@
       const tot = totaleMese();
       const totPmg = ops.reduce((t, o) => t + o.pmg, 0);
       html += '<div class="tp-scroll"><table><thead><tr><th>Operazione</th><th>Scadenza</th><th>Giorni</th><th>PL a scad.</th>' +
-        '<th>PmG</th><th>Al mese</th><th>Quota</th></tr></thead><tbody>' +
+        '<th>PmG</th><th>Al mese</th><th title="Al mese ÷ capitale: stessa unità del target %">% mese</th></tr></thead><tbody>' +
         ops.map(o => `<tr data-nome="${esc(o.nome)}" title="Apri ${esc(o.nome)}"><td>${esc(o.nome)}</td><td>${esc(o.scadenza)}</td>` +
           `<td>${o.giorni}</td><td>${formatEuro(o.pl)}</td><td>${formatEuro(o.pmg)}</td><td>${formatEuro(o.mese)}</td>` +
-          `<td class="${cls(o.mese)}">${isFinite(quota(o.mese)) ? pct2(quota(o.mese)) : '—'}</td></tr>`).join('') +
+          `<td class="${cls(o.mese)}">${fmtR(o.mese)}</td></tr>`).join('') +
         '</tbody><tfoot><tr><td>Totale in corso</td><td></td><td></td><td></td>' +
         `<td>${formatEuro(totPmg)}</td><td>${formatEuro(tot)}</td>` +
-        `<td class="${cls(tot)}">${isFinite(quota(tot)) ? pct2(quota(tot)) : '—'}</td></tr></tfoot></table></div>`;
+        `<td class="${esitoTarget(rendimentoPct(tot))}">${fmtR(tot)}</td></tr></tfoot></table></div>`;
     }
     if (ob !== null) {
       const tot = totaleMese();
-      const q = quota(tot);
-      const manca = ob - tot;
-      html += `<div class="tp-barra"><i style="width:${Math.max(0, Math.min(100, q))}%"></i></div>` +
-        `<div class="tp-manca"><span>Coperto ${soldi(tot)} di $${num(ob)}</span>` +
-        (manca > 0
-          ? `<span>Mancano <b>${soldi(manca)}</b> (${pct2(manca / ob * 100)})</span>`
-          : `<span><b class="ok">Target coperto</b>${manca < 0 ? ' (+' + soldi(-manca) + ' oltre)' : ''}</span>`) +
+      const r = rendimentoPct(tot);
+      const diff = r - p;   // punti percentuali rispetto al target
+      const pieno = Math.max(0, Math.min(100, tot / ob * 100));
+      html += `<div class="tp-barra"><i style="width:${pieno}%"></i></div>` +
+        `<div class="tp-manca"><span>In corso <b class="${esitoTarget(r)}">${pct2(r)}</b> al mese sul capitale (${soldi(tot)})</span>` +
+        (Math.round(diff * 100) < 0
+          ? `<span>Al target del ${numPct(p)}% mancano <b>${pct2(-diff)}</b> (${soldi(ob - tot)})</span>`
+          : `<span><b class="ok">Target del ${numPct(p)}% raggiunto</b>` +
+            (Math.round(diff * 100) > 0 ? ' (+' + pct2(diff) + ', +' + soldi(tot - ob) + ')' : '') + '</span>') +
         '</div>';
     } else {
       html += '<p class="tp-vuoto">Imposta capitale e target mensile qui sotto.</p>';
@@ -263,7 +290,7 @@
     // PmG richiesto dal target: obiettivo ÷ 30 (es. $60 → $2.00 al giorno)
     const pmgTarget = ob !== null ? ob / GIORNI_MESE : NaN;
     el('tgPmgTarget').innerHTML = isFinite(pmgTarget) ? '<b>' + soldi(pmgTarget) + '</b>/gg' : '';
-    // In corso: quota del target coperta dalle operazioni reali con la spunta
+    // In corso: rendimento mensile % sul capitale delle operazioni reali con la spunta
     let titoloCorso = '';
     if (!caricato) {
       el('tgCop').textContent = '…';
@@ -274,9 +301,10 @@
     } else {
       const tot = totaleMese();
       const totPmg = ops.reduce((t, o) => t + o.pmg, 0);
-      const q = ob !== null ? tot / ob * 100 : NaN;
-      el('tgCop').textContent = isFinite(q) ? pct2(q) : '—%';
-      el('tgCop').classList.toggle('neg', tot < 0);
+      const q = ob !== null ? tot / ob * 100 : NaN;   // riempimento della barra
+      const r = rendimentoPct(tot);                     // % mese sul capitale
+      el('tgCop').textContent = isFinite(r) ? pct2(r) : '—%';
+      el('tgCop').className = 'tg-cop ' + esitoTarget(r);
       el('tgCopUsd').textContent = soldi(tot);
       // PmG attuale: somma dei PmG delle operazioni in corso
       el('tgPmgCorso').innerHTML = '<b>' + soldi(totPmg) + '</b>/gg';
@@ -285,7 +313,7 @@
       const passi = scalaPmG();
       titoloCorso = '\nIn corso: ' + soldi(totPmg) + ' al giorno' + (passi.length ? ' fino al ' + passi[0].fino : '') +
         ', ' + soldi(tot) + ' al mese' +
-        (isFinite(q) ? ' = ' + pct2(q) + ' del target' : '') +
+        (isFinite(r) ? ' = ' + pct2(r) + ' del capitale (target ' + numPct(p) + '%)' : '') +
         ' (' + ops.length + ' operazion' + (ops.length === 1 ? 'e' : 'i') + ' reali con la spunta)';
     }
     el('btnTarget').title = (ob === null

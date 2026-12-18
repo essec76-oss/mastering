@@ -127,7 +127,7 @@
           <label>Target mensile (%)<input type="number" lang="en-US" id="tgPctInput" step="0.1" min="0" placeholder="2"></label>
           <span class="tp-dispositivo">salvati su questo dispositivo</span>
         </div>
-        <div class="tp-nota">Clic su una riga per aprire l'operazione. Finestra mobile: sempre i prossimi 30 giorni da oggi. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30 finché l'operazione è aperta. Il PmG totale vale fino alla prima scadenza, poi l'operazione scaduta esce dal conteggio.</div>
+        <div class="tp-nota">Clic su una riga per aprire l'operazione. Finestra mobile: sempre i prossimi 30 giorni da oggi. Calcolo sull'ultima scheda salvata (ultima comparazione, altrimenti la Matrice): PmG = PL a scadenza ÷ giorni dalla data iniziale alla prima scadenza; al mese = PmG × 30 finché l'operazione è aperta; % mese = al mese ÷ capitale, da confrontare col target %. Il PmG totale vale fino alla prima scadenza, poi l'operazione scaduta esce dal conteggio.</div>
       </div>
     </div>
     </div>
@@ -684,7 +684,7 @@
       <span class="rg-label tg-riga" hidden title="Contributo dell'operazione al target mensile: PmG × 30 (finestra mobile dei prossimi 30 giorni, finché l'operazione è aperta)">AL MESE (PmG × 30)</span>
       <strong id="tgMeseValue" class="rg-val tg-riga" hidden>—</strong>
       <span class="rg-fill tg-riga" hidden></span>
-      <span class="rg-label tg-riga" hidden title="Quanto del target mensile copre questa operazione: al mese ÷ target in $ (casella Target in alto)">QUOTA DEL TARGET</span>
+      <span class="rg-label tg-riga" hidden title="Rendimento mensile di questa operazione sul capitale: al mese ÷ capitale (stessa unità del target % della casella in alto)">RENDIMENTO MESE</span>
       <strong id="tgQuotaValue" class="rg-val tg-riga" hidden>—</strong>
       <span class="rg-nota-target tg-riga" id="tgQuotaNota" hidden></span>
       <span class="rg-label" title="Margine impiegato nell'operazione (lo digiti tu)">MARGINE</span>
