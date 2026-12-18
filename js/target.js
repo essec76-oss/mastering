@@ -4,9 +4,13 @@
 // Clic sulla casella: finestrella per impostare capitale e percentuale.
 // Capitale e % restano su questo dispositivo (localStorage), indipendenti
 // dalla strategia aperta e dall'asset scelto.
+// Strategia reale con «Conta nel target mensile»: nel riepilogo, sotto il PmG,
+//   al mese = PmG × 30 (mese fisso di 30 giorni: il mese solare è solo il periodo
+//   di riferimento) e quota del target = al mese ÷ obiettivo mensile.
 (function () {
   const CHIAVE = 'mastering_target_v1';
   const PREDEFINITI = { capitale: 3000, pct: 2 };
+  const GIORNI_MESE = 30;
 
   function leggi() {
     try {
@@ -33,16 +37,39 @@
     if (imp.capitale === '' || imp.pct === '' || !isFinite(c) || !isFinite(p) || c <= 0 || p <= 0) return null;
     return c * p / 100;
   }
+  // Notazione anglosassone: decimali solo se servono (max 2)
+  const num = v => v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+  const numPct = v => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+  // Riepilogo: righe «Al mese (PmG × 30)» e «Quota del target», visibili solo
+  // se la strategia aperta è reale e ha la spunta. pmg: PmG giornaliero appena
+  // calcolato da aggiornaPmG (calcola-tutto.js); assente = riusa l'ultimo.
+  let ultimoPmG = NaN;
+  function aggiornaQuota(pmg) {
+    if (pmg !== undefined) ultimoPmG = pmg;
+    const conta = stato.conto === 'reale' && !!stato.target;
+    document.querySelectorAll('.tg-riga').forEach(n => { n.hidden = !conta; });
+    if (!conta) return;
+    const mese = isFinite(ultimoPmG) ? ultimoPmG * GIORNI_MESE : NaN;
+    const ob = obiettivoMensile();
+    const quota = (isFinite(mese) && ob !== null) ? mese / ob * 100 : NaN;
+    el('tgMeseValue').textContent = isFinite(mese) ? formatEuro(mese) + ' /mese' : '—';
+    el('tgMeseValue').className = 'rg-val tg-riga ' + classeSegno(mese);
+    el('tgQuotaValue').textContent = isFinite(quota)
+      ? quota.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%' : '—';
+    el('tgQuotaValue').className = 'rg-val tg-riga ' + classeSegno(quota);
+    el('tgQuotaNota').textContent = ob === null
+      ? 'imposta capitale e % nella casella Target'
+      : 'del target di $' + num(ob) + ' al mese';
+  }
+
   // Per i passi successivi (contributo delle operazioni al target)
   window.targetMensile = {
     capitale: () => (imp.capitale === '' ? null : Number(imp.capitale)),
     pct: () => (imp.pct === '' ? null : Number(imp.pct)),
-    obiettivo: obiettivoMensile
+    obiettivo: obiettivoMensile,
+    aggiornaQuota
   };
-
-  // Notazione anglosassone: decimali solo se servono (max 2)
-  const num = v => v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
-  const numPct = v => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
   function aggiornaCasella() {
     const p = Number(imp.pct);
@@ -77,6 +104,7 @@
     imp = { capitale: valore('tgCapitale'), pct: valore('tgPctInput') };
     salva(imp);
     aggiornaCasella();
+    aggiornaQuota();
   }
 
   el('btnTarget').addEventListener('click', ev => {
@@ -86,7 +114,8 @@
   el('targetPop').addEventListener('click', ev => ev.stopPropagation());
   ['tgCapitale', 'tgPctInput'].forEach(id => el(id).addEventListener('input', daCaselle));
   el('targetPop').addEventListener('keydown', ev => {
-    if (ev.key === 'Enter') { chiudi(); el('btnTarget').focus(); }
+    // preventDefault: senza, l'Invio passa alla casella appena rimessa a fuoco e la riapre
+    if (ev.key === 'Enter') { ev.preventDefault(); chiudi(); el('btnTarget').focus(); }
   });
   document.addEventListener('click', () => { if (!el('targetPop').hidden) chiudi(); });
   document.addEventListener('keydown', ev => {
@@ -94,4 +123,5 @@
   });
 
   aggiornaCasella();
+  aggiornaQuota();
 })();

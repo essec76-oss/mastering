@@ -668,6 +668,13 @@
       <span class="rg-label" id="pmgLabel" title="Profitto medio giornaliero: PL a scadenza di tutti i totali combinati (azioni/futures + opzioni + cash) / giorni totali dell'operazione (dalla Matrice: data analisi iniziale → prima scadenza tra le opzioni attive). Visibile ogni volta che c'è almeno un'opzione attiva, in qualunque modalità.">PmG giornaliero</span>
       <strong id="pmgValue" class="rg-val" title="Profitto medio giornaliero (PL a scadenza / giorni totali)">—</strong>
       <span class="rg-fill"></span>
+      <!-- Target mensile: solo strategie reali con «Conta nel target mensile» (js/target.js) -->
+      <span class="rg-label tg-riga" hidden title="Contributo dell'operazione al target mensile: PmG × 30 (mese fisso di 30 giorni, qualunque sia il mese solare)">AL MESE (PmG × 30)</span>
+      <strong id="tgMeseValue" class="rg-val tg-riga" hidden>—</strong>
+      <span class="rg-fill tg-riga" hidden></span>
+      <span class="rg-label tg-riga" hidden title="Quanto del target mensile copre questa operazione: al mese ÷ target in $ (casella Target in alto)">QUOTA DEL TARGET</span>
+      <strong id="tgQuotaValue" class="rg-val tg-riga" hidden>—</strong>
+      <span class="rg-nota-target tg-riga" id="tgQuotaNota" hidden></span>
       <span class="rg-label" title="Margine impiegato nell'operazione (lo digiti tu)">MARGINE</span>
       <input type="number" lang="en-US" id="margineInput" class="rg-val" step="1" min="0" placeholder="—" title="Inserisci il margine in uso per l'operazione">
       <span class="rg-fill"></span>

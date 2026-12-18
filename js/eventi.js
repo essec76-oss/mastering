@@ -802,6 +802,8 @@ function aggiornaConto() {
   // Etichetta TARGET: strategia reale che concorre al target mensile
   const bt = el('badgeTarget');
   if (bt) bt.hidden = !(c === 'reale' && stato.target);
+  // Righe «Al mese» e «Quota del target» nel riepilogo
+  if (window.targetMensile) window.targetMensile.aggiornaQuota();
   const badge = el('badgeConto');
   if (!badge) return;
   badge.hidden = c !== 'reale' && c !== 'demo';
