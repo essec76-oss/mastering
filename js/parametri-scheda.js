@@ -60,6 +60,12 @@
   function fissaDataMatrice(s) {
     if (eMatrice(s) && s.par && s.par.dataAnalisiIniziale) s.par.dataAnalisi = s.par.dataAnalisiIniziale;
   }
+  // La data analisi iniziale si corregge solo nella Matrice e solo finché è
+  // l'unica scheda (es. per inserire oggi un'operazione aperta tempo fa).
+  // Dalla prima comparazione torna fissa.
+  function inizialeModificabile(s) {
+    return eMatrice(s) && stato.schede.length === 1;
+  }
   function aggiornaBloccoDataAnalisi(s) {
     const e = document.getElementById('dataAnalisi');
     if (!e) return;
@@ -70,9 +76,13 @@
     if (gruppo) gruppo.style.display = bloccata ? 'none' : '';
     const iniz = document.getElementById('dataAnalisiIniziale');
     if (iniz) {
-      iniz.title = bloccata
-        ? 'Data di partenza dell\'operazione: fissata alla creazione e non modificabile. Nella Matrice l\'analisi è congelata a questa data; per far scorrere il tempo crea una comparazione.'
-        : 'Data di partenza dell\'operazione: fissata alla creazione e non modificabile. Usata per i giorni totali (PmG).';
+      const modificabile = inizialeModificabile(s);
+      iniz.disabled = !modificabile;
+      iniz.title = modificabile
+        ? 'Data di partenza dell\'operazione: modificabile finché la Matrice è l\'unica scheda (es. per inserire oggi un\'operazione aperta tempo fa). Con la prima comparazione diventa fissa. Nella Matrice l\'analisi è congelata a questa data.'
+        : bloccata
+          ? 'Data di partenza dell\'operazione: fissa dalla prima comparazione. Nella Matrice l\'analisi è congelata a questa data; per far scorrere il tempo crea una comparazione.'
+          : 'Data di partenza dell\'operazione: fissata alla creazione e non modificabile. Usata per i giorni totali (PmG).';
     }
   }
 
@@ -160,6 +170,8 @@
     const precedente = s.par || {};
     const nuovo = leggi();
     IMMUTABILI.forEach(k => {
+      // Matrice unica: la data iniziale scritta nel campo vale (se non è vuota)
+      if (k === 'dataAnalisiIniziale' && nuovo[k] && inizialeModificabile(s)) return;
       if (precedente[k]) nuovo[k] = precedente[k];
     });
     s.par = nuovo;
@@ -173,11 +185,28 @@
     e.addEventListener('change', salva);
   });
 
+  // Nuova data iniziale nella Matrice unica: l'analisi della Matrice si sposta
+  // alla stessa data (time decay, POP, PmG) e si ricalcola tutto.
+  const campoIniziale = document.getElementById('dataAnalisiIniziale');
+  if (campoIniziale) {
+    campoIniziale.addEventListener('change', () => {
+      const s = schedaAttiva();
+      if (!inizialeModificabile(s) || s !== _caricata || !s.par) return;
+      if (!campoIniziale.value) campoIniziale.value = s.par.dataAnalisiIniziale || '';
+      const attuale = document.getElementById('dataAnalisi');
+      if (attuale && s.par.dataAnalisi) attuale.value = s.par.dataAnalisi;
+      if (typeof window.calcolaTutto === 'function') window.calcolaTutto();
+    });
+  }
+
   // Hook su calcolaTutto: viene chiamata ad ogni cambio (scheda, modifiche, comparazione)
   if (typeof window.calcolaTutto === 'function') {
     const _ct = window.calcolaTutto;
     window.calcolaTutto = function () {
       applica();
+      // La data iniziale torna fissa appena esiste una comparazione
+      // (e torna modificabile se la Matrice resta di nuovo l'unica scheda)
+      aggiornaBloccoDataAnalisi(schedaAttiva());
       catturaOraMatrice();
       return _ct.apply(this, arguments);
     };
@@ -188,6 +217,7 @@
     const _rs = window.renderScheda;
     window.renderScheda = function () {
       applica();
+      aggiornaBloccoDataAnalisi(schedaAttiva());
       return _rs.apply(this, arguments);
     };
   }
