@@ -2211,57 +2211,126 @@ body.modo-azioni #volAtmBackGroup { display: none; }
 .colonne-voci { display: flex; flex-direction: column; gap: 2px; }
 
 /* ============================================================
-   FUTURES ESSENZIALI: apertura → chiusure (contrarie) → TOT
+   FUTURES ESSENZIALI — come un estratto conto:
+   apertura, chiusure (verso contrario) sotto, una riga TOT in fondo
    ============================================================ */
-/* Caselle compatte: larghe quanto il contenuto, non quanto la colonna */
-.column .movimenti tbody td:nth-child(3) input { width: 64px; }
-.column .movimenti tbody td input.prezzo-nominale { width: 110px; }
-.column .movimenti tbody td input.in-fee { width: 70px; }
-.column .movimenti td.pnl-riga { min-width: 80px; }
-/* Ogni lotto si separa dal precedente */
-.column .movimenti tr.row-open:not(:first-child) td { border-top: 2px solid var(--border); }
-/* Chiusure: stessa riga dell'apertura, leggermente rientrate */
-.column .movimenti tr.row-close td { background: rgba(255, 255, 255, 0.015); }
-.column .movimenti td.td-marker { color: var(--muted); font-size: 14px; text-align: center; padding-left: 8px; }
-.movimenti .tipo-badge {
-  display: inline-block;
-  min-width: 58px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  font-size: 11px;
+/* I dati sotto la tabella sono riassunti nella riga TOT (dettaglio nel tooltip) */
+.column .movimenti .col-footer { display: none !important; }
+.column .movimenti th.th-icon { font-size: 0; }
+.column .movimenti th { text-align: right; }
+.column .movimenti th:nth-child(2) { text-align: left; }
+
+/* Righe senza separatori: una linea sottile solo tra un'apertura e l'altra */
+.column .movimenti tbody td {
+  border: none;
+  padding: 3px 6px;
+  text-align: right;
+  background: none;
+}
+.column .movimenti tbody td:nth-child(2) { text-align: left; }
+.column .movimenti tr.row-open:not(:first-child) td { border-top: 1px solid var(--border); }
+
+/* Caselle senza riquadro: sembrano testo, il bordo compare solo passandoci sopra */
+.column .movimenti tbody td input {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  text-align: right;
+  font-weight: 500;
+  padding: 3px 4px;
+  box-shadow: none;
+}
+.column .movimenti tbody td input:hover:not(:disabled) { border-color: var(--border); }
+.column .movimenti tbody td input:focus { border-color: var(--accent); background: rgba(79, 140, 255, 0.06); outline: none; }
+.column .movimenti tbody td input::placeholder { color: var(--muted); opacity: 0.6; }
+.column .movimenti tbody td input.non-valido { border-color: var(--red); color: var(--red); }
+.column .movimenti tbody td:nth-child(3) input { width: 48px; }
+.column .movimenti tbody td:nth-child(4) input { width: 92px; }
+.column .movimenti tbody td:nth-child(5) input { width: 60px; }
+
+/* BUY / SELL come testo colorato */
+.column .movimenti select.select-tipo,
+.column .movimenti .tipo-testo {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 3px 4px;
+  min-width: 0;
+  width: auto;
+  font-size: 12px;
   font-weight: 700;
-  text-align: center;
-  box-sizing: border-box;
+  letter-spacing: 0.4px;
+  cursor: pointer;
 }
-.movimenti .tipo-badge[data-tipo="BUY"] {
-  color: var(--green);
-  border-color: rgba(46, 204, 113, 0.35);
-  background: rgba(46, 204, 113, 0.05);
+.column .movimenti .tipo-testo { display: inline-block; cursor: default; }
+.column .movimenti select.select-tipo[data-tipo="BUY"],
+.column .movimenti .tipo-testo[data-tipo="BUY"] { color: var(--green); }
+.column .movimenti select.select-tipo[data-tipo="SELL"],
+.column .movimenti .tipo-testo[data-tipo="SELL"] { color: var(--red); }
+/* Le chiusure appena rientrate sotto la loro apertura */
+.column .movimenti tr.row-close td:nth-child(2) { padding-left: 16px; }
+
+/* Riga per la prossima chiusura: tenue finché non si scrive */
+.column .movimenti tr.row-nuova .tipo-testo { opacity: 0.4; }
+.column .movimenti tr.row-nuova td input { border-bottom: 1px dashed var(--border); border-radius: 0; }
+.column .movimenti tr.row-nuova td input:focus { border: 1px solid var(--accent); border-radius: 4px; }
+
+/* 👁 e 🗑 solo passando sopra la riga */
+.column .movimenti td.td-icona .btn-stato,
+.column .movimenti td.td-icona .btn-del {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 2px 4px;
+  min-width: 0;
+  font-size: 12px;
 }
-.movimenti .tipo-badge[data-tipo="SELL"] {
-  color: var(--red);
-  border-color: rgba(231, 76, 60, 0.35);
-  background: rgba(231, 76, 60, 0.05);
+@media (hover: hover) {
+  .column .movimenti td.td-icona > * { opacity: 0; transition: opacity 0.12s ease; }
+  .column .movimenti tr:hover td.td-icona > *,
+  .column .movimenti td.td-icona > *:focus { opacity: 0.8; }
+  .column .movimenti tr.row-off td.td-icona .btn-stato { opacity: 0.8; }
 }
-/* Riga TOT del lotto e riga PMC di sintesi */
-.column .movimenti tr.row-lotto-tot td,
-.column .movimenti tr.row-summary-aperte td {
-  background: rgba(79, 140, 255, 0.06);
+@media (hover: none) {
+  .column .movimenti td.td-icona > * { opacity: 0.35; }
+}
+
+/* Riga TOT: una linea sopra, in grassetto */
+.column .movimenti tr.row-col-tot td {
+  border-top: 1px solid rgba(230, 232, 238, 0.35);
+  padding-top: 6px;
   font-weight: 700;
   font-size: 13px;
 }
-.column .movimenti td.tot-label { color: var(--accent); font-size: 11px; letter-spacing: 0.5px; text-align: center; }
+.column .movimenti td.tot-label { color: var(--muted); font-size: 11px; letter-spacing: 0.6px; }
 .column .movimenti td.tot-qta.green { color: var(--green); }
 .column .movimenti td.tot-qta.red { color: var(--red); }
 .column .movimenti td.tot-qta.muted,
 .column .movimenti td.tot-fee { color: var(--muted); }
-/* Lotto chiuso: apertura e chiusure attenuate, il TOT resta leggibile */
-.column .movimenti tr.row-lotto-chiuso { opacity: 0.55; }
+.column .movimenti td.tot-pmc input { font-weight: 700; }
+.column .movimenti td.tot-pmc input::placeholder { color: var(--text); opacity: 0.85; }
+.column .movimenti td.tot-pmc input.pmc-ovr { color: var(--accent); }
+/* Riga PMC di sintesi (Comprimi aperte) */
+.column .movimenti tr.row-summary-aperte td { font-weight: 700; font-size: 13px; }
+/* Apertura chiusa del tutto: tenue */
+.column .movimenti tr.row-lotto-chiuso { opacity: 0.5; }
+.column .movimenti td.pnl-riga { min-width: 70px; white-space: nowrap; }
+
+/* «+ Aggiungi movimento» come semplice testo */
+.column .btn-add {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 6px 6px;
+  margin-top: 4px;
+}
 
 /* Telefono: resta una tabella compatta (niente schede per riga) */
 @media (max-width: 800px) {
-  .column .movimenti { padding: 8px 6px 10px; }
+  .column .movimenti { padding: 8px 4px 10px; }
   .column .movimenti table { display: table; width: 100%; table-layout: auto; }
   .column .movimenti thead { display: table-header-group; }
   .column .movimenti tbody { display: table-row-group; width: auto; }
@@ -2272,28 +2341,23 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   .column .movimenti th,
   .column .movimenti tbody td {
     display: table-cell;
-    padding: 4px 2px;
-    border-bottom: 1px solid var(--border);
-    text-align: right;
+    padding: 3px 2px;
     vertical-align: middle;
   }
   .column .movimenti tbody td::before { content: none; }
   .column .movimenti th { font-size: 9px; letter-spacing: 0.3px; }
-  .column .movimenti tbody td input {
-    text-align: right;
-    padding: 5px 3px;
-    min-width: 0;
-  }
-  .column .movimenti tbody td input.prezzo-nominale { width: 68px; }
+  .column .movimenti tbody td input { padding: 3px 2px; min-width: 0; }
   .column .movimenti tbody td:nth-child(3) input { width: 34px; }
-  .column .movimenti tbody td input.in-fee { width: 44px; }
-  .column .movimenti select.select-tipo,
-  .column .movimenti .tipo-badge { min-width: 44px; padding: 4px 1px; }
-  .column .movimenti .btn-del,
-  .column .movimenti .btn-stato { min-width: 24px; padding: 3px 3px; font-size: 11px; }
-  .column .movimenti tbody td.td-del .btn-del { padding: 3px 3px; font-size: 11px; }
-  .column .movimenti td.pnl-riga { font-size: 10px; white-space: nowrap; min-width: 0; }
-  .column .movimenti td.td-marker { padding-left: 2px; }
-  .column .movimenti tr.row-lotto-tot td,
-  .column .movimenti tr.row-summary-aperte td { font-size: 11px; white-space: nowrap; }
+  .column .movimenti tbody td:nth-child(4) input { width: 72px; }
+  .column .movimenti tbody td:nth-child(5) input { width: 46px; }
+  .column .movimenti tr.row-close td:nth-child(2) { padding-left: 8px; }
+  /* Stessa misura del BUY/SELL dell'apertura (le select su telefono sono a 16px) */
+  .column .movimenti .tipo-testo { font-size: 16px; }
+  /* Cella 🗑: niente riga tratteggiata né cella nascosta del vecchio layout a schede */
+  .column .movimenti tbody td.td-del,
+  .column .movimenti tbody td.td-del:empty { display: table-cell; border-top: none; padding-top: 3px; }
+  .column .movimenti tbody tr.row-col-tot td.td-del { border-top: 1px solid rgba(230, 232, 238, 0.35); padding-top: 6px; }
+  .column .movimenti td.pnl-riga { font-size: 11px; min-width: 0; }
+  .column .movimenti tr.row-col-tot td,
+  .column .movimenti tr.row-summary-aperte td { font-size: 12px; white-space: nowrap; }
 }
