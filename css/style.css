@@ -2211,7 +2211,6 @@ body.modo-azioni #volAtmBackGroup { display: none; }
 .colonne-voci { display: flex; flex-direction: column; gap: 2px; }
 
 /* Righe di chiusura separate e «+» sotto l'ultima riga (colonne futures/azioni) */
-.movimenti tr.row-chiusura .btn-riapri { margin-left: 0; }
 .movimenti tr.row-aggiungi td { border-bottom: none; padding-top: 8px; }
 .movimenti .btn-add-riga { font-size: 16px; }
 .movimenti .btn-add-riga:disabled { opacity: 0.4; cursor: not-allowed; }

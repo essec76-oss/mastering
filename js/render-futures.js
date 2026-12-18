@@ -202,7 +202,8 @@
       const info = res.righe[idx];
       if (!info || !scheda[col][idx]) return;
       if (tr.dataset.kind !== 'close') return;   // sull'apertura il RLZD è sempre «—»
-      _scriviPnlChiusura(tr.querySelector('td[data-label="RLZD"]'), (info.chiusure || [])[+tr.dataset.ch], scheda[col][idx].attivo === false);
+      const det = (info.chiusure || [])[+tr.dataset.ch];
+      _scriviPnlChiusura(tr.querySelector('td[data-label="RLZD"]'), det, scheda[col][idx].attivo === false || !!(det && det.off));
     });
   }
 
@@ -424,16 +425,20 @@
         trc.classList.add('row-chiusura');
         statoRiga(trc);
 
-        // ↺: annulla questa chiusura (la quantità torna aperta)
+        // 👁: nasconde/mostra questa chiusura. Nascosta conta come non fatta:
+        // la quantità torna aperta e il suo P&L esce dai totali
+        const chOn = !c.off;
+        if (!chOn) trc.classList.add('row-off');
         const tdR = document.createElement('td');
-        tdR.dataset.label = 'Annulla';
+        tdR.dataset.label = 'Nascondi';
         const btnR = document.createElement('button');
-        btnR.className = 'btn-stato btn-riapri';
-        btnR.innerHTML = '↺';
-        btnR.title = backLocked ? 'Imposta il toggle su Back per modificare' : 'Annulla questa chiusura: la quantità torna aperta';
-        btnR.setAttribute('aria-label', 'Annulla chiusura');
+        btnR.className = 'btn-stato' + (!chOn ? ' chiusa' : '');
+        btnR.innerHTML = chOn ? '👁' : '👁‍🗨';
+        btnR.title = backLocked ? 'Imposta il toggle su Back per modificare'
+          : (chOn ? 'Nascondi questa chiusura (conta come non fatta: la quantità torna aperta)' : 'Mostra questa chiusura');
+        btnR.setAttribute('aria-label', chOn ? 'Nascondi chiusura' : 'Mostra chiusura');
         btnR.disabled = backLocked;
-        btnR.addEventListener('click', () => annullaChiusura(col, idx, k));
+        btnR.addEventListener('click', () => nascondiChiusura(col, idx, k));
         tdR.appendChild(btnR);
         trc.appendChild(tdR);
 
@@ -456,7 +461,7 @@
           if (!lst[k]) return;
           if (campo === 'q') {
             // Le chiusure di una riga non superano la sua quantità
-            const altre = lst.reduce((sum, x, j) => (j === k ? sum : sum + (parseFloat(x.q) || 0)), 0);
+            const altre = lst.reduce((sum, x, j) => (j === k || x.off ? sum : sum + (parseFloat(x.q) || 0)), 0);
             valore = Math.min(valore, Math.max(0, (m.quantita || 0) - altre));
           }
           lst[k][campo] = valore;
@@ -487,12 +492,20 @@
         const tdP = document.createElement('td');
         tdP.dataset.label = 'RLZD';
         tdP.title = 'P&L realizzato di questa chiusura, fee incluse';
-        _scriviPnlChiusura(tdP, (info.chiusure || [])[k], !isOn);
+        _scriviPnlChiusura(tdP, (info.chiusure || [])[k], !isOn || !chOn);
         trc.appendChild(tdP);
 
-        const tdVuota = document.createElement('td');
-        tdVuota.className = 'td-del';
-        trc.appendChild(tdVuota);
+        const tdDelC = document.createElement('td');
+        tdDelC.className = 'td-del';
+        tdDelC.dataset.label = 'DEL';
+        const btnDelC = document.createElement('button');
+        btnDelC.className = 'btn-del'; btnDelC.innerHTML = '🗑';
+        btnDelC.title = backLocked ? 'Imposta il toggle su Back per modificare' : 'Elimina chiusura: la quantità torna aperta';
+        btnDelC.setAttribute('aria-label', 'Elimina chiusura');
+        btnDelC.disabled = backLocked;
+        btnDelC.addEventListener('click', () => eliminaChiusura(col, idx, k));
+        tdDelC.appendChild(btnDelC);
+        trc.appendChild(tdDelC);
 
         tbody.appendChild(trc);
       });
@@ -682,16 +695,40 @@ function scaricoDaRiga(col, idx) {
   return true;
 }
 
-// ↺ su una riga di chiusura: annulla quella chiusura, la quantità torna aperta
-function annullaChiusura(col, idx, k) {
+// 🗑 su una riga di chiusura: elimina quella chiusura, la quantità torna aperta
+function eliminaChiusura(col, idx, k) {
   const m = schedaAttiva()[col][idx];
   if (!m) return;
   const lista = chiusureRiga(m);
   const c = lista[k];
   if (!c) return;
-  if (!confirm('Annullare questa chiusura (' + (parseFloat(c.q) || 0) + ')? La quantità torna aperta.')) return;
+  if (!confirm('Eliminare questa chiusura (' + (parseFloat(c.q) || 0) + ')? La quantità torna aperta.')) return;
   lista.splice(k, 1);
   sincronizzaChiusure(m);
-  if (!lista.length) delete m.chCosto;
+  if (!lista.some(x => !x.off)) delete m.chCosto;
+  renderMovimenti(col); calcolaTutto();
+}
+
+// 👁 su una riga di chiusura: nasconde (conta come non fatta) o mostra di nuovo
+function nascondiChiusura(col, idx, k) {
+  const m = schedaAttiva()[col][idx];
+  if (!m) return;
+  const lista = chiusureRiga(m);
+  const c = lista[k];
+  if (!c) return;
+  if (c.off) {
+    // Riattivarla non può portare le chiusure oltre la quantità dell'apertura
+    // (nel frattempo un'altra vendita potrebbe aver chiuso la stessa quantità)
+    const attive = lista.reduce((sum, x) => (x.off ? sum : sum + (parseFloat(x.q) || 0)), 0);
+    const libera = (m.quantita || 0) - attive;
+    if ((parseFloat(c.q) || 0) > libera + 1e-9) {
+      alert('Non posso riattivare questa chiusura: su questa riga restano aperti ' + Math.max(0, libera) + ', la chiusura ne chiede ' + (parseFloat(c.q) || 0) + '.');
+      return;
+    }
+    delete c.off;
+  } else {
+    c.off = true;
+  }
+  sincronizzaChiusure(m);
   renderMovimenti(col); calcolaTutto();
 }

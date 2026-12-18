@@ -45,8 +45,10 @@
   //  m.chCosto = (solo dati legacy) prezzo di carico usato per il P&L al posto di quello sporco
   // Il blocco «Chiusure FIFO» inserisce una chiusura: la quantità va alle righe aperte più vecchie.
   //
-  // Dettaglio delle chiusure (restyling essenziale): m.chiusure = [{ q, px, fee }],
+  // Dettaglio delle chiusure (restyling essenziale): m.chiusure = [{ q, px, fee, off }],
   // una voce per chiusura, mostrata come riga contraria sotto l'apertura.
+  // off = chiusura nascosta con l'occhio: conta come non fatta (la quantità torna
+  // aperta e il suo P&L esce dai totali), ma resta nell'elenco per riattivarla.
   // I totali chQta/chPxQ/chFee restano la base di tutti i calcoli: l'elenco li
   // dettaglia. Se manca o non torna con i totali (salvataggi precedenti, modifiche
   // fatte con versioni vecchie) vale una sola chiusura al prezzo medio.
@@ -57,6 +59,7 @@
     const lista = (m && Array.isArray(m.chiusure)) ? m.chiusure : [];
     let sq = 0, spxq = 0, sfee = 0;
     lista.forEach(c => {
+      if (c.off) return;
       const cq = parseFloat(c.q) || 0;
       sq += cq;
       spxq += (parseFloat(c.px) || 0) * cq;
@@ -75,6 +78,7 @@
   function sincronizzaChiusure(m) {
     let q = 0, pxq = 0, fee = 0;
     (Array.isArray(m.chiusure) ? m.chiusure : []).forEach(c => {
+      if (c.off) return;   // chiusura nascosta: non conta
       const cq = parseFloat(c.q) || 0;
       q += cq;
       pxq += (parseFloat(c.px) || 0) * cq;
@@ -137,6 +141,7 @@
       // P&L di ogni singola chiusura (stessa formula, stessa riproporzione): la somma
       // delle voci è il P&L realizzato della riga
       out.dettaglio = elencoChiusure(m).map(c => {
+        if (c.off) return { q: parseFloat(c.q) || 0, px: parseFloat(c.px) || 0, fee: parseFloat(c.fee) || 0, pnl: NaN, off: true };
         const cq = (parseFloat(c.q) || 0) * quota;
         const cpx = parseFloat(c.px) || 0;
         const cfee = (parseFloat(c.fee) || 0) * quota;
