@@ -45,7 +45,12 @@
     const pnlRealizzato = res.pnlRealizzato || 0;
 
     let pnlAperto = 0;
-    if (res.qtaNetta !== 0 && !isNaN(res.mediaPulita)) {
+    if (res.aperte && res.aperte.length) {
+      // Righe aperte ciascuna col suo verso (stessa formula di calcolaColonna)
+      res.aperte.forEach(r => {
+        pnlAperto += (S - r.px) * r.q * r.segno * molt - feeLatoFuture(tipo) * r.q;
+      });
+    } else if (res.qtaNetta !== 0 && !isNaN(res.mediaPulita)) {
       const segno = res.qtaNetta > 0 ? 1 : -1;
       const q = Math.abs(res.qtaNetta);
       pnlAperto = (S - res.mediaPulita) * q * segno * molt - feeLatoFuture(tipo) * q;
