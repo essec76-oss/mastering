@@ -488,6 +488,8 @@ h1 {
   flex-wrap: wrap;
 }
 .schede-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+/* «Crea comparazione» in fondo alla riga delle schede: stessa altezza delle schede */
+.schede-tabs #btnCreaComp { padding: 7px 14px; }
 .scheda-tab {
   background: var(--panel-2);
   border: 1px solid var(--border);
