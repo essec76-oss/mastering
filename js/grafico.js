@@ -688,7 +688,9 @@ let rotellaZoomAttiva = false;
     if (!scheda || !(spot > 0)) return null;
     const pnl = S => pnlCombinatoAt(scheda, S, 'expiry', rc);
     const ancore = collectStructureAnchors(spot, scheda).filter(a => isFinite(a) && a > 0);
-    const sMin = Math.max(1e-6, spot * 1e-4);           // prezzo vicino a zero
+    // Prezzo praticamente zero: con spot × 1e-4 (es. 0.53 su 5287) la perdita massima
+    // di una put venduta risultava sottostimata di qualche dollaro
+    const sMin = Math.max(1e-12, spot * 1e-9);
     const sMax = Math.max(spot, ...ancore) * 3;
     const N = 800;
     const punti = new Set([sMin, spot, sMax]);
