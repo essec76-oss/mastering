@@ -7,6 +7,9 @@
 function renderTabs() {
   const wrap = el('schedeTabs');
   if (!wrap) return;
+  // «Crea comparazione» vive nella riga delle schede: si conserva lo stesso
+  // pulsante (con il suo evento) e si rimette in fondo, a destra dell'ultima scheda
+  const btnComp = el('btnCreaComp');
   wrap.innerHTML = '';
   stato.schede.forEach((s, i) => {
     const b = document.createElement('button');
@@ -33,6 +36,7 @@ function renderTabs() {
     b.addEventListener('click', () => selezionaScheda(i));
     wrap.appendChild(b);
   });
+  if (btnComp) wrap.appendChild(btnComp);
   aggiornaPulsanteComparazione();
 }
 
