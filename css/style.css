@@ -420,7 +420,7 @@ select:focus {
 .wi-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 8px; font-size: 13px; }
 .wi-link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 4px; }
 .wi-sezione { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 8px 12px 4px; border-top: 1px solid var(--border); }
-.wi-voce { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 12px; }
+.wi-voce { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 2px 8px 2px 12px; }
 .wi-voce label { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-height: 32px; }
 .wi-voce input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 .wi-tratto { flex: none; color: var(--text); }
@@ -449,6 +449,13 @@ select:focus {
 .wi-form select { width: 160px; }
 .wi-form .wi-campo select { width: auto; }
 .wi-nota { grid-column: 2; font-size: 11px; color: var(--muted); margin-top: -4px; }
+/* Anteprima dei valori che escono dallo scenario: nel menu a capo sotto il regolatore,
+   nella finestra sotto il campo. Gialla se la voce è accesa, grigia se spenta. */
+.wi-anteprima { flex-basis: 100%; text-align: right; padding: 0 2px 4px 0; font-size: 12px; font-weight: 600;
+  color: var(--yellow); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wi-anteprima.spenta { color: var(--muted); }
+.wi-anteprima:empty { display: none; }
+.wi-form .wi-anteprima { grid-column: 2; text-align: left; padding: 0; margin-top: -4px; }
 /* Schermi stretti: il menu occupa tutta la riga dei comandi del grafico */
 @media (max-width: 900px) {
   .chart-controls.zoom-riga { position: relative; }

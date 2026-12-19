@@ -319,6 +319,52 @@
     if (ridisegnare && typeof redrawChartFromView === 'function') redrawChartFromView();
   };
 
+  // ANTEPRIMA nel menu e nella finestra: i valori che escono dalla variazione digitata,
+  // calcolati sui dati reali della scheda attiva (le caselle a video non cambiano).
+  // dim: 'prezzo' (spot), 'atm' (Vol ATM front e back), 'vi' (vol delle opzioni), 'tempo' (data e DTE)
+  const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  function testoAnteprima(dim, valore, unita) {
+    const v = parseFloat(valore);
+    if (!isFinite(v) || v === 0) return '';
+    const num = id => parseFloat(el(id) && el(id).value) || 0;
+    if (dim === 'prezzo') {
+      const spot = num('prezzoSpot');
+      const nuovo = unita === 'pt' ? spot + v : spot * (1 + v / 100);
+      return (spot > 0 && nuovo > 0) ? '→ ' + formatPrezzo(nuovo) : '';
+    }
+    if (dim === 'atm') {
+      const parti = [];
+      const f = num('volAtm'), b = num('volAtmBack');
+      if (f > 0) parti.push(fmt1(Math.max(0.01, f + v)));
+      if (b > 0 && !document.body.classList.contains('modo-azioni')) parti.push('back ' + fmt1(Math.max(0.01, b + v)));
+      return parti.length ? '→ ' + parti.join(' · ') : '';
+    }
+    const scheda = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
+    const opz = ((scheda && scheda.opzioni) || []).filter(o => o && o.stato !== 'CHIUSA' && parseFloat(o.strike) > 0);
+    if (dim === 'vi') {
+      // vol di riga (o Vol ATM del suo lato se la riga non ce l'ha) + variazione
+      const vals = opz.map(o => {
+        const r = parseFloat(o.vol) || 0;
+        const base = r > 0 ? r : num(o.lato === 'BACK' ? 'volAtmBack' : 'volAtm');
+        return base > 0 ? Math.max(0.01, base + v) : null;
+      }).filter(x => x !== null);
+      if (!vals.length) return '';
+      const lo = fmt1(Math.min(...vals)), hi = fmt1(Math.max(...vals));
+      return '→ ' + (lo === hi ? lo : lo + '–' + hi);
+    }
+    if (dim === 'tempo') {
+      const g = Math.max(0, Math.round(v));
+      const d = new Date(dataAnalisiDate());
+      d.setDate(d.getDate() + g);
+      const data = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+      const dte = opz.filter(o => o.scadenza).map(giorniResiduiOpzione).filter(x => x !== null && isFinite(x));
+      if (!dte.length) return '→ ' + data;
+      const min = Math.min(...dte) - g;   // opzione con la scadenza più vicina
+      return '→ ' + data + ' · ' + (min >= 0 ? min + ' DTE' : 'scaduta');
+    }
+    return '';
+  }
+
   function voce(s) {
     const riga = document.createElement('div');
     riga.className = 'wi-voce';
@@ -343,7 +389,9 @@
     nome.textContent = (s.preset && DIM[s.dim]) ? DIM[s.dim].etichetta : nomeScenario(eff(s));
     lab.append(chk, sw, nome);
     if (s.preset && DIM[s.dim]) {
-      riga.append(lab, regolatore(s, chk));
+      const reg = regolatore(s, chk);
+      riga.append(lab, reg);
+      if (reg._anteprima) riga.appendChild(reg._anteprima);   // a capo, sotto il regolatore
       return riga;
     }
     const mod = document.createElement('button');
@@ -390,7 +438,15 @@
     inp.setAttribute('aria-label', d.etichetta);
     if (d.min !== undefined) inp.min = String(d.min);
     const passo = () => (s.dim === 'prezzo' && eff(s).unitaPrezzo === 'pt') ? d.passoPunti : d.passo;
-    const mostra = () => { inp.value = String(eff(s)[d.campo] || 0); inp.step = String(passo()); };
+    // Anteprima del valore che esce (gialla se la voce è accesa, grigia se spenta)
+    const prev = document.createElement('span');
+    prev.className = 'wi-anteprima';
+    const aggiornaPrev = v => {
+      prev.textContent = testoAnteprima(s.dim, v, eff(s).unitaPrezzo === 'pt' ? 'pt' : 'pct');
+      prev.classList.toggle('spenta', !chk.checked);
+    };
+    box._anteprima = prev;
+    const mostra = () => { inp.value = String(eff(s)[d.campo] || 0); inp.step = String(passo()); aggiornaPrev(eff(s)[d.campo] || 0); };
     const applica = v => {
       if (!isFinite(v)) return;
       if (d.min !== undefined) v = Math.max(d.min, v);
@@ -399,6 +455,7 @@
       accendi(s);                           // acceso sulla scheda attiva
       chk.checked = true;
       Object.assign(corrente().valori[s.id], { [d.campo]: v, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct' });
+      aggiornaPrev(v);
       aggiornaSenzaMenu();
     };
     inp.addEventListener('input', () => applica(parseFloat(inp.value)));
@@ -470,11 +527,23 @@
     el('wiPrezzo').value = v && v.dPrezzo ? v.dPrezzo : '';
     el('wiPrezzoUnita').value = v && v.unitaPrezzo === 'pt' ? 'pt' : 'pct';
     el('wiStile').value = s && TRATTI[s.stile] ? s.stile : stileLibero();
+    aggiornaAnteprimeDialogo();
     const ov = el('whatIfOverlay');
     ov.style.display = 'flex';
     ov.setAttribute('aria-hidden', 'false');
     el('wiGiorni').focus();
   }
+  // Anteprima sotto ogni campo della finestra, aggiornata mentre si digita
+  function aggiornaAnteprimeDialogo() {
+    const u = el('wiPrezzoUnita').value === 'pt' ? 'pt' : 'pct';
+    [['wiAntGiorni', 'tempo', 'wiGiorni'], ['wiAntStrike', 'vi', 'wiStrike'],
+     ['wiAntAtm', 'atm', 'wiAtm'], ['wiAntPrezzo', 'prezzo', 'wiPrezzo']].forEach(([idOut, dim, idIn]) => {
+      const o = el(idOut);
+      if (o) o.textContent = testoAnteprima(dim, el(idIn).value, u);
+    });
+  }
+  ['wiGiorni', 'wiStrike', 'wiAtm', 'wiPrezzo'].forEach(id => el(id).addEventListener('input', aggiornaAnteprimeDialogo));
+  el('wiPrezzoUnita').addEventListener('change', aggiornaAnteprimeDialogo);
   function chiudiDialogo() {
     const ov = el('whatIfOverlay');
     ov.style.display = 'none';

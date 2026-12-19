@@ -221,15 +221,19 @@
     <div class="wi-form">
       <label for="wiGiorni">Scostamento temporale</label>
       <span class="wi-campo"><input type="number" lang="en-US" id="wiGiorni" min="0" step="1" placeholder="0"> giorni</span>
+      <span class="wi-anteprima" id="wiAntGiorni"></span>
       <label for="wiStrike">Variazione VI strike</label>
       <span class="wi-campo"><input type="number" lang="en-US" id="wiStrike" step="0.5" placeholder="0"> punti</span>
+      <span class="wi-anteprima" id="wiAntStrike"></span>
       <span class="wi-nota">Prezzi delle opzioni: curva P&amp;L Now e greche</span>
       <label for="wiAtm">Variazione VI ATM</label>
       <span class="wi-campo"><input type="number" lang="en-US" id="wiAtm" step="0.5" placeholder="0"> punti</span>
+      <span class="wi-anteprima" id="wiAntAtm"></span>
       <span class="wi-nota">Distribuzione del sottostante: POP dello scenario</span>
       <label for="wiPrezzo">Movimento di prezzo</label>
       <span class="wi-campo"><input type="number" lang="en-US" id="wiPrezzo" step="0.1" placeholder="0">
         <select id="wiPrezzoUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select></span>
+      <span class="wi-anteprima" id="wiAntPrezzo"></span>
       <span class="wi-nota">Nuovo prezzo segnato sul grafico con il P&amp;L Now; POP calcolato da lì</span>
       <label for="wiStile">Stile linea</label>
       <select id="wiStile">
