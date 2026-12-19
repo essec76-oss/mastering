@@ -2430,6 +2430,18 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   margin-left: 6px;
 }
 #bodyOpzioni td[data-label="Vol%"] .sc-val { display: block; margin: 2px 0 0; text-align: center; }
+/* Barra parametri (Prezzo Spot, Vol ATM, Vol ATM back): il valore dello scenario sta
+   SOTTO la casella, fuori dalla riga, così la barra non si allarga e le date restano ferme */
+.sc-wrap { position: relative; display: inline-flex; }
+.sc-wrap .sc-val {
+  position: absolute; top: 100%; left: 0; right: 0;
+  margin: 1px 0 0; text-align: center; line-height: 12px; pointer-events: none;
+}
+/* Smartphone: le righe della barra sono più vicine, il valore resta sotto ma dentro la riga */
+@media (max-width: 800px) {
+  .sc-wrap { flex-direction: column; align-items: center; }
+  .sc-wrap .sc-val { position: static; margin-top: 2px; }
+}
 body.dati-scenario #bodyOpzioni td:has([data-field]),
 body.dati-scenario #bodyOpzioni td.pnl-riga,
 body.dati-scenario #footOpzioni td[data-tot] {

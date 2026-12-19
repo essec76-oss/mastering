@@ -248,7 +248,7 @@
 </div>
 <div class="price-bar">
   <span class="label">Prezzo Spot</span>
-  <input type="number" lang="en-US" id="prezzoSpot" value="" step="0.25">
+  <span class="sc-wrap"><input type="number" lang="en-US" id="prezzoSpot" value="" step="0.25"></span>
   <div class="param-group">
     <span class="label">Vol. storica %</span>
     <input type="number" lang="en-US" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica, inserita manualmente: la usa solo la curva POP del grafico (probabilità di finire sotto/sopra ogni prezzo). POP del riepilogo, curve e greche restano sulla Vol ATM.">
@@ -256,11 +256,11 @@
   <div class="vol-stack">
     <div class="param-group">
       <span class="label">Vol ATM %</span>
-      <input type="number" lang="en-US" id="volAtm" class="small" value="" step="0.1" title="Volatilità ATM per POP, bande ±1σ/±2σ del grafico, curve Now e distanza σ dei breakeven">
+      <span class="sc-wrap"><input type="number" lang="en-US" id="volAtm" class="small" value="" step="0.1" title="Volatilità ATM per POP, bande ±1σ/±2σ del grafico, curve Now e distanza σ dei breakeven"></span>
     </div>
     <div class="param-group" id="volAtmBackGroup" title="Volatilità ATM del Back, letta dalla piattaforma. Usata come fallback per le opzioni Back senza vol di riga e per le bande/riferimenti Back.">
       <span class="label">Vol ATM back %</span>
-      <input type="number" lang="en-US" id="volAtmBack" class="small" value="" step="0.1" min="0" placeholder="—">
+      <span class="sc-wrap"><input type="number" lang="en-US" id="volAtmBack" class="small" value="" step="0.1" min="0" placeholder="—"></span>
     </div>
   </div>
   <div class="param-group">

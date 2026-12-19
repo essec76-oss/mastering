@@ -122,10 +122,10 @@ function aggiornaAvvisoScenarioDati() {
 }
 
 // ============================================================
-// VALORI DELLO SCENARIO accanto alle caselle (S, Vol ATM, Vol% di riga)
+// VALORI DELLO SCENARIO sotto le caselle (S, Vol ATM front/back, Vol% di riga)
 // ============================================================
 // Le caselle restano col valore inserito a mano; con uno scenario attivo
-// compare a fianco, in giallo, il valore usato nei calcoli («→ 30.0»).
+// compare sotto, in giallo, il valore usato nei calcoli («→ 30.0»).
 function aggiornaIndicatoriScenario() {
   document.querySelectorAll('.sc-val').forEach(n => n.remove());
   const sd = (window.scenarioDatiAttivo && window.scenarioDatiAttivo()) || null;
