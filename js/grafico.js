@@ -278,7 +278,9 @@
   // Drift come la POP: risk-free per le azioni, zero per i futures.
   // Valore in percentuale (0–100), NaN se manca la vol storica o il tempo.
   function volStoricaGrafico() {
-    return parseFloat(el('volStorica') && el('volStorica').value) || 0;
+    const v = parseFloat(el('volStorica') && el('volStorica').value) || 0;
+    // Scenario con variazione della vol storica (punti assoluti): solo dentro conScenarioWhatIf
+    return (scenarioWhatIf && v > 0) ? Math.max(0.01, v + (scenarioWhatIf.dvStorica || 0)) : v;
   }
   function probSopraAt(scheda, K, partenza, rc) {
     const volPct = volStoricaGrafico();
@@ -796,7 +798,9 @@ let rotellaZoomAttiva = false;
   // prima scadenza opzioni attive (o 30 giorni se ci sono solo futures).
   function beSigmaDistance(v, spot) {
     if (v == null || !isFinite(v) || !(spot > 0)) return null;
-    const volPct = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    const volBase = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    // Dati con lo scenario: + variazione VI ATM, come la POP
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
     const vol = volPct / 100;
     if (!(vol > 0)) return null;
     let T = nearestOptionYears(schedaAttiva());
@@ -919,7 +923,9 @@ let rotellaZoomAttiva = false;
 
     // Scenario: dati da cui nascono BE e σ
     set('rgSpot', formatPrezzo(spot), 0);
-    const volPct = parseFloat(el('volAtm') && el('volAtm').value);
+    const volBaseR = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    // Con lo scenario: la Vol ATM usata (casella + variazione VI ATM)
+    const volPct = (scenarioWhatIf && volBaseR > 0) ? Math.max(0.01, volBaseR + (scenarioWhatIf.dvAtm || 0)) : volBaseR;
     set('rgVol', volPct > 0 ? volPct.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%' : '—', 0);
     const T = nearestOptionYears(scheda);
     let dteTxt = '— (σ su 30 giorni)';
@@ -1390,9 +1396,10 @@ let rotellaZoomAttiva = false;
             const s2 = window.spotScenarioDati ? window.spotScenarioDati(sc, spot) : spot;
             if (s2 > 0) sPrezzo = s2;
           }
-          // Curva POP dello scenario (vol storica: la VI non la tocca): cambia con lo
-          // scostamento temporale e con il movimento di prezzo (la S parte dal nuovo prezzo)
-          const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo);
+          // Curva POP dello scenario (vol storica: le VI non la toccano): cambia con lo
+          // scostamento temporale, con il movimento di prezzo (la S parte dal nuovo prezzo)
+          // e con la variazione della vol storica (voce «Volatilità storica»)
+          const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo || sc.dvStorica);
           // POP dello scenario: con tempo o VI cambiano anche i breakeven (es. calendar),
           // ricalcolati come nel riepilogo
           let besSc = breakevens;

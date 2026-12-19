@@ -420,7 +420,7 @@ select:focus {
 .wi-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 8px; font-size: 13px; }
 .wi-link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 4px; }
 .wi-sezione { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 8px 12px 4px; border-top: 1px solid var(--border); }
-.wi-voce { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 12px; }
+.wi-voce { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 2px 8px 2px 12px; }
 .wi-voce label { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-height: 32px; }
 .wi-voce input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 .wi-tratto { flex: none; color: var(--text); }
@@ -449,6 +449,13 @@ select:focus {
 .wi-form select { width: 160px; }
 .wi-form .wi-campo select { width: auto; }
 .wi-nota { grid-column: 2; font-size: 11px; color: var(--muted); margin-top: -4px; }
+/* Anteprima dei valori che escono dallo scenario: nel menu a capo sotto il regolatore,
+   nella finestra sotto il campo. Gialla se la voce è accesa, grigia se spenta. */
+.wi-anteprima { flex-basis: 100%; text-align: right; padding: 0 2px 4px 0; font-size: 12px; font-weight: 600;
+  color: var(--yellow); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wi-anteprima.spenta { color: var(--muted); }
+.wi-anteprima:empty { display: none; }
+.wi-form .wi-anteprima { grid-column: 2; text-align: left; padding: 0; margin-top: -4px; }
 /* Schermi stretti: il menu occupa tutta la riga dei comandi del grafico */
 @media (max-width: 900px) {
   .chart-controls.zoom-riga { position: relative; }
@@ -2416,4 +2423,35 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   .column .col-footer .label { font-size: calc(10px * var(--sp)) !important; letter-spacing: calc(1px * var(--sp)); }
   .column .col-footer .value { font-size: calc(15px * var(--sp)); }
   .column .col-footer.a-capo { flex-wrap: wrap; white-space: normal; }
+}
+
+/* ============================================================
+   SCENARIO — valori usati dallo scenario accanto alle caselle
+   e celle calcolate con lo scenario (sfondo giallo tenue)
+   ============================================================ */
+.sc-val {
+  color: var(--yellow);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 6px;
+}
+#bodyOpzioni td[data-label="Vol%"] .sc-val { display: block; margin: 2px 0 0; text-align: center; }
+/* Barra parametri (Prezzo Spot, Vol ATM, Vol ATM back): il valore dello scenario sta
+   SOTTO la casella, fuori dalla riga, così la barra non si allarga e le date restano ferme */
+.sc-wrap { position: relative; display: inline-flex; }
+.sc-wrap .sc-val {
+  position: absolute; top: 100%; left: 0; right: 0;
+  margin: 1px 0 0; text-align: center; line-height: 12px; pointer-events: none;
+}
+/* Smartphone: le righe della barra sono più vicine, il valore resta sotto ma dentro la riga */
+@media (max-width: 800px) {
+  .sc-wrap { flex-direction: column; align-items: center; }
+  .sc-wrap .sc-val { position: static; margin-top: 2px; }
+}
+body.dati-scenario #bodyOpzioni td:has([data-field]),
+body.dati-scenario #bodyOpzioni td.pnl-riga,
+body.dati-scenario #footOpzioni td[data-tot] {
+  background-color: rgba(241, 196, 15, 0.16);
+  box-shadow: inset 0 -2px 0 rgba(241, 196, 15, 0.55);
 }
