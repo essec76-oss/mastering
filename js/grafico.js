@@ -1035,8 +1035,13 @@ let rotellaZoomAttiva = false;
 
     const rcp = calcolaTutteLeColonne(prec);
     // Lo scenario vale solo per la scheda su cui è applicato: la precedente si
-    // calcola sempre con i suoi dati reali (niente tempo, VI o prezzo dello scenario)
-    const spotP = (typeof spotSenzaScenario === 'number' && spotSenzaScenario > 0) ? spotSenzaScenario : spot;
+    // calcola sempre con i suoi dati reali (niente tempo, VI o prezzo dello scenario).
+    // «vs <precedente>» = valori come appaiono sulla SUA scheda: al suo spot, con la sua
+    // data e le sue vol. Con lo spot della scheda attiva il P&L sarebbe un ibrido
+    // (prezzo di oggi, data e vol della precedente) che non compare da nessuna parte.
+    const spotAttivo = (typeof spotSenzaScenario === 'number' && spotSenzaScenario > 0) ? spotSenzaScenario : spot;
+    const spotPrec = parseFloat(prec.par && prec.par.spot);
+    const spotP = spotPrec > 0 ? spotPrec : spotAttivo;
     const senzaScenario = fn => (window.conScenarioWhatIf ? window.conScenarioWhatIf(null, fn) : fn());
     const pnlNowP = senzaScenario(() => conParametriScheda(prec, () => pnlCombinatoAt(prec, spotP, 'now', rcp)));
     const pnlScadP = senzaScenario(() => conParametriScheda(prec, () => pnlCombinatoAt(prec, spotP, 'expiry', rcp)));
@@ -1085,7 +1090,24 @@ let rotellaZoomAttiva = false;
       const n = parseFloat(popTxt.replace(/,/g, '').replace('%', '').trim());
       if (isFinite(n)) popC = n / 100;
     }
-    const popPrev = (typeof prec.popUltima === 'number') ? prec.popUltima : NaN;
+    let popPrev = (typeof prec.popUltima === 'number' && isFinite(prec.popUltima)) ? prec.popUltima : NaN;
+    if (!isFinite(popPrev)) {
+      // POP della precedente non ancora calcolata (si calcola quando la scheda è attiva,
+      // es. strategia appena riaperta): si calcola qui con i suoi dati e il suo spot
+      const inpBack = el('volAtmBack');
+      const vb = prec.volAtmBack;
+      const ripBack = (inpBack && vb !== undefined && vb !== null && vb !== '') ? valoreTemporaneo(inpBack, vb) : null;
+      try {
+        const p = senzaScenario(() => conParametriScheda(prec, () => {
+          const sc = scanRangeForBE(spotP);
+          const bes = findBreakevensRobust(prec, spotP, sc.minS, sc.maxS, rcp);
+          return calcolaPOP(prec, spotP, bes, rcp, sc.minS, sc.maxS);
+        }));
+        if (p && isFinite(p.total)) { popPrev = p.total; prec.popUltima = p.total; }
+      } finally {
+        if (ripBack) ripBack();
+      }
+    }
     const fmtPop = (v) => isFinite(v)
       ? (v * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
       : '—';

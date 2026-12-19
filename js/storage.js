@@ -671,6 +671,9 @@ function migraScheda(s) {
     pmcOverride: (s.pmcOverride && typeof s.pmcOverride === 'object') ? { ...s.pmcOverride } : {},
     // parametri di mercato della scheda (spot, vol, tassi, cash, date)
     par: (s.par && typeof s.par === 'object') ? { ...s.par } : null,
+    // POP calcolata l'ultima volta che la scheda era attiva: serve al confronto
+    // «vs <precedente>» della comparazione anche dopo aver riaperto la strategia
+    popUltima: (typeof s.popUltima === 'number' && isFinite(s.popUltima)) ? s.popUltima : null,
     // Front/Back
     basis: (s.basis !== undefined && s.basis !== null) ? s.basis : 0,
     volAtmBack: (s.volAtmBack !== undefined && s.volAtmBack !== null) ? s.volAtmBack : '',
