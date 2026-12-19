@@ -196,6 +196,9 @@
     let qtaAssolutaCorrente = 0;
     let pnlRealizzatoTot = 0;
     let feeTotAttive = 0;
+    // Quantità ancora aperte, riga per riga, col verso e il prezzo di carico di ciascuna
+    // (servono al P&L aperto quando nella stessa colonna ci sono righe LONG e SHORT)
+    const aperte = [];
 
     const righe = movimenti.map(m => ({
       tipo: 'vuota', qOriginale: m.quantita || 0, prezzo: m.prezzoPulito || 0,
@@ -242,6 +245,7 @@
 
         // Media ponderata sul prezzo sporco delle quantità ancora aperte
         sommaPulitaPesata += prezzoCaricoSporco * residuo;
+        aperte.push({ segno: segno, q: residuo, px: prezzoCaricoSporco });
 
         qtaAssolutaCorrente += residuo;
         qtaNetta += segno * residuo;
@@ -261,9 +265,16 @@
       ? sommaPulitaPesata / qtaAssolutaCorrente : 0);
 
     // P&L aperto sulle quantità non chiuse
+    // Ogni riga aperta con il suo verso: con LONG e SHORT insieme nella colonna il P&L è
+    // la somma dei due, non «posizione netta × prezzo medio». Se è compilato il PMC da
+    // piattaforma vale invece quello (la piattaforma lo dà sulla posizione netta).
     let pnlApertoTot = 0;
-    if (qtaAssolutaCorrente > 0 && spot > 0 && isFinite(mediaAperta)) {
-      pnlApertoTot = (spot - mediaAperta) * qtaAssolutaCorrente * segnoAperto * molt;
+    if (qtaAssolutaCorrente > 0 && spot > 0) {
+      if (usaPmc) {
+        if (isFinite(mediaAperta)) pnlApertoTot = (spot - mediaAperta) * qtaAssolutaCorrente * segnoAperto * molt;
+      } else {
+        aperte.forEach(r => { pnlApertoTot += (spot - r.px) * r.q * r.segno * molt; });
+      }
     }
 
     righe.forEach(r => {
@@ -278,7 +289,8 @@
 
     return {
       righe, mediaPulita, pnlAperto: pnlApertoTot, pnlRealizzato: pnlRealizzatoTot,
-      pnlTotale, qtaNetta, qtaAssolutaCorrente, tipo, feeTotali: feeTotAttive
+      pnlTotale, qtaNetta, qtaAssolutaCorrente, tipo, feeTotali: feeTotAttive,
+      aperte: usaPmc ? null : aperte
     };
   }
 
