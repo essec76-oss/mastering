@@ -798,7 +798,9 @@ let rotellaZoomAttiva = false;
   // prima scadenza opzioni attive (o 30 giorni se ci sono solo futures).
   function beSigmaDistance(v, spot) {
     if (v == null || !isFinite(v) || !(spot > 0)) return null;
-    const volPct = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    const volBase = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    // Dati con lo scenario: + variazione VI ATM, come la POP
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
     const vol = volPct / 100;
     if (!(vol > 0)) return null;
     let T = nearestOptionYears(schedaAttiva());
@@ -921,7 +923,9 @@ let rotellaZoomAttiva = false;
 
     // Scenario: dati da cui nascono BE e σ
     set('rgSpot', formatPrezzo(spot), 0);
-    const volPct = parseFloat(el('volAtm') && el('volAtm').value);
+    const volBaseR = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    // Con lo scenario: la Vol ATM usata (casella + variazione VI ATM)
+    const volPct = (scenarioWhatIf && volBaseR > 0) ? Math.max(0.01, volBaseR + (scenarioWhatIf.dvAtm || 0)) : volBaseR;
     set('rgVol', volPct > 0 ? volPct.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%' : '—', 0);
     const T = nearestOptionYears(scheda);
     let dteTxt = '— (σ su 30 giorni)';

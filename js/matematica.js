@@ -325,7 +325,9 @@
 
   // Bande ±1σ/±2σ attorno allo spot Front: Vol ATM Front e orizzonte T del POP
   function sigmaBandsAt(spot, rc) {
-    const volPct = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    const volBase = parseFloat(el('volAtm') && el('volAtm').value) || 0;
+    // Dati con lo scenario: + variazione VI ATM, come la POP (fuori dallo scenario resta la casella)
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
     const vol = volPct / 100;
     let T = nearestOptionYears();
     if (T === null) {
