@@ -230,6 +230,10 @@
       <span class="wi-campo"><input type="number" lang="en-US" id="wiAtm" step="0.5" placeholder="0"> punti</span>
       <span class="wi-anteprima" id="wiAntAtm"></span>
       <span class="wi-nota">Distribuzione del sottostante: POP dello scenario</span>
+      <label for="wiStorica">Variazione vol storica</label>
+      <span class="wi-campo"><input type="number" lang="en-US" id="wiStorica" step="0.5" placeholder="0"> punti</span>
+      <span class="wi-anteprima" id="wiAntStorica"></span>
+      <span class="wi-nota">Curva POP del grafico (Vol. storica)</span>
       <label for="wiPrezzo">Movimento di prezzo</label>
       <span class="wi-campo"><input type="number" lang="en-US" id="wiPrezzo" step="0.1" placeholder="0">
         <select id="wiPrezzoUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select></span>
@@ -255,7 +259,7 @@
   <span class="sc-wrap"><input type="number" lang="en-US" id="prezzoSpot" value="" step="0.25"></span>
   <div class="param-group">
     <span class="label">Vol. storica %</span>
-    <input type="number" lang="en-US" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica, inserita manualmente: la usa solo la curva POP del grafico (probabilità di finire sotto/sopra ogni prezzo). POP del riepilogo, curve e greche restano sulla Vol ATM.">
+    <span class="sc-wrap"><input type="number" lang="en-US" id="volStorica" class="small" value="" step="0.1" placeholder="—" title="Volatilità storica, inserita manualmente: la usa solo la curva POP del grafico (probabilità di finire sotto/sopra ogni prezzo). POP del riepilogo, curve e greche restano sulla Vol ATM."></span>
   </div>
   <div class="vol-stack">
     <div class="param-group">

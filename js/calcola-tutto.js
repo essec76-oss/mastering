@@ -130,7 +130,8 @@ function aggiornaIndicatoriScenario() {
   document.querySelectorAll('.sc-val').forEach(n => n.remove());
   const sd = (window.scenarioDatiAttivo && window.scenarioDatiAttivo()) || null;
   if (!sd) return;
-  const fmt1 = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // Vol con i decimali inseriti (fino a 3, es. 15.938 → 25.938)
+  const fmt1 = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
   const aggiungi = (inp, testo, title) => {
     if (!inp) return;
     const s = document.createElement('span');
@@ -155,6 +156,13 @@ function aggiornaIndicatoriScenario() {
       const v = parseFloat(inp && inp.value) || 0;
       if (v > 0) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvAtm)), 'Vol ATM usata dallo scenario (' + (sd.dvAtm > 0 ? '+' : '') + sd.dvAtm + ' punti). La casella resta il tuo valore.');
     });
+  }
+
+  // Vol storica (variazione vol storica, punti assoluti): la usa la curva POP del grafico
+  if (sd.dvStorica) {
+    const inp = el('volStorica');
+    const v = parseFloat(inp && inp.value) || 0;
+    if (v > 0) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvStorica)), 'Vol storica usata dallo scenario (' + (sd.dvStorica > 0 ? '+' : '') + sd.dvStorica + ' punti) per la curva POP del grafico. La casella resta il tuo valore.');
   }
 
   // Vol% di riga (variazione VI strike, punti assoluti); riga senza vol → Vol ATM del lato

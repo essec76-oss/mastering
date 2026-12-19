@@ -193,7 +193,7 @@ const el = id => document.getElementById(id);
 
 // Scenario what-if in corso di calcolo (null = nessuno). Lo imposta solo
 // conScenarioWhatIf (what-if.js) mentre disegna le curve dello scenario:
-// { giorni, dvStrike, dvAtm } — giorni in avanti, variazioni di vol in punti assoluti.
+// { giorni, dvStrike, dvAtm, dvStorica } — giorni in avanti, variazioni di vol in punti assoluti.
 let scenarioWhatIf = null;
 // Spot senza scenario, valorizzato solo mentre i dati sono calcolati con uno scenario
 // di prezzo (conDatiScenario in what-if.js): serve al premio di carico delle opzioni

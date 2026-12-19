@@ -3,13 +3,14 @@
 // - scostamento temporale: la data di analisi avanza di N giorni (P&L Now, greche, POP);
 // - variazione VI (strike): + punti assoluti alla vol di ogni riga (P&L Now e greche);
 // - variazione VI ATM: + punti assoluti alla vol ATM (distribuzione → POP dello scenario);
+// - variazione vol storica: + punti assoluti alla «Vol. storica %» (curva POP del grafico);
 // - movimento di prezzo (% o punti): segna il nuovo prezzo sul grafico con il P&L Now
 //   in quel punto e calcola il POP partendo da lì (la curva P&L non dipende dallo spot).
 // Curve e segni dello scenario hanno lo stesso colore del P&L Now e delle greche originali
 // (che restano continue) e sono tratteggiati. Con più scenari accesi si disegna sempre
 // UNA sola curva con le variazioni sommate, la stessa usata per i dati del riepilogo.
 // I calcoli usano scenarioWhatIf (config.js), letto da anniAllaScadenza,
-// volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js), solo dentro
+// volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js) e da volStoricaGrafico (grafico.js), solo dentro
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
 // Lo scenario vale SOLO per la scheda su cui è applicato: ogni scheda (Matrice,
 // comparazioni) ha le sue voci accese con i loro valori; cambiando scheda lo
@@ -24,20 +25,23 @@
   // sono sempre tratteggiati e il tipo di tratteggio li distingue tra loro.
   const TRATTI = { tratteggio: '7,4', punto: '1.5,3.5', trattopunto: '9,3,1.5,3', lungo: '14,6', fitto: '3,3' };
 
-  // Le 4 voci fisse sotto «Scenario»: una per tipo, valore modificabile direttamente nel
+  // Le voci fisse sotto «Scenario»: una per tipo, valore modificabile direttamente nel
   // menu (− / + o digitando, anche negativo; il tempo da 0 in su), tratteggio fisso per tipo.
+  // Vol storica: + punti alla «Vol. storica %», muove solo la curva POP del grafico.
   const DIM = {
-    vi:     { etichetta: 'Volatilità implicita', campo: 'dvStrike', unita: 'punti', passo: 1 },
-    atm:    { etichetta: 'Volatilità ATM', campo: 'dvAtm', unita: 'punti', passo: 1 },
-    tempo:  { etichetta: 'Tempo', campo: 'giorni', unita: 'giorni', passo: 1, min: 0, intero: true },
-    prezzo: { etichetta: 'Prezzo', campo: 'dPrezzo', passo: 0.5, passoPunti: 5 } // unità: % o punti
+    vi:      { etichetta: 'Volatilità implicita', campo: 'dvStrike', unita: 'punti', passo: 1 },
+    atm:     { etichetta: 'Volatilità ATM', campo: 'dvAtm', unita: 'punti', passo: 1 },
+    storica: { etichetta: 'Volatilità storica', campo: 'dvStorica', unita: 'punti', passo: 1 },
+    tempo:   { etichetta: 'Tempo', campo: 'giorni', unita: 'giorni', passo: 1, min: 0, intero: true },
+    prezzo:  { etichetta: 'Prezzo', campo: 'dPrezzo', passo: 0.5, passoPunti: 5 } // unità: % o punti
   };
   function predefiniti() {
     const p = (id, dim, valori, stile) => Object.assign(
-      { id, dim, preset: true, giorni: 0, dvStrike: 0, dvAtm: 0, dPrezzo: 0, unitaPrezzo: 'pct', stile }, valori);
+      { id, dim, preset: true, giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, dPrezzo: 0, unitaPrezzo: 'pct', stile }, valori);
     return [
       p('p-vi', 'vi', { dvStrike: 10 }, 'tratteggio'),
       p('p-atm', 'atm', { dvAtm: 10 }, 'lungo'),
+      p('p-storica', 'storica', { dvStorica: 10 }, 'punto'),
       p('p-tempo', 'tempo', { giorni: 7 }, 'trattopunto'),
       p('p-prezzo', 'prezzo', { dPrezzo: 1 }, 'fitto')
     ];
@@ -47,7 +51,7 @@
   function normalizza(s) {
     return {
       id: s.id, preset: !!s.preset, dim: s.dim,
-      giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0,
+      giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0, dvStorica: s.dvStorica || 0,
       dPrezzo: s.dPrezzo || 0, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct',
       stile: TRATTI[s.stile] ? s.stile : null
     };
@@ -57,7 +61,7 @@
   try {
     const salvato = JSON.parse(localStorage.getItem(CHIAVE) || 'null');
     if (salvato && Array.isArray(salvato.lista)) {
-      // Le 4 voci fisse ci sono sempre, con i valori salvati; poi i personalizzati
+      // Le voci fisse ci sono sempre (le nuove con i valori predefiniti), con i valori salvati; poi i personalizzati
       const base = predefiniti().map(d => {
         const v = salvato.lista.find(s => s && s.id === d.id);
         return v ? Object.assign(normalizza(v), { preset: true, dim: d.dim, stile: d.stile }) : d;
@@ -106,7 +110,7 @@
     return c;
   }
   const copiaValori = s => ({
-    giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0,
+    giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0, dvStorica: s.dvStorica || 0,
     dPrezzo: s.dPrezzo || 0, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct'
   });
   // Voce con i valori della scheda attiva se lì è accesa, altrimenti quelli proposti dal menu
@@ -149,6 +153,7 @@
     if (s.preset && DIM[s.dim]) {
       if (s.dim === 'vi') return 'VI ' + conSegno(s.dvStrike || 0);
       if (s.dim === 'atm') return 'VI ATM ' + conSegno(s.dvAtm || 0);
+      if (s.dim === 'storica') return 'Vol storica ' + conSegno(s.dvStorica || 0);
       if (s.dim === 'tempo') return 'Tempo +' + (s.giorni || 0) + (s.giorni === 1 ? ' g' : ' gg');
       return 'Prezzo ' + conSegno(s.dPrezzo || 0) + (s.unitaPrezzo === 'pt' ? ' pt' : '%');
     }
@@ -156,6 +161,7 @@
     if (s.giorni > 0) parti.push('Tempo +' + s.giorni + (s.giorni === 1 ? ' g' : ' gg'));
     if (s.dvStrike) parti.push('VI ' + conSegno(s.dvStrike));
     if (s.dvAtm) parti.push('VI ATM ' + conSegno(s.dvAtm));
+    if (s.dvStorica) parti.push('Vol storica ' + conSegno(s.dvStorica));
     if (s.dPrezzo) parti.push('Prezzo ' + conSegno(s.dPrezzo) + (s.unitaPrezzo === 'pt' ? ' pt' : '%'));
     return parti.length ? parti.join(', ') : 'Nessuna variazione';
   }
@@ -166,11 +172,12 @@
   window.whatIfAttivi = function () {
     const acc = accesiScheda();
     if (!acc.length) return [];
-    const tot = { giorni: 0, dvStrike: 0, dvAtm: 0, pct: 0, pt: 0 };
+    const tot = { giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, pct: 0, pt: 0 };
     acc.forEach(s => {
       tot.giorni += s.giorni || 0;
       tot.dvStrike += s.dvStrike || 0;
       tot.dvAtm += s.dvAtm || 0;
+      tot.dvStorica += s.dvStorica || 0;
       if (s.dPrezzo) { if (s.unitaPrezzo === 'pt') tot.pt += s.dPrezzo; else tot.pct += s.dPrezzo; }
     });
     const conVar = acc.filter(haVariazione);
@@ -187,7 +194,7 @@
   window.conScenarioWhatIf = function (sc, fn) {
     const prima = scenarioWhatIf;
     // sc null: calcolo senza scenario (es. premio di carico delle opzioni senza premio)
-    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0 } : null;
+    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0, dvStorica: sc.dvStorica || 0 } : null;
     try { return fn(); } finally { scenarioWhatIf = prima; }
   };
 
@@ -213,7 +220,7 @@
 
   // Scenario acceso con almeno una variazione diversa da zero
   function haVariazione(s) {
-    return !!((s.giorni || 0) || (s.dvStrike || 0) || (s.dvAtm || 0) || (s.dPrezzo || 0));
+    return !!((s.giorni || 0) || (s.dvStrike || 0) || (s.dvAtm || 0) || (s.dvStorica || 0) || (s.dPrezzo || 0));
   }
 
   // DATI CON LO SCENARIO — gli scenari accesi con una variazione si sommano:
@@ -222,11 +229,12 @@
   window.scenarioDatiAttivo = function () {
     const acc = accesiScheda().filter(haVariazione);
     if (!acc.length) return null;
-    const sd = { giorni: 0, dvStrike: 0, dvAtm: 0, pct: 0, pt: 0, nomi: acc.map(nomeScenario) };
+    const sd = { giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, pct: 0, pt: 0, nomi: acc.map(nomeScenario) };
     acc.forEach(s => {
       sd.giorni += s.giorni || 0;
       sd.dvStrike += s.dvStrike || 0;
       sd.dvAtm += s.dvAtm || 0;
+      sd.dvStorica += s.dvStorica || 0;
       if (s.dPrezzo) { if (s.unitaPrezzo === 'pt') sd.pt += s.dPrezzo; else sd.pct += s.dPrezzo; }
     });
     return sd;
@@ -321,8 +329,9 @@
 
   // ANTEPRIMA nel menu e nella finestra: i valori che escono dalla variazione digitata,
   // calcolati sui dati reali della scheda attiva (le caselle a video non cambiano).
-  // dim: 'prezzo' (spot), 'atm' (Vol ATM front e back), 'vi' (vol delle opzioni), 'tempo' (data e DTE)
-  const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // dim: 'prezzo' (spot), 'atm' (Vol ATM front e back), 'storica' (Vol. storica),
+  // 'vi' (vol delle opzioni), 'tempo' (data e DTE). Vol con i decimali inseriti (fino a 3).
+  const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
   function testoAnteprima(dim, valore, unita) {
     const v = parseFloat(valore);
     if (!isFinite(v) || v === 0) return '';
@@ -331,6 +340,10 @@
       const spot = num('prezzoSpot');
       const nuovo = unita === 'pt' ? spot + v : spot * (1 + v / 100);
       return (spot > 0 && nuovo > 0) ? '→ ' + formatPrezzo(nuovo) : '';
+    }
+    if (dim === 'storica') {
+      const s = num('volStorica');
+      return s > 0 ? '→ ' + fmt1(Math.max(0.01, s + v)) : '';
     }
     if (dim === 'atm') {
       const parti = [];
@@ -524,6 +537,7 @@
     el('wiGiorni').value = v && v.giorni ? v.giorni : '';
     el('wiStrike').value = v && v.dvStrike ? v.dvStrike : '';
     el('wiAtm').value = v && v.dvAtm ? v.dvAtm : '';
+    el('wiStorica').value = v && v.dvStorica ? v.dvStorica : '';
     el('wiPrezzo').value = v && v.dPrezzo ? v.dPrezzo : '';
     el('wiPrezzoUnita').value = v && v.unitaPrezzo === 'pt' ? 'pt' : 'pct';
     el('wiStile').value = s && TRATTI[s.stile] ? s.stile : stileLibero();
@@ -536,13 +550,13 @@
   // Anteprima sotto ogni campo della finestra, aggiornata mentre si digita
   function aggiornaAnteprimeDialogo() {
     const u = el('wiPrezzoUnita').value === 'pt' ? 'pt' : 'pct';
-    [['wiAntGiorni', 'tempo', 'wiGiorni'], ['wiAntStrike', 'vi', 'wiStrike'],
-     ['wiAntAtm', 'atm', 'wiAtm'], ['wiAntPrezzo', 'prezzo', 'wiPrezzo']].forEach(([idOut, dim, idIn]) => {
+    [['wiAntGiorni', 'tempo', 'wiGiorni'], ['wiAntStrike', 'vi', 'wiStrike'], ['wiAntAtm', 'atm', 'wiAtm'],
+     ['wiAntStorica', 'storica', 'wiStorica'], ['wiAntPrezzo', 'prezzo', 'wiPrezzo']].forEach(([idOut, dim, idIn]) => {
       const o = el(idOut);
       if (o) o.textContent = testoAnteprima(dim, el(idIn).value, u);
     });
   }
-  ['wiGiorni', 'wiStrike', 'wiAtm', 'wiPrezzo'].forEach(id => el(id).addEventListener('input', aggiornaAnteprimeDialogo));
+  ['wiGiorni', 'wiStrike', 'wiAtm', 'wiStorica', 'wiPrezzo'].forEach(id => el(id).addEventListener('input', aggiornaAnteprimeDialogo));
   el('wiPrezzoUnita').addEventListener('change', aggiornaAnteprimeDialogo);
   function chiudiDialogo() {
     const ov = el('whatIfOverlay');
@@ -556,6 +570,7 @@
       giorni: Math.max(0, Math.round(num('wiGiorni'))),
       dvStrike: num('wiStrike'),
       dvAtm: num('wiAtm'),
+      dvStorica: num('wiStorica'),
       dPrezzo: num('wiPrezzo'),
       unitaPrezzo: el('wiPrezzoUnita').value === 'pt' ? 'pt' : 'pct',
       stile: el('wiStile').value
