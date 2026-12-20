@@ -164,6 +164,10 @@
       if (!e || v === undefined || v === null || v === '') return;
       ripristini.push(valoreTemporaneo(e, v)); // la casella a video non cambia
     });
+    // Vol ATM back della scheda (salvata a livello scheda, non in par): anche vuota,
+    // così la «Precedente» senza Vol ATM back non prende quella della scheda aperta
+    const eVolBack = el('volAtmBack');
+    if (eVolBack) ripristini.push(valoreTemporaneo(eVolBack, scheda.volAtmBack));
     // spotSenzaScenario riguarda solo la scheda attiva: qui non deve valere
     const spotSSPrima = spotSenzaScenario;
     spotSenzaScenario = null;
