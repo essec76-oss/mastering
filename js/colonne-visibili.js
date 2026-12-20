@@ -14,26 +14,23 @@
 // - La scelta è salvata nella scheda (scheda.colonneVisibili); le comparazioni
 //   la ereditano dalla scheda di partenza.
 (function () {
-  const ORDINE = [
-    { col: 'NES', nome: 'Front' },
-    { col: 'front_2', nome: 'Front 2' },
-    { col: 'MES', nome: 'Back' },
-    { col: 'back_2', nome: 'Back 2' }
-  ];
-  const nomeDi = c => (c === 'NES' && stato.modalita === 'azioni')
-    ? 'Azioni' : (ORDINE.find(o => o.col === c) || {}).nome || c;
+  // Nome mostrato di ogni colonna (le chiavi interne sono in futures.js)
+  const NOME = {
+    front: 'Front', front_2: 'Front 2', back: 'Back', back_2: 'Back 2',
+    azioni: 'Azioni', commodities_front: 'Front', commodities_back: 'Back'
+  };
+  const SLOT_PAGINA = ['front', 'front_2', 'back', 'back_2'];
+  const nomeDi = c => NOME[c] || c;
 
+  // Colonne della modalità attiva (nessun asset scelto: nessuna)
   function disponibili() {
-    if (stato.modalita === 'futures-indici') return ['NES', 'front_2', 'MES', 'back_2'];
-    if (stato.modalita === 'futures-commodities') return ['NES', 'MES'];
-    if (stato.modalita === 'azioni') return ['NES'];
-    return [];
+    return stato.modalita ? colonneModalita(stato.modalita).slice() : [];
   }
 
   function righe(s, col) { return (s && Array.isArray(s[col])) ? s[col].length : 0; }
 
-  const SECONDA = { NES: 'front_2', MES: 'back_2' };   // colonna «2» di ciascuna
-  const PRIMA = { front_2: 'NES', back_2: 'MES' };     // prerequisito di ciascuna «2»
+  const SECONDA = { front: 'front_2', back: 'back_2' };   // colonna «2» di ciascuna
+  const PRIMA = { front_2: 'front', back_2: 'back' };     // prerequisito di ciascuna «2»
 
   // La colonna «2» è visibile (righe oppure accesa e disponibile)?
   function secondaVisibile(s, col2) {
@@ -44,7 +41,7 @@
   // Motivo del blocco (stringa) oppure null se la colonna si può nascondere
   function motivoBlocco(s, col) {
     if (righe(s, col) > 0) return nomeDi(col) + ' ha posizioni: porta il P&L in cash e cancella le righe per nasconderla';
-    if (col === 'MES' && (s.opzioni || []).some(o => o && o.lato === 'BACK')) {
+    if ((col === 'back' || col === 'commodities_back') && (s.opzioni || []).some(o => o && o.lato === 'BACK')) {
       return 'Back serve alle opzioni Back (basis)';
     }
     if (SECONDA[col] && secondaVisibile(s, SECONDA[col])) {
@@ -64,13 +61,13 @@
   // Valore iniziale per strategie senza scelta salvata:
   // Front e Back accesi, Front 2 e Back 2 solo se usati
   function predefinito(s, col) {
-    if (col === 'NES' || col === 'MES') return true;
+    if (col !== 'front_2' && col !== 'back_2') return true;
     return righe(s, col) > 0 || (s['tipo' + col] && s['tipo' + col] !== '-');
   }
 
   function mappa(s) {
     if (!s.colonneVisibili || typeof s.colonneVisibili !== 'object') s.colonneVisibili = {};
-    ORDINE.forEach(({ col }) => {
+    colonneModalita(stato.modalita).forEach(col => {
       if (typeof s.colonneVisibili[col] !== 'boolean') s.colonneVisibili[col] = predefinito(s, col);
     });
     return s.colonneVisibili;
@@ -92,12 +89,17 @@
     }
     const vis = mappa(s);
     let visibili = 0;
-    ORDINE.forEach(({ col }) => {
-      const bloccata = !!motivoBlocco(s, col);
-      // Una colonna bloccata resta accesa anche dopo, finché non la spegni tu
-      if (bloccata) vis[col] = true;
-      const mostra = bloccata || (disp.includes(col) && vis[col]);
-      const c = el('col' + col);
+    // Le colonne della pagina senza una colonna nella modalità attiva restano nascoste
+    SLOT_PAGINA.forEach(slot => {
+      const col = disp.find(k => colPag(k) === slot);
+      let mostra = false;
+      if (col) {
+        const bloccata = !!motivoBlocco(s, col);
+        // Una colonna bloccata resta accesa anche dopo, finché non la spegni tu
+        if (bloccata) vis[col] = true;
+        mostra = bloccata || !!vis[col];
+      }
+      const c = el('col' + slot);
       if (c) c.classList.toggle('col-nascosta', !mostra);
       if (mostra) visibili++;
     });
@@ -144,7 +146,7 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'colonne-voce' + (on ? ' on' : '') + (motivo ? ' bloccata' : '') + (nonApribile ? ' non-apribile' : '')
-        + ((col === 'MES' || col === 'back_2') ? ' voce-back' : '');
+        + (isBackCol(col) ? ' voce-back' : '');
       b.setAttribute('role', 'menuitemcheckbox');
       b.setAttribute('aria-checked', on ? 'true' : 'false');
       const icona = motivo ? '🔒' : (on ? '✓' : '');

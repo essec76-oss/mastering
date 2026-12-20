@@ -153,16 +153,17 @@ const COLORE_PRECEDENTE = '#fb923c'; // ambra
 // 'azioni' | 'futures-indici' | 'futures-commodities'
 const MODALITA_DEFAULT = 'azioni';
 
-// Una scheda = uno scenario completo (futures NES/MES + opzioni).
+// Una scheda = uno scenario completo (colonne futures + opzioni).
 // La scheda 0 è la "Matrice": non può essere rimossa.
-// Default = modalità Azioni (tipo X + strumentoOpzioni AZIONI).
+// Nasce con le colonne dei futures su indici (front, front_2, back, back_2): scegliendo
+// l'asset applicaModalita le porta sulle chiavi della modalità (azioni; commodities_front/back).
 function nuovaScheda(nome) {
   return {
     nome: nome || 'Matrice',
     // Struttura nuova: nessun ticker preimpostato ('-') e colonne futures chiuse
-    tipoNES: '-', tipoMES: '-',
-    colonneVisibili: { NES: false, front_2: false, MES: false, back_2: false },
-    NES: [], MES: [],
+    tipofront: '-', tipoback: '-',
+    colonneVisibili: { front: false, front_2: false, back: false, back_2: false },
+    front: [], back: [],
     // v30 — seconda Front (front_2) e seconda Back (back_2); tipo '-' = colonna non attiva
     tipofront_2: '-', tipoback_2: '-',
     front_2: [], back_2: [],

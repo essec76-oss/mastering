@@ -16,7 +16,7 @@ function calcolaTutto() {
   const scheda = schedaAttiva();
 
   // v26 — Modello transazionale: ricalcola gli stati (APERTA/CHIUSA)
-  // di NES e MES in base alla direzione rispetto alla posizione netta.
+  // delle colonne futures in base alla direzione rispetto alla posizione netta.
   // Il campo `stato` resta nel dato per compatibilità salvataggi, ma
   // non è più editabile dall'utente (niente pulsante sulla riga).
   if (typeof ricalcolaStatiSchedaAttiva === 'function') {
@@ -38,7 +38,7 @@ function calcolaTutto() {
   const inScenario = !!(window.scenarioDatiAttivo && window.scenarioDatiAttivo());
   const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
 
-  COLONNE_FUT.forEach(col => renderRigaTotale(col, rcD[col]));
+  colonneVista().forEach(col => renderRigaTotale(col, rcD[col]));
 
   // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
   // il totale P&L NOW delle opzioni vive solo nel footer della tabella.

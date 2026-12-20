@@ -2283,11 +2283,11 @@ body.modalita-locked #btnReset {
    MODALITÀ AZIONI: niente Front/Back
    Una sola colonna «Azioni» a tutta larghezza, opzioni senza lato.
    ============================================================ */
-body.modo-azioni #colMES,
+body.modo-azioni #colback,
 body.modo-azioni #colfront_2,
 body.modo-azioni #colback_2,
 body.modo-azioni #btnAddOpzioneBack,
-body.modo-azioni #roleNES,
+body.modo-azioni #rolefront,
 body.modo-azioni .options-card .th-lato,
 body.modo-azioni .options-card .td-lato { display: none !important; }
 body.modo-azioni .columns { grid-template-columns: 1fr; }

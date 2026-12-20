@@ -26,8 +26,8 @@ function raccogliDati() {
     cash: parseFloat(el('cash').value) || 0,
     dataAnalisiIniziale: el('dataAnalisiIniziale') ? (el('dataAnalisiIniziale').value || '') : '',
     dataAnalisi: el('dataAnalisi') ? (el('dataAnalisi').value || '') : '',
-    tipoNES: el('tipoNES').value,
-    tipoMES: el('tipoMES').value,
+    tipofront: el('tipofront').value,
+    tipoback: el('tipoback').value,
     attiva: stato.attiva,
     schede: stato.schede,
     // Appunti della strategia (pulsante «Note»)
@@ -67,7 +67,7 @@ function carica() {
 // `modalitaGlobale` non è presente nei salvataggi precedenti alla v28.
 function deduciModalita(schedaODati) {
   const s = schedaODati || {};
-  const t = s.tipoNES || s.tipoMES || '';
+  const t = tipoColonnaPrincipale(s);
   // Tutti i ticker del catalogo commodities (non solo ZW): COMMODITIES è in eventi.js,
   // già caricato quando si apre un salvataggio
   if (t === 'custom' || (typeof COMMODITIES !== 'undefined' && COMMODITIES[t])) return 'futures-commodities';
@@ -110,12 +110,13 @@ function applicaDati(dati) {
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
     if (Array.isArray(dati.schede) && dati.schede.length) {
       stato.schede = dati.schede.map(migraScheda);
-    } else if (Array.isArray(dati.NES) || Array.isArray(dati.MES) || Array.isArray(dati.opzioni)) {
+    } else if (Array.isArray(dati.NES) || Array.isArray(dati.MES) || Array.isArray(dati.front) || Array.isArray(dati.back) || Array.isArray(dati.opzioni)) {
+      // Salvataggio senza elenco di schede (formato molto vecchio): una sola Matrice
       stato.schede = [migraScheda({
         nome: 'Matrice',
-        tipoNES: dati.tipoNES || 'NES',
-        tipoMES: dati.tipoMES || 'MES',
-        NES: dati.NES, MES: dati.MES,
+        tipofront: dati.tipofront || dati.tipoNES || 'NES',
+        tipoback: dati.tipoback || dati.tipoMES || 'MES',
+        front: dati.front || dati.NES, back: dati.back || dati.MES,
         opzioni: dati.opzioni,
         strumentoOpzioni: dati.strumentoOpzioni || 'MES'
       })];
@@ -244,7 +245,7 @@ function sparklineSvg(dati) {
   if (!dati || !Array.isArray(dati.schede) || !dati.schede.length) return '';
 
   const campi = ['prezzoSpot', 'riskFree', 'volAtm', 'divYield', 'dataAnalisi',
-                 'strumentoOpzioni', 'tipoNES', 'tipoMES', 'cash'];
+                 'strumentoOpzioni', 'tipofront', 'tipoback', 'cash'];
   const bk = {};
   campi.forEach(id => {
     const e = el(id);
@@ -280,8 +281,8 @@ function sparklineSvg(dati) {
     if (parNum('cash') !== null) { el('cash').value = parNum('cash'); stato.cash = parNum('cash'); }
     if (par.dataAnalisi && el('dataAnalisi')) el('dataAnalisi').value = par.dataAnalisi;
     if (el('strumentoOpzioni')) el('strumentoOpzioni').value = s0.strumentoOpzioni || 'MES';
-    if (el('tipoNES')) el('tipoNES').value = s0.tipoNES || 'NES';
-    if (el('tipoMES')) el('tipoMES').value = s0.tipoMES || 'MES';
+    if (el('tipofront')) el('tipofront').value = s0.tipofront || s0.tipoazioni || s0.tipocommodities_front || 'NES';
+    if (el('tipoback')) el('tipoback').value = s0.tipoback || s0.tipocommodities_back || s0.tipoazioni || 'MES';
 
     // Calcola il payoff a scadenza usando la stessa centratura del grafico
     // principale: si aggancia a breakeven e struttura (strike/medie) della
@@ -641,26 +642,54 @@ function migraChiusureColonna(s, col, rows) {
   });
 }
 
+// Salvataggi precedenti: le colonne Front e Back si chiamavano NES e MES (e tipoNES, tipoMES,
+// comprimiChiuseNES, chiusureNES, pmcOverride.NES, colonneVisibili.NES…). Restituisce una copia
+// della scheda con i nomi nuovi (front, back); i nomi nuovi già presenti non vengono toccati.
+function rinominaChiaviLegacy(s) {
+  const n = { ...s };
+  [['NES', 'front'], ['MES', 'back']].forEach(([vecchia, nuova]) => {
+    ['', 'tipo', 'comprimiChiuse', 'comprimiAperte', 'chiusure'].forEach(p => {
+      if (n[p + vecchia] !== undefined) {
+        if (n[p + nuova] === undefined) n[p + nuova] = n[p + vecchia];
+        delete n[p + vecchia];
+      }
+    });
+    ['colonneVisibili', 'pmcOverride'].forEach(mappa => {
+      if (n[mappa] && typeof n[mappa] === 'object' && n[mappa][vecchia] !== undefined) {
+        n[mappa] = { ...n[mappa] };
+        if (n[mappa][nuova] === undefined) n[mappa][nuova] = n[mappa][vecchia];
+        delete n[mappa][vecchia];
+      }
+    });
+  });
+  return n;
+}
+
+// Tipo di una colonna quando manca nel salvataggio: la Front è NES e la Back MES (come prima), le altre non attive
+function tipoColonnaPredefinito(col) {
+  return col === 'front' ? 'NES' : (col === 'back' ? 'MES' : '-');
+}
+
 function migraScheda(s) {
-  const NES = Array.isArray(s.NES) ? s.NES.map(migraMov) : [];
-  const MES = Array.isArray(s.MES) ? s.MES.map(migraMov) : [];
-  const front_2 = Array.isArray(s.front_2) ? s.front_2.map(migraMov) : [];
-  const back_2 = Array.isArray(s.back_2) ? s.back_2.map(migraMov) : [];
-  migraChiusureColonna(s, 'NES', NES);
-  migraChiusureColonna(s, 'MES', MES);
-  migraChiusureColonna(s, 'front_2', front_2);
-  migraChiusureColonna(s, 'back_2', back_2);
+  s = rinominaChiaviLegacy(s);
+  // Le colonne presenti sono quelle della modalità del salvataggio (front/back…, azioni,
+  // commodities_front/back); senza nessuna colonna (dati molto vecchi) valgono Front e Back.
+  // Le colonne si portano sulla modalità attiva in applicaModalita (portaSchedaInModalita).
+  let presenti = COLONNE_FUT.filter(c => Array.isArray(s[c]) || s['tipo' + c] !== undefined);
+  if (!presenti.length) presenti = ['front', 'back'];
+  const out = {};
+  presenti.forEach(c => {
+    const righe = Array.isArray(s[c]) ? s[c].map(migraMov) : [];
+    migraChiusureColonna(s, c, righe);
+    out[c] = righe;
+    out['tipo' + c] = s['tipo' + c] || tipoColonnaPredefinito(c);
+    // stato di compressione delle righe: deve sopravvivere al salvataggio
+    out['comprimiChiuse' + c] = !!s['comprimiChiuse' + c];
+    out['comprimiAperte' + c] = !!s['comprimiAperte' + c];
+  });
   return {
     nome: s.nome || 'Matrice',
-    tipoNES: s.tipoNES || 'NES',
-    tipoMES: s.tipoMES || 'MES',
-    NES: NES,
-    MES: MES,
-    // v30 — seconda Front e seconda Back (assenti nei salvataggi precedenti: tipo '-' = non attive)
-    tipofront_2: s.tipofront_2 || '-',
-    tipoback_2: s.tipoback_2 || '-',
-    front_2: front_2,
-    back_2: back_2,
+    ...out,
     opzioni: Array.isArray(s.opzioni) ? s.opzioni.map(migraOpz) : [],
     strumentoOpzioni: s.strumentoOpzioni || 'MES',
     // v29 — override commodities
@@ -678,16 +707,8 @@ function migraScheda(s) {
     basis: (s.basis !== undefined && s.basis !== null) ? s.basis : 0,
     volAtmBack: (s.volAtmBack !== undefined && s.volAtmBack !== null) ? s.volAtmBack : '',
     toggleBackView: s.toggleBackView !== false,
-    // stato di compressione delle righe e filtro "Solo aperte": devono sopravvivere al salvataggio
+    // filtro "Solo aperte": deve sopravvivere al salvataggio
     soloAperte: !!s.soloAperte,
-    comprimiChiuseNES: !!s.comprimiChiuseNES,
-    comprimiAperteNES: !!s.comprimiAperteNES,
-    comprimiChiuseMES: !!s.comprimiChiuseMES,
-    comprimiAperteMES: !!s.comprimiAperteMES,
-    comprimiChiusefront_2: !!s.comprimiChiusefront_2,
-    comprimiApertefront_2: !!s.comprimiApertefront_2,
-    comprimiChiuseback_2: !!s.comprimiChiuseback_2,
-    comprimiAperteback_2: !!s.comprimiAperteback_2,
     // colonne futures da mostrare (solo visualizzazione); assente = valori predefiniti
     colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null
   };
@@ -750,13 +771,12 @@ function reset(senzaConferma) {
   if (el('modalitaGlobale')) el('modalitaGlobale').value = '';
   stato.schede = [{
     nome: 'Matrice',
-    tipoNES: '-', tipoMES: '-',
-    NES: [], MES: [],
+    tipofront: '-', tipoback: '-',
+    front: [], back: [],
     tipofront_2: '-', tipoback_2: '-', front_2: [], back_2: [],
-    chiusureNES: [], chiusureMES: [], chiusurefront_2: [], chiusureback_2: [],
     opzioni: [],
     strumentoOpzioni: '-',
-    colonneVisibili: { NES: false, front_2: false, MES: false, back_2: false },
+    colonneVisibili: { front: false, front_2: false, back: false, back_2: false },
     tickerCommodity: '',
     moltiplicatoreCommodity: null,
     basis: 0,
@@ -808,8 +828,8 @@ function reset(senzaConferma) {
   if (el('nomeStrategia')) el('nomeStrategia').value = '';
   // Svuota esplicitamente i select globali: applicaModalita('') blocca l'UI
   // ma non ripulisce i valori precedenti.
-  if (el('tipoNES')) el('tipoNES').value = '';
-  if (el('tipoMES')) el('tipoMES').value = '';
+  if (el('tipofront')) el('tipofront').value = '';
+  if (el('tipoback')) el('tipoback').value = '';
   if (el('strumentoOpzioni')) el('strumentoOpzioni').value = '';
   renderListaSalvate('');
   renderTabs();
@@ -817,7 +837,7 @@ function reset(senzaConferma) {
   renderScheda();
   // Con modalità vuota applicaModalita('') non ridisegna nulla: svuota
   // esplicitamente tabelle futures, opzioni, riepilogo e grafico
-  COLONNE_FUT.forEach(c => renderMovimenti(c));
+  colonneVista().forEach(c => renderMovimenti(c));
   renderOpzioni();
   calcolaTutto();
   // Salva subito il foglio vuoto (senza asset): al riavvio resta su «Scegli asset»

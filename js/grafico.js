@@ -349,7 +349,7 @@
       // Indici: contratto di riferimento NES/MES/ES. Commodities: nessuna taglia
       // di riferimento, vale il moltiplicatore del ticker della scheda.
       const scheda = schedaAttiva();
-      molt = MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda.tipoNES] || 0;
+      molt = MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda['tipo' + chiaveDaPagina('front')]] || 0;
     }
     const sens = delta * molt;
     if (!isFinite(sens)) return null;
@@ -444,11 +444,11 @@ let rotellaZoomAttiva = false;
     if (!target) return pts.filter(p => isFinite(p) && p > 0);
     // FIX BASIS: i prezzi del Back sono in unità Back. Per ancorare il grafico
     // (ascissa in unità Front) vanno portati a livello Front sottraendo il basis.
-    const shiftMES = parseFloat(target.basis) || 0;
+    const shiftBack = parseFloat(target.basis) || 0;
     COLONNE_FUT.forEach(col => {
       const res = calcolaColonna(target, col);
       if (!colonnaNelMondo(res)) return;
-      const shift = isBackCol(col) ? shiftMES : 0;
+      const shift = isBackCol(col) ? shiftBack : 0;
       if (res && !isNaN(res.mediaPulita) && res.qtaNetta !== 0) pts.push(res.mediaPulita - shift);
       (target[col] || []).forEach((m, mi) => {
         if (m.attivo === false) return;
@@ -460,7 +460,7 @@ let rotellaZoomAttiva = false;
     (target.opzioni || []).forEach(o => {
       if (o.attivo === false) return;
       if (mondoOpzione(o) !== mondo) return;
-      const k = strikeInFront(o, shiftMES);
+      const k = strikeInFront(o, shiftBack);
       if (k > 0) pts.push(k);
     });
     return pts.filter(p => isFinite(p) && p > 0);
@@ -582,17 +582,17 @@ let rotellaZoomAttiva = false;
     const mondo = mondoAttivo();
     // FIX BASIS: i prezzi del Back sono in unità Back. Gli "eventi" del grafico
     // (ascissa in unità Front) vanno portati a livello Front sottraendo il basis.
-    const shiftMES = parseFloat(scheda.basis) || 0;
+    const shiftBack = parseFloat(scheda.basis) || 0;
     (scheda.opzioni || []).forEach(o => {
       if (o.attivo === false || o.stato === 'CHIUSA') return;
       if (mondoOpzione(o) !== mondo) return;
-      const k = strikeInFront(o, shiftMES);
+      const k = strikeInFront(o, shiftBack);
       if (k > 0) events.add(k);
     });
     COLONNE_FUT.forEach(col => {
       const res = rc[col];
       if (!colonnaNelMondo(res)) return;
-      const shift = isBackCol(col) ? shiftMES : 0;
+      const shift = isBackCol(col) ? shiftBack : 0;
       if (res && !isNaN(res.mediaPulita) && res.qtaNetta !== 0) events.add(res.mediaPulita - shift);
       (scheda[col] || []).forEach((m, mi) => {
         if (m.attivo === false) return;

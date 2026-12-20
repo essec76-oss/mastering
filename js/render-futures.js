@@ -3,9 +3,14 @@
 
   const TAGLIA_FUT = { NES: 0.01, MES: 0.1, ES: 1 };
 
+  // Etichetta del delta di una colonna senza ticker (Front → «NES», Back → «MES», le colonne 2 col loro nome)
+  const ETICHETTA_COLONNA = {
+    front: 'NES', azioni: 'NES', commodities_front: 'NES',
+    back: 'MES', commodities_back: 'MES', front_2: 'front_2', back_2: 'back_2'
+  };
   function _tipoLabelCol(tipo, col) {
     if (tipo === 'X') return 'AZIONI';
-    if (!tipo || tipo === '-') return col;
+    if (!tipo || tipo === '-') return ETICHETTA_COLONNA[col] || col;
     return tipo;
   }
 
@@ -59,20 +64,20 @@
   function basisScheda(scheda) {
     return parseFloat(scheda && scheda.basis) || 0;
   }
-  function inVistaFrontMES(scheda) {
+  function inVistaFrontBack(scheda) {
     return !!scheda && scheda.toggleBackView === false;
   }
-  function prezzoVistaMES(p, scheda) {
-    if (!(p > 0) || !inVistaFrontMES(scheda)) return p;
+  function prezzoVistaBack(p, scheda) {
+    if (!(p > 0) || !inVistaFrontBack(scheda)) return p;
     return Math.round((p - basisScheda(scheda)) * 10000) / 10000;
   }
 
   function renderRigaTotale(col, res) {
     const scheda = schedaAttiva();
-    const prezzoEl = el('csPrezzo' + col);
+    const prezzoEl = el('csPrezzo' + colPag(col));
     if (prezzoEl) {
       if (isBackCol(col)) {
-        const media = prezzoVistaMES(res.mediaPulita, scheda);
+        const media = prezzoVistaBack(res.mediaPulita, scheda);
         prezzoEl.textContent = isFinite(media) ? formatPrezzo(media) : '—';
       } else {
         prezzoEl.textContent = isNaN(res.mediaPulita) ? '—' : formatPrezzo(res.mediaPulita);
@@ -100,7 +105,7 @@
     }
 
     // 1. QUANTITÀ NETTA
-    const qnEl = el('qtaNetta' + col);
+    const qnEl = el('qtaNetta' + colPag(col));
     if (qnEl) {
       if (!res.qtaNetta) {
         qnEl.textContent = '—';
@@ -113,8 +118,8 @@
     }
 
     // 2. DELTA
-    const dEl = el('deltaAzCol' + col);
-    const dLabelEl = el('deltaLabel' + col);
+    const dEl = el('deltaAzCol' + colPag(col));
+    const dLabelEl = el('deltaLabel' + colPag(col));
     if (dEl) {
       const tipoLabel = _tipoLabelCol(res.tipo, col);
       if (res.tipo === 'X') {
@@ -156,21 +161,21 @@
 
     // 5. AGGIORNAMENTO HTML
     // P&L RLZD
-    const pnlEl = el('csPnl' + col);
+    const pnlEl = el('csPnl' + colPag(col));
     if (pnlEl) {
       pnlEl.textContent = formatEuro(pnlRealizzatoTot);
       pnlEl.className = 'value ' + (pnlRealizzatoTot === 0 ? 'yellow' : (pnlRealizzatoTot >= 0 ? 'green' : 'red'));
     }
 
     // P&L NON RLZD
-    const pnlNonRlzdEl = el('plNonRlzd' + col);
+    const pnlNonRlzdEl = el('plNonRlzd' + colPag(col));
     if (pnlNonRlzdEl) {
       pnlNonRlzdEl.textContent = formatEuro(pnlNonRealizzatoTot);
       pnlNonRlzdEl.className = 'value ' + (pnlNonRealizzatoTot === 0 ? 'yellow' : (pnlNonRealizzatoTot >= 0 ? 'green' : 'red'));
     }
 
     // P&L POSIZIONE (TOTALE: Realizzato + Non Realizzato)
-    const pnlPosEl = el('plPosizione' + col);
+    const pnlPosEl = el('plPosizione' + colPag(col));
     if (pnlPosEl) {
       const pnlPosizioneComplessivo = pnlRealizzatoTot + pnlNonRealizzatoTot;
       pnlPosEl.textContent = formatEuro(pnlPosizioneComplessivo);
@@ -178,7 +183,7 @@
     }
 
     // 6. FEE TOTALI della colonna (apertura + chiusura)
-    const feeTotEl = el('feeTot' + col);
+    const feeTotEl = el('feeTot' + colPag(col));
     if (feeTotEl) {
       const feeTot = res.feeTotali || 0;
       feeTotEl.textContent = feeTot === 0 ? '—' : formatEuro(feeTot);
@@ -193,7 +198,7 @@
   // stringono quanto basta (variabile CSS --sp, minimo 0.7); sotto quel minimo
   // (colonna molto stretta) vanno a capo. Su telefono hanno il loro layout.
   function adattaPiedeColonna(col) {
-    const corpo = el('body' + col);
+    const corpo = el('body' + colPag(col));
     const box = corpo && corpo.closest('.movimenti');
     const piede = box && box.querySelector('.col-footer');
     if (!piede || !piede.offsetParent) return;
@@ -214,7 +219,7 @@
   let _timerPiede = null;
   window.addEventListener('resize', () => {
     clearTimeout(_timerPiede);
-    _timerPiede = setTimeout(() => COLONNE_FUT.forEach(c => adattaPiedeColonna(c)), 120);
+    _timerPiede = setTimeout(() => colonneVista().forEach(c => adattaPiedeColonna(c)), 120);
   });
 
   // [RIMOSSA: _valoreRlzdRiga — il P&L realizzato ora è sulle singole righe
@@ -225,7 +230,7 @@
     const res = calcolaColonna(scheda, col);
     renderRigaTotale(col, res);
 
-    const tbody = el('body' + col);
+    const tbody = el('body' + colPag(col));
     // Con «Comprimi chiuse/aperte» alcune righe non sono a video: l'indice del
     // movimento è sulla riga (data-idx), non la sua posizione nella tabella
     tbody.querySelectorAll('tr[data-idx]').forEach(tr => {
@@ -262,9 +267,9 @@
     const backLocked = (isBackCol(col) && scheda.toggleBackView === false);
 
     const scheda0 = schedaAttiva();
-    const conv = (x) => isBackCol(col) ? prezzoVistaMES(x, scheda0) : x;
+    const conv = (x) => isBackCol(col) ? prezzoVistaBack(x, scheda0) : x;
 
-    const tbody = el('body' + col);
+    const tbody = el('body' + colPag(col));
     tbody.innerHTML = '';
 
     if (typeof syncFrontBackUI === 'function') syncFrontBackUI();
@@ -571,7 +576,7 @@
       // Prezzo medio (stesso della testata)
       const tdPrezzo = document.createElement('td');
       tdPrezzo.dataset.label = 'Prezzo';
-      const media = isBackCol(col) ? prezzoVistaMES(res.mediaPulita, scheda0) : res.mediaPulita;
+      const media = isBackCol(col) ? prezzoVistaBack(res.mediaPulita, scheda0) : res.mediaPulita;
       tdPrezzo.textContent = isFinite(media) ? formatPrezzo(media) : '—';
       tdPrezzo.title = 'Prezzo medio di carico (identico a quello in testata)';
       trSum.appendChild(tdPrezzo);
@@ -636,7 +641,7 @@
 // (scheda.pmcOverride[col], come faceva il campo «PMC piattaforma»); vuoto = calcolato.
 function modificaPmcTestata(col) {
   const scheda = schedaAttiva();
-  const strong = el('csPrezzo' + col);
+  const strong = el('csPrezzo' + colPag(col));
   if (!scheda || !strong) return;
   const contenitore = strong.parentElement;
   if (contenitore.querySelector('input')) return;            // già in modifica
@@ -689,7 +694,7 @@ document.addEventListener('click', e => {
   const sp = e.target.closest && e.target.closest('.cs-prezzo');
   if (!sp || e.target.tagName === 'INPUT') return;
   const strong = sp.querySelector('strong[id^="csPrezzo"]');
-  if (strong) modificaPmcTestata(strong.id.slice('csPrezzo'.length));
+  if (strong) modificaPmcTestata(chiaveDaPagina(strong.id.slice('csPrezzo'.length)));  // l'id porta la colonna della pagina
 });
 
 // Riga nuova di verso contrario alla posizione aperta: è uno scarico.
