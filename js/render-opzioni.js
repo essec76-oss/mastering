@@ -102,7 +102,19 @@
     }
 
     const dc = tr.querySelector('[data-field="debitcredit"]');
-    if (dc) dc.textContent = formatEuro(premioEffettivo(opz) * (opz.qta || 0) * moltOpz(opz));
+    if (dc) dc.textContent = formatDebCred(segnoDebCred(opz) * premioEffettivo(opz) * (opz.qta || 0) * moltOpz(opz));
+  }
+
+  // DEBITO/CREDITO con segno: SELL incassa il premio (credito, +),
+  // BUY lo paga (debito, −). Il totale è il netto: positivo = strategia a credito,
+  // negativo = strategia a debito.
+  function segnoDebCred(opz) {
+    return opz && opz.pos === 'SELL' ? 1 : -1;
+  }
+  function formatDebCred(v) {
+    if (!isFinite(v)) return '—';
+    if (Math.abs(v) < 0.005) return formatEuro(0);
+    return (v > 0 ? '+' : '') + formatEuro(v);
   }
 
   // POP indipendente della riga: probabilità che QUESTA opzione, da sola, chiuda
@@ -266,7 +278,7 @@
     }
     set('pnlScad', formatEuro(tot.pnlScad), tot.pnlScad >= 0 ? 'green' : 'red');
     set('pnlNow',  formatEuro(tot.pnlNow),  tot.pnlNow >= 0 ? 'green' : 'red');
-    set('debcred', formatEuro(tot.debcred));
+    set('debcred', formatDebCred(tot.debcred));
   }
 
   function renderOpzioni() {
@@ -638,7 +650,7 @@
       if (isFinite(ps)) totPnlScad += ps;
       const pn = calcolaPnlOpzione(opz);
       if (isFinite(pn)) totPnlNow += pn;
-      totDebCred += premioEffettivo(opz) * qta * moltOpz(opz);
+      totDebCred += segnoDebCred(opz) * premioEffettivo(opz) * qta * moltOpz(opz);
     });
 
     // v27 — i totali vivono SOLO nel footer della tabella opzioni (#footOpzioni).
