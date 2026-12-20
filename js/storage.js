@@ -256,6 +256,7 @@ function sparklineSvg(dati) {
   };
 
   let svg = '';
+  let ripStrumento = null;
   try {
     // Applica i dati della strategia salvata
     if (typeof dati.prezzoSpot === 'number') el('prezzoSpot').value = dati.prezzoSpot;
@@ -280,7 +281,11 @@ function sparklineSvg(dati) {
     if (parNum('divYield') !== null && el('divYield')) el('divYield').value = parNum('divYield');
     if (parNum('cash') !== null) { el('cash').value = parNum('cash'); stato.cash = parNum('cash'); }
     if (par.dataAnalisi && el('dataAnalisi')) el('dataAnalisi').value = par.dataAnalisi;
-    if (el('strumentoOpzioni')) el('strumentoOpzioni').value = s0.strumentoOpzioni || 'MES';
+    // Strumento della strategia salvata come valore temporaneo: con una strategia di un altro
+    // mondo aperta (es. futures) la casella non ha l'opzione «AZIONI» (e viceversa), quindi
+    // assegnare .value la lascerebbe vuota e il payoff uscirebbe piatto
+    ripStrumento = valoreTemporaneo(el('strumentoOpzioni'),
+      s0.strumentoOpzioni || (deduciModalita(s0) === 'azioni' ? 'AZIONI' : 'MES'));
     if (el('tipofront')) el('tipofront').value = s0.tipofront || s0.tipoazioni || s0.tipocommodities_front || 'NES';
     if (el('tipoback')) el('tipoback').value = s0.tipoback || s0.tipocommodities_back || s0.tipoazioni || 'MES';
 
@@ -348,6 +353,7 @@ function sparklineSvg(dati) {
     svg = '';
   } finally {
     // Ripristina SEMPRE il contesto della pagina corrente
+    if (ripStrumento) ripStrumento();
     campi.forEach(id => {
       const e = el(id);
       if (e) {
