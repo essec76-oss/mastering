@@ -88,6 +88,10 @@ function renderScheda() {
     if (typeof window.aggiornaEtichetteVisioni === 'function') window.aggiornaEtichetteVisioni();
   }
 
+  // Basis e Vol ATM back della scheda PRIMA del ricalcolo: altrimenti calcolaTutto
+  // usa i valori della scheda di prima finché non si tocca qualcosa
+  aggiornaHeaderBack(scheda);
+
   if (typeof applicaModalita === 'function') {
     applicaModalita(stato.modalita || '');
   } else {

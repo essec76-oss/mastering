@@ -63,6 +63,8 @@ if (el('divYield')) el('divYield').addEventListener('input', () => {
 // Vol storica: la usa solo la curva POP del grafico
 if (el('volStorica')) el('volStorica').addEventListener('input', () => {
   redrawChartFromView();
+  // Scenario «Volatilità storica»: il valore giallo sotto la casella segue la digitazione
+  if (typeof aggiornaIndicatoriScenario === 'function') aggiornaIndicatoriScenario();
 });
 if (el('cash')) el('cash').addEventListener('input', () => {
   stato.cash = parseFloat(el('cash').value) || 0;
