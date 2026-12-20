@@ -1,10 +1,93 @@
 // futures.js — calcolo colonna futures: prezzo medio e P&L
 // Parte di Mastering: l'ordine di caricamento è definito in index.html.
 
-  // Colonne futures: 1a Front = NES, 1a Back = MES, 2a Front = front_2, 2a Back = back_2.
-  // La Back (MES, back_2) è valutata a spot + basis; la Front a spot puro.
-  const COLONNE_FUT = ['NES', 'front_2', 'MES', 'back_2'];
-  function isBackCol(col) { return col === 'MES' || col === 'back_2'; }
+  // Colonne futures: ogni modalità ha le sue chiavi interne (scheda[chiave]).
+  //   Futures indici : front, front_2, back, back_2
+  //   Azioni         : azioni
+  //   Commodities    : commodities_front, commodities_back
+  // Ogni chiave porta le sue proprietà nella scheda: tipo<chiave>, comprimiChiuse<chiave>,
+  // comprimiAperte<chiave>, colonneVisibili[chiave], pmcOverride[chiave].
+  // (NES, MES, ES, X e i ticker delle commodities sono invece nomi di STRUMENTO, non di colonna.)
+  const COLONNE_MODALITA = {
+    'futures-indici': ['front', 'front_2', 'back', 'back_2'],
+    'azioni': ['azioni'],
+    'futures-commodities': ['commodities_front', 'commodities_back']
+  };
+  // Tutte le chiavi: i calcoli le scorrono tutte (una colonna senza righe vale zero), così una
+  // scheda di qualunque modalità si calcola anche quando la pagina è su un'altra (anteprime, target).
+  const COLONNE_FUT = ['front', 'front_2', 'back', 'back_2', 'azioni', 'commodities_front', 'commodities_back'];
+  // Colonna della pagina (suffisso degli id degli elementi) in cui si vede ogni chiave
+  const COLONNA_PAGINA = {
+    front: 'front', front_2: 'front_2', back: 'back', back_2: 'back_2',
+    azioni: 'front', commodities_front: 'front', commodities_back: 'back'
+  };
+  // Ruolo di ogni chiave: F = Front, F2 = seconda Front, B = Back, B2 = seconda Back
+  const RUOLO_COLONNA = {
+    front: 'F', azioni: 'F', commodities_front: 'F', front_2: 'F2',
+    back: 'B', commodities_back: 'B', back_2: 'B2'
+  };
+  function colPag(col) { return COLONNA_PAGINA[col] || col; }
+  function colonneModalita(mod) { return COLONNE_MODALITA[mod] || COLONNE_MODALITA['futures-indici']; }
+  // Chiavi delle colonne mostrate nella pagina (modalità attiva; senza asset scelto: quelle dei futures su indici)
+  function colonneVista() { return colonneModalita(stato.modalita); }
+  // Chiave interna della colonna della pagina `slot` ('front', 'front_2', 'back', 'back_2') nella modalità attiva
+  function chiaveDaPagina(slot, mod) {
+    const m = (mod === undefined) ? stato.modalita : mod;
+    return colonneModalita(m).find(c => colPag(c) === slot) || slot;
+  }
+  // La Back (back, back_2, commodities_back) è valutata a spot + basis; la Front a spot puro.
+  function isBackCol(col) { return col === 'back' || col === 'back_2' || col === 'commodities_back'; }
+
+  // Dove vanno le righe di ogni colonna quando una scheda passa a una modalità.
+  // Stesso ruolo → la colonna cambia solo nome (Front→Front, Back→Back); le colonne 2
+  // non hanno una colonna omonima fuori dai futures su indici: le loro righe si uniscono alla Front/Back.
+  const DESTINAZIONE_COLONNE = {
+    'futures-indici': { front: 'front', front_2: 'front_2', back: 'back', back_2: 'back_2',
+      azioni: 'front', commodities_front: 'front', commodities_back: 'back' },
+    'azioni': { front: 'azioni', front_2: 'azioni', back: 'azioni', back_2: 'azioni',
+      azioni: 'azioni', commodities_front: 'azioni', commodities_back: 'azioni' },
+    'futures-commodities': { front: 'commodities_front', front_2: 'commodities_front',
+      back: 'commodities_back', back_2: 'commodities_back',
+      azioni: 'commodities_front', commodities_front: 'commodities_front', commodities_back: 'commodities_back' }
+  };
+  const PREFISSI_COLONNA = ['tipo', 'comprimiChiuse', 'comprimiAperte'];
+  // Porta le colonne di una scheda sulle chiavi della modalità `mod` (righe, tipo, compressioni,
+  // visibilità, PMC) e crea quelle mancanti. Con più righe unite il PMC da piattaforma si azzera.
+  function portaSchedaInModalita(s, mod) {
+    const dest = DESTINAZIONE_COLONNE[mod];
+    if (!s || !dest) return;
+    ['front', 'azioni', 'commodities_front', 'front_2', 'back', 'commodities_back', 'back_2'].forEach(src => {
+      const d = dest[src];
+      if (!d || d === src) return;
+      const righe = Array.isArray(s[src]) ? s[src] : [];
+      if (!Array.isArray(s[d])) s[d] = [];
+      if (RUOLO_COLONNA[src] === RUOLO_COLONNA[d]) {
+        // Stesso ruolo: la colonna cambia solo nome e porta con sé le sue proprietà
+        s[d] = s[d].concat(righe);
+        PREFISSI_COLONNA.forEach(p => { if (s[p + src] !== undefined) s[p + d] = s[p + src]; });
+        if (s.colonneVisibili && typeof s.colonneVisibili[src] === 'boolean') s.colonneVisibili[d] = s.colonneVisibili[src];
+        if (s.pmcOverride && s.pmcOverride[src] !== undefined) s.pmcOverride[d] = s.pmcOverride[src];
+      } else if (righe.length) {
+        s[d] = s[d].concat(righe);
+        if (s.pmcOverride) delete s.pmcOverride[d];
+      }
+      delete s[src];
+      PREFISSI_COLONNA.forEach(p => { delete s[p + src]; });
+      if (s.colonneVisibili) delete s.colonneVisibili[src];
+      if (s.pmcOverride) delete s.pmcOverride[src];
+    });
+    colonneModalita(mod).forEach(c => {
+      if (!Array.isArray(s[c])) s[c] = [];
+      if (s['tipo' + c] === undefined) s['tipo' + c] = '-';
+    });
+  }
+  // Tipo (strumento) della prima colonna della scheda, qualunque sia la modalità o il formato
+  // di salvataggio (le chiavi NES/MES sono quelle dei salvataggi precedenti)
+  function tipoColonnaPrincipale(s) {
+    s = s || {};
+    return s.tipofront || s.tipoazioni || s.tipocommodities_front || s.tipoNES
+      || s.tipoback || s.tipocommodities_back || s.tipoMES || '';
+  }
   // Risultati di tutte le colonne futures di una scheda, indicizzati per chiave colonna
   function calcolaTutteLeColonne(scheda) {
     const rc = {};
@@ -182,7 +265,7 @@
 
     const molt = risolviMoltiplicatore(scheda, col);
     const spotFront = parseFloat(el('prezzoSpot').value) || 0;
-    // Back (MES, back_2): contango/backwardation → valuta al livello Front + basis
+    // Back (back, back_2, commodities_back): contango/backwardation → valuta al livello Front + basis
     // così il P&L del Back non è distorto dallo spot di Front puro.
     const basis = isBackCol(col) ? (parseFloat(scheda.basis) || 0) : 0;
     const spot = isBackCol(col) ? (spotFront + basis) : spotFront;

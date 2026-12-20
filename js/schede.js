@@ -91,10 +91,10 @@ function renderScheda() {
   if (typeof applicaModalita === 'function') {
     applicaModalita(stato.modalita || '');
   } else {
-    el('tipoNES').value = scheda.tipoNES || 'NES';
-    el('tipoMES').value = scheda.tipoMES || 'MES';
+    el('tipofront').value = scheda['tipo' + chiaveDaPagina('front')] || 'NES';
+    el('tipoback').value = scheda['tipo' + chiaveDaPagina('back')] || 'MES';
     if (el('strumentoOpzioni')) el('strumentoOpzioni').value = scheda.strumentoOpzioni || 'MES';
-    COLONNE_FUT.forEach(c => renderMovimenti(c));
+    colonneVista().forEach(c => renderMovimenti(c));
     renderOpzioni();
     calcolaTutto();
   }

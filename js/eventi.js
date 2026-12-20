@@ -46,8 +46,7 @@ if (typeof MOLTIPLICATORI !== 'undefined') {
 // EVENTI BASE
 // ============================================================
 el('prezzoSpot').addEventListener('input', () => {
-  aggiornaCalcolati('NES'); aggiornaCalcolati('front_2');
-  aggiornaCalcolati('MES'); aggiornaCalcolati('back_2');
+  colonneVista().forEach(c => aggiornaCalcolati(c));
   calcolaTutto();
 });
 el('riskFree').addEventListener('input', () => {
@@ -190,13 +189,13 @@ function descriviCommodity(ticker) {
 
 function propagaTickerCommodity(ticker, sourceCol) {
   const scheda = schedaAttiva();
-  scheda.tipoNES = ticker;
-  scheda.tipoMES = ticker;
+  scheda.tipocommodities_front = ticker;
+  scheda.tipocommodities_back = ticker;
   scheda.strumentoOpzioni = ticker;
 
-  // Aggiorna visivamente i select
-  if (sourceCol !== 'NES' && el('tipoNES')) el('tipoNES').value = ticker;
-  if (sourceCol !== 'MES' && el('tipoMES')) el('tipoMES').value = ticker;
+  // Aggiorna visivamente i select (sourceCol = colonna della pagina che ha cambiato)
+  if (sourceCol !== 'front' && el('tipofront')) el('tipofront').value = ticker;
+  if (sourceCol !== 'back' && el('tipoback')) el('tipoback').value = ticker;
   if (sourceCol !== 'OPZ' && el('strumentoOpzioni')) el('strumentoOpzioni').value = ticker;
 
   const sub = el('subtitle');
@@ -214,21 +213,25 @@ function propagaTickerCommodity(ticker, sourceCol) {
   });
 });
 
-el('tipoNES').addEventListener('change', e => {
-  schedaAttiva().tipoNES = e.target.value;
+// Selettori strumento della Front e della Back: il valore va sulla colonna della modalità attiva
+// (front/back sui futures su indici, azioni, commodities_front/commodities_back)
+el('tipofront').addEventListener('change', e => {
+  schedaAttiva()['tipo' + chiaveDaPagina('front')] = e.target.value;
   if (stato.modalita === 'futures-commodities') {
-    propagaTickerCommodity(e.target.value, 'NES');
+    propagaTickerCommodity(e.target.value, 'front');
   }
-  renderMovimenti('NES'); renderMovimenti('front_2'); calcolaTutto();
+  colonneVista().filter(c => RUOLO_COLONNA[c] === 'F' || RUOLO_COLONNA[c] === 'F2').forEach(c => renderMovimenti(c));
+  calcolaTutto();
   completaRigheFuturesInAttesa();
 });
 
-el('tipoMES').addEventListener('change', e => {
-  schedaAttiva().tipoMES = e.target.value;
+el('tipoback').addEventListener('change', e => {
+  schedaAttiva()['tipo' + chiaveDaPagina('back')] = e.target.value;
   if (stato.modalita === 'futures-commodities') {
-    propagaTickerCommodity(e.target.value, 'MES');
+    propagaTickerCommodity(e.target.value, 'back');
   }
-  renderMovimenti('MES'); renderMovimenti('back_2'); calcolaTutto();
+  colonneVista().filter(c => RUOLO_COLONNA[c] === 'B' || RUOLO_COLONNA[c] === 'B2').forEach(c => renderMovimenti(c));
+  calcolaTutto();
   completaRigheFuturesInAttesa();
 });
 
@@ -275,10 +278,11 @@ function setUIBloccata(locked) {
 }
 
 // v30 — le colonne extra (front_2 / back_2) usano le stesse opzioni strumento delle
-// colonne base (NES per la Front, MES per la Back) e restano '-' se non attive.
+// colonne base (front per la Front, back per la Back) e restano '-' se non attive.
+// Esistono solo sui futures su indici.
 function sincronizzaColonneExtra(scheda) {
-  if (!scheda) return;
-  [['front_2', 'NES'], ['back_2', 'MES']].forEach(([col, base]) => {
+  if (!scheda || stato.modalita !== 'futures-indici') return;
+  [['front_2', 'front'], ['back_2', 'back']].forEach(([col, base]) => {
     const sel = el('tipo' + col);
     const selBase = el('tipo' + base);
     if (!sel || !selBase) return;
@@ -308,28 +312,29 @@ function applicaModalita(mod) {
   }
 
   setUIBloccata(false);
-  const selNES = el('tipoNES');
-  const selMES = el('tipoMES');
+  // Le colonne di ogni scheda passano sulle chiavi della modalità scelta
+  // (front/back, azioni, commodities_front/commodities_back)
+  stato.schede.forEach(s => portaSchedaInModalita(s, valore));
+  const selFront = el('tipofront');
+  const selBack = el('tipoback');
   const selOpz = el('strumentoOpzioni');
   const sub = el('subtitle');
   const scheda = schedaAttiva();
 
   if (stato.modalita === 'azioni') {
-    _riempiSelectTipo(selNES, [{ value: 'X', label: 'AZIONI' }], 'X');
-    _riempiSelectTipo(selMES, [{ value: 'X', label: 'AZIONI' }], 'X');
-    if (selNES) selNES.disabled = true;
-    if (selMES) selMES.disabled = true;
+    _riempiSelectTipo(selFront, [{ value: 'X', label: 'AZIONI' }], 'X');
+    _riempiSelectTipo(selBack, [{ value: 'X', label: 'AZIONI' }], 'X');
+    if (selFront) selFront.disabled = true;
+    if (selBack) selBack.disabled = true;
     if (selOpz) {
       selOpz.innerHTML = '<option value="AZIONI">AZIONI</option>';
       selOpz.value = 'AZIONI';
       selOpz.disabled = true;
     }
-    scheda.tipoNES = 'X';
-    scheda.tipoMES = 'X';
+    scheda.tipoazioni = 'X';
     scheda.strumentoOpzioni = 'AZIONI';
     stato.schede.forEach(s => {
-      s.tipoNES = 'X';
-      s.tipoMES = 'X';
+      s.tipoazioni = 'X';
       s.strumentoOpzioni = 'AZIONI';
     });
     if (sub) sub.textContent = 'Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)';
@@ -342,12 +347,12 @@ function applicaModalita(mod) {
       { value: 'ES', label: 'ES' }
     ];
     // Nessun ticker preimpostato: lo sceglie l'utente
-    const curNES = (scheda.tipoNES === 'X' || COMMODITIES[scheda.tipoNES]) ? '-' : (scheda.tipoNES || '-');
-    const curMES = (scheda.tipoMES === 'X' || COMMODITIES[scheda.tipoMES]) ? '-' : (scheda.tipoMES || '-');
-    _riempiSelectTipo(selNES, optsIndici, curNES);
-    _riempiSelectTipo(selMES, optsIndici, curMES);
-    if (selNES) selNES.disabled = false;
-    if (selMES) selMES.disabled = false;
+    const curFront = (scheda.tipofront === 'X' || COMMODITIES[scheda.tipofront]) ? '-' : (scheda.tipofront || '-');
+    const curBack = (scheda.tipoback === 'X' || COMMODITIES[scheda.tipoback]) ? '-' : (scheda.tipoback || '-');
+    _riempiSelectTipo(selFront, optsIndici, curFront);
+    _riempiSelectTipo(selBack, optsIndici, curBack);
+    if (selFront) selFront.disabled = false;
+    if (selBack) selBack.disabled = false;
     if (selOpz) {
       selOpz.innerHTML = '<option value="-">-</option><option value="MES">MES</option><option value="ES">ES</option>';
       // Se ci sono già opzioni ma manca lo strumento, usa il loro: non devono sparire
@@ -356,8 +361,8 @@ function applicaModalita(mod) {
       selOpz.value = validi.includes(scheda.strumentoOpzioni) ? scheda.strumentoOpzioni : (dalleOpzioni || '-');
       selOpz.disabled = false;
     }
-    scheda.tipoNES = selNES ? selNES.value : '-';
-    scheda.tipoMES = selMES ? selMES.value : '-';
+    scheda.tipofront = selFront ? selFront.value : '-';
+    scheda.tipoback = selBack ? selBack.value : '-';
     scheda.strumentoOpzioni = selOpz ? selOpz.value : '-';
     if (sub) sub.textContent = 'NES / MES / ES — Nano, Micro & E-mini futures ES500 — metodo prezzo medio (IBKR)';
 
@@ -367,26 +372,26 @@ function applicaModalita(mod) {
     })));
 
     // Nessun ticker preimpostato: vale quello già presente nella scheda, altrimenti '-'
-    const curTicker = [scheda.tipoNES, scheda.tipoMES, scheda.strumentoOpzioni]
+    const curTicker = [scheda.tipocommodities_front, scheda.tipocommodities_back, scheda.strumentoOpzioni]
       .concat((scheda.opzioni || []).map(o => o.strumento))
       .find(t => COMMODITIES[t]) || '-';
 
-    _riempiSelectTipo(selNES, optsComm, curTicker);
-    _riempiSelectTipo(selMES, optsComm, curTicker);
+    _riempiSelectTipo(selFront, optsComm, curTicker);
+    _riempiSelectTipo(selBack, optsComm, curTicker);
     _riempiSelectTipo(selOpz, optsComm, curTicker);
 
-    if (selNES) selNES.disabled = false;
-    if (selMES) selMES.disabled = false;
+    if (selFront) selFront.disabled = false;
+    if (selBack) selBack.disabled = false;
     if (selOpz) selOpz.disabled = false;
 
-    scheda.tipoNES = curTicker;
-    scheda.tipoMES = curTicker;
+    scheda.tipocommodities_front = curTicker;
+    scheda.tipocommodities_back = curTicker;
     scheda.strumentoOpzioni = curTicker;
 
     // Aggiorna tutte le schede per evitare mix
     stato.schede.forEach(s => {
-      if (!COMMODITIES[s.tipoNES]) s.tipoNES = curTicker;
-      if (!COMMODITIES[s.tipoMES]) s.tipoMES = curTicker;
+      if (!COMMODITIES[s.tipocommodities_front]) s.tipocommodities_front = curTicker;
+      if (!COMMODITIES[s.tipocommodities_back]) s.tipocommodities_back = curTicker;
       if (!COMMODITIES[s.strumentoOpzioni]) s.strumentoOpzioni = curTicker;
     });
 
@@ -396,33 +401,21 @@ function applicaModalita(mod) {
   // Azioni: niente Front/Back — una sola colonna «Azioni» e opzioni normali
   const azioni = stato.modalita === 'azioni';
   document.body.classList.toggle('modo-azioni', azioni);
-  if (azioni) unisciColonneAzioni();
-  if (el('roleNES')) el('roleNES').textContent = azioni ? 'Azioni' : 'Front';
+  if (azioni) opzioniAzioniTutteFront();
+  if (el('rolefront')) el('rolefront').textContent = azioni ? 'Azioni' : 'Front';
   if (el('btnAddOpzione')) el('btnAddOpzione').textContent = azioni ? '+ Aggiungi opzione' : '+ Aggiungi opzione Front';
 
   sincronizzaColonneExtra(scheda);
-  COLONNE_FUT.forEach(c => renderMovimenti(c));
+  colonneVista().forEach(c => renderMovimenti(c));
   renderOpzioni();
   calcolaTutto();
 }
 
-// Modalità Azioni: porta in un'unica colonna (NES = «Azioni») le righe delle
-// altre tre colonne e rende Front tutte le opzioni, in ogni scheda.
-// Il PMC da piattaforma viene azzerato solo dove le righe sono state unite.
-function unisciColonneAzioni() {
+// Modalità Azioni: rende Front tutte le opzioni, in ogni scheda. Le righe delle colonne
+// futures sono già state unite nella colonna «azioni» da portaSchedaInModalita
+// (il PMC da piattaforma si azzera dove le righe sono state unite).
+function opzioniAzioniTutteFront() {
   stato.schede.forEach(s => {
-    if (!Array.isArray(s.NES)) s.NES = [];
-    let unite = false;
-    ['front_2', 'MES', 'back_2'].forEach(c => {
-      if (Array.isArray(s[c]) && s[c].length) {
-        s.NES = s.NES.concat(s[c]);
-        s[c] = [];
-        unite = true;
-      }
-    });
-    if (unite && s.pmcOverride && typeof s.pmcOverride === 'object') {
-      ['NES', 'front_2', 'MES', 'back_2'].forEach(c => delete s.pmcOverride[c]);
-    }
     (s.opzioni || []).forEach(o => { if (o && o.lato === 'BACK') o.lato = 'FRONT'; });
   });
 }
@@ -465,7 +458,7 @@ function syncFrontBackUI() {
   if (tfbBack) tfbBack.classList.toggle('active', onBack);
 
   // Blocca inserimento/modifica sul Back se toggle su Front
-  ['MES', 'back_2'].forEach(c => {
+  colonneVista().filter(isBackCol).forEach(c => {
     const btnAddBack = document.querySelector(`.btn-add-riga[data-col="${c}"]`);
     if (btnAddBack) {
       btnAddBack.disabled = !onBack;
@@ -473,7 +466,7 @@ function syncFrontBackUI() {
         ? 'Aggiungi movimento sul Back'
         : 'Imposta il toggle su Back per inserire posizioni sul Back';
     }
-    const colBack = el(c === 'MES' ? 'colMES' : 'colback_2');
+    const colBack = el('col' + colPag(c));
     if (colBack) colBack.classList.toggle('back-locked', !onBack);
   });
 
@@ -487,7 +480,7 @@ if (el('basisInput')) {
     if (!scheda) return;
     scheda.basis = e.target.value === '' ? 0 : (parseFloat(e.target.value) || 0);
     // Il basis entra nello spot del Back: cambia P&L, prezzi Front e grafico
-    renderMovimenti('MES'); renderMovimenti('back_2');
+    colonneVista().filter(isBackCol).forEach(c => renderMovimenti(c));
     calcolaTutto();
   });
 }
@@ -508,7 +501,7 @@ if (el('toggleFrontBack')) {
     if (!scheda) return;
     scheda.toggleBackView = !(scheda.toggleBackView !== false);
     syncFrontBackUI();
-    renderMovimenti('MES'); renderMovimenti('back_2');
+    colonneVista().filter(isBackCol).forEach(c => renderMovimenti(c));
     completaRigheFuturesInAttesa();
     autosalva(); // lo stato del toggle resta anche chiudendo la pagina
   });
@@ -532,10 +525,10 @@ if (el('soloAperteToggle')) {
 function syncCompressUI(col) {
   const scheda = schedaAttiva();
   if (!scheda) return;
-  const cols = col ? [col] : COLONNE_FUT;
+  const cols = col ? [col] : colonneVista();
   cols.forEach(c => {
-    const btnC = el('btnComprimiChiuse' + c);
-    const btnA = el('btnComprimiAperte' + c);
+    const btnC = el('btnComprimiChiuse' + colPag(c));
+    const btnA = el('btnComprimiAperte' + colPag(c));
     const chiuseOn = !!(scheda['comprimiChiuse' + c]);
     const aperteOn = !!(scheda['comprimiAperte' + c]);
     if (btnC) {
@@ -555,7 +548,7 @@ document.querySelectorAll('.compress-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const scheda = schedaAttiva();
     if (!scheda) return;
-    const col = btn.dataset.col;
+    const col = chiaveDaPagina(btn.dataset.col); // il pulsante porta la colonna della pagina
     const kind = btn.dataset.kind; // 'chiuse' | 'aperte'
     const key = (kind === 'chiuse' ? 'comprimiChiuse' : 'comprimiAperte') + col;
     scheda[key] = !scheda[key];

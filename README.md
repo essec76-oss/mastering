@@ -24,6 +24,21 @@ payoff combinato a scadenza e Now, breakeven, POP, bande sigma, greche di posizi
 11. `eventi.js` — binding degli eventi interfaccia
 12. `main.js` — avvio: valori di default e primo render
 
+## Chiavi interne delle colonne futures
+
+Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprimiChiuse<chiave>`,
+`comprimiAperte<chiave>`, `colonneVisibili[chiave]`, `pmcOverride[chiave]`):
+
+| Modalità | Chiavi |
+|---|---|
+| Futures su indici | `front`, `front_2`, `back`, `back_2` |
+| Azioni | `azioni` |
+| Commodities | `commodities_front`, `commodities_back` |
+
+`NES`, `MES`, `ES`, `X` e i ticker delle commodities sono nomi di **strumento**, non di colonna.
+Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
+della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
+
 ## Nota tecnica
 
 I moduli derivano dalla suddivisione del vecchio `js/app.js` lungo le sezioni originali del file.
