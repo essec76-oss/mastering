@@ -893,10 +893,23 @@
       var isNum = (t && t.tagName === 'INPUT' && t.type === 'number');
       if(!isNum) return;
       if(e.shiftKey){
-        e.preventDefault(); // con SHIFT: il valore cambia, la pagina non scrolla
-      }else{
-        // senza SHIFT: blocca l'handler che modifica il valore, lascia scorrere la pagina
+        // con SHIFT: il valore cambia di un passo, la pagina non scrolla
+        e.preventDefault();
         e.stopPropagation();
+        var d = e.deltaY || e.deltaX; // con SHIFT alcuni sistemi mandano la rotella in deltaX
+        if(!d) return;
+        try{
+          if(d < 0) t.stepUp(); else t.stepDown();
+        }catch(err){
+          return; // step="any" o valore non valido: nessuna modifica
+        }
+        t.dispatchEvent(new Event('input', {bubbles:true}));
+        t.dispatchEvent(new Event('change', {bubbles:true}));
+      }else{
+        // senza SHIFT: il browser cambia il valore solo se il campo ha il focus;
+        // lo si toglie così la rotella scorre la pagina e non tocca nessun valore
+        e.stopPropagation();
+        if(document.activeElement === t) t.blur();
       }
     }, {capture:true, passive:false});
     // Alcuni script usano l'evento 'wheel' come alias: copriamo anche 'mousewheel' (vecchi browser)
