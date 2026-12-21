@@ -890,6 +890,13 @@ let rotellaZoomAttiva = false;
     setBlock(beSupEl, beSupPtsEl, beSupPctEl, beSupSigEl, sup);
   }
 
+  // Movimento di prezzo con cui leggere il Gamma: la potenza di 10 più vicina al 2% dello
+  // spot, così vale per ogni sottostante (es. S&P 7700 → 100, oro 4300 → 100, mais 450 → 10,
+  // azione o petrolio 70 → 1, natural gas 3.16 → 0.10).
+  function passoLetturaGamma(spot) {
+    return Math.pow(10, Math.round(Math.log10(spot * 0.02)));
+  }
+
   // Riepilogo: riquadri «Greche allo spot», «Scenario a scadenza» e mappa dei BE
   function aggiornaRiquadriRiepilogo(scheda, rc, spot, bes) {
     const set = (id, txt, segno) => {
@@ -922,7 +929,10 @@ let rotellaZoomAttiva = false;
     const sens = deltaSensibilitaPerPunto(delta);
     set('rgDeltaL', sens ? sens.replace(/[()]/g, '') : '—', 0);
     set('rgGamma', conSegno(g.gamma, 4), g.gamma);
-    set('rgGammaL', conSegno(g.gamma * 100, 4) + ' delta ogni 100 pt', 0);
+    // Passo adatto al prezzo del sottostante; con passo 1 il numero è già nella colonna Valore
+    const passoG = passoLetturaGamma(spot);
+    set('rgGammaL', passoG === 1 ? 'delta per +1 pt'
+      : conSegno(g.gamma * passoG, 4) + ' delta ogni ' + passoG.toFixed(passoG < 0.01 ? 4 : (passoG < 1 ? 2 : 0)) + ' pt', 0);
     set('rgVega', conSegno(g.vega, 4), g.vega);
     set('rgVegaL', conSegno(g.vegaUsd, 2) + ' per +1 punto vol', 0);
     set('rgTheta', conSegno(g.theta, 4), g.theta);
