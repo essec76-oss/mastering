@@ -1623,6 +1623,18 @@ let rotellaZoomAttiva = false;
       svgContent += `<text x="${sx}" y="${padT - 8}" fill="#4f8cff" font-size="11" text-anchor="middle">Spot ${etichettaPrezzo(spot)}</text>`;
     }
 
+    // Comparazione: linea del prezzo (spot) della scheda precedente, in ambra come la sua curva.
+    // Compare solo se almeno una curva della precedente è accesa; l'etichetta sta dentro il
+    // grafico (non sopra) per non sovrapporsi a quella dello Spot corrente.
+    if (precedente && precedente.scheda && precedente.scheda.par && (vis.precedente.expiry || vis.precedente.now)) {
+      const spotPrec = parseFloat(precedente.scheda.par.spot);
+      if (isFinite(spotPrec) && spotPrec > 0 && spotPrec >= xMin && spotPrec <= xMax) {
+        const spx = xPix(spotPrec);
+        svgContent += `<line x1="${spx}" y1="${padT}" x2="${spx}" y2="${H - padB}" stroke="${precedente.colore}" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.9"/>`;
+        svgContent += `<text x="${spx + 3}" y="${padT + 12}" fill="${precedente.colore}" font-size="10" text-anchor="start">Spot prec. ${etichettaPrezzo(spotPrec)}</text>`;
+      }
+    }
+
     // Scenari con movimento di prezzo: linea sul nuovo prezzo (tratteggio dello scenario,
     // colore del P&L Now) e punto sulla P&L Now dello scenario con prezzo e valore.
     // Seguono il pulsante «Now (teorico)» come le curve degli scenari.
