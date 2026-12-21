@@ -231,8 +231,9 @@
       if (mondo !== 'FUT' || !tipoRif || !TAGLIA_FUT[tipo]) return 1;
       return TAGLIA_FUT[tipo] / TAGLIA_FUT[tipoRif];
     };
-    // vegaUsd / thetaUsd: vega e theta in valuta (× moltiplicatore di ogni opzione), per il riepilogo
-    const tot = { delta: 0, gamma: 0, vega: 0, theta: 0, vanna: 0, charm: 0, vegaUsd: 0, thetaUsd: 0 };
+    // vegaUsd / thetaUsd / gammaUsd: in valuta (× moltiplicatore di ogni opzione), per il
+    // riepilogo e per «Greche $» sul grafico
+    const tot = { delta: 0, gamma: 0, vega: 0, theta: 0, vanna: 0, charm: 0, vegaUsd: 0, thetaUsd: 0, gammaUsd: 0 };
 
     COLONNE_FUT.forEach(col => {
       const res = rc[col];
@@ -269,7 +270,7 @@
       const segno = opz.pos === 'SELL' ? -1 : 1;
       const sc = scala(opz.strumento || 'MES');
       if (isFinite(g.delta)) tot.delta += segno * qta * g.delta * sc;
-      if (isFinite(g.gamma)) tot.gamma += segno * qta * g.gamma;
+      if (isFinite(g.gamma)) { tot.gamma += segno * qta * g.gamma; tot.gammaUsd += segno * qta * g.gamma * moltOpz(opz); }
       if (isFinite(g.vega))  { tot.vega  += segno * qta * g.vega; tot.vegaUsd += segno * qta * g.vega * moltOpz(opz); }
       if (isFinite(theta))   { tot.theta += segno * qta * theta;  tot.thetaUsd += segno * qta * theta * moltOpz(opz); }
       if (isFinite(vanna))   tot.vanna += segno * qta * vanna * sc;
@@ -356,22 +357,42 @@
   // v28 — Sensibilità del P&L per punto (o frazione, vedi passoPunto) del sottostante.
   // Il delta è nell'unità del contratto di riferimento: il P&L per punto
   // è delta × moltiplicatore di quel contratto (mondo AZIONI: lotto da 100).
+  function moltiplicatoreDelta() {
+    if (mondoAttivo() === 'AZIONI') return 100;
+    // Indici: contratto di riferimento NES/MES/ES. Commodities: nessuna taglia
+    // di riferimento, vale il moltiplicatore del ticker della scheda.
+    const scheda = schedaAttiva();
+    return MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda['tipo' + chiaveDaPagina('front')]] || 0;
+  }
   function deltaSensibilitaPerPunto(delta, spot) {
-    let molt;
-    if (mondoAttivo() === 'AZIONI') {
-      molt = 100;
-    } else {
-      // Indici: contratto di riferimento NES/MES/ES. Commodities: nessuna taglia
-      // di riferimento, vale il moltiplicatore del ticker della scheda.
-      const scheda = schedaAttiva();
-      molt = MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda['tipo' + chiaveDaPagina('front')]] || 0;
-    }
     const passo = passoPunto(spot);
-    const sens = delta * molt * passo;
+    const sens = delta * moltiplicatoreDelta() * passo;
     if (!isFinite(sens)) return null;
     const sign = sens >= 0 ? '+' : '−';
     return `(${sign}${Math.abs(sens).toLocaleString('en-US',
       { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${testoPasso(passo)})`;
+  }
+
+  // «Greche $» sul grafico: il valore di una greca in dollari (v = greche totali a un prezzo).
+  // Delta: P&L per punto (o frazione, vedi passoPunto). Vega e theta: P&L per +1 punto di vol
+  // e per 1 giorno. Gamma, vanna e charm: di quanto cambia il Delta in $. '' se non si applica (POP).
+  function grecaInDollari(key, v, spot) {
+    const passo = passoPunto(spot);
+    const dollari = x => {
+      if (!isFinite(x)) return '—';
+      const dec = Math.abs(x) > 0 && Math.abs(x) < 0.1 ? 4 : 2; // importi piccoli leggibili
+      return (x >= 0 ? '+' : '−') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    };
+    const perPunto = moltiplicatoreDelta() * passo;
+    switch (key) {
+      case 'delta': return dollari(v.delta * perPunto) + ' ' + testoPasso(passo);
+      case 'gamma': return dollari(v.gammaUsd * passo * passo) + ' sul Delta $ ' + testoPasso(passo);
+      case 'vega':  return dollari(v.vegaUsd) + ' per +1 punto vol';
+      case 'theta': return dollari(v.thetaUsd) + ' al giorno';
+      case 'vanna': return dollari(v.vanna * perPunto) + ' sul Delta $ per +1 punto vol';
+      case 'charm': return dollari(v.charm * perPunto) + ' sul Delta $ in 1 giorno';
+      default: return '';
+    }
   }
 
   let chartView = {
@@ -1958,6 +1979,7 @@ let rotellaZoomAttiva = false;
     if (gh && gh.attive.length) {
       const iG = ptsCorrente.indexOf(nearestC);
       const vG = iG >= 0 ? gh.valori[iG] : null;
+      const dollariAccesi = !!(el('showGrecheDollari') && el('showGrecheDollari').checked);
       if (vG) {
         gh.attive.forEach(gr => {
           const v = vG[gr.key];
@@ -1967,16 +1989,15 @@ let rotellaZoomAttiva = false;
             ? `sopra ${x.toFixed(2)}% · sotto ${(100 - x).toFixed(2)}%`
             : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
           const txt = fmtG(v);
-          // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
-          const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v, chartView.lastSpot) : null;
-          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`,
-            extra: sens ? sens.replace(/[()]/g, '') : '' });
+          // «Greche $» acceso: sulla stessa riga anche il valore in dollari
+          const inDollari = valori => dollariAccesi ? grecaInDollari(gr.key, valori, chartView.lastSpot) : '';
+          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`, extra: inDollari(vG) });
           // Stessa greca negli scenari what-if accesi
           (chartGeom.scenari || []).forEach(sc => {
             const vs = sc.greche && sc.greche[iG] ? sc.greche[iG][gr.key] : NaN;
             if (!isFinite(vs)) return;
             righe.push({ tipo: 'greca', colore: gr.colore,
-              testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}` });
+              testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}`, extra: inDollari(sc.greche[iG]) });
           });
         });
       }
@@ -1990,7 +2011,7 @@ let rotellaZoomAttiva = false;
       return;
     }
 
-    // Riquadro più largo se una riga è lunga (delta con valore per punto)
+    // Riquadro più largo se una riga è lunga (greche con il valore in $)
     const boxW = Math.max(210, ...righe.map(r => 28 + 6 * (r.testo.length + (r.extra ? r.extra.length : 0))));
     const boxH = 8 + righe.length * 15;
     // Posizione fissa nell'angolo più libero (vedi angoloTooltip), non legata al mouse

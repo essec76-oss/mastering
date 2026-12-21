@@ -1270,7 +1270,7 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
 .chart-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 18px;
+  gap: 14px 14px;
   align-items: center;
   margin-bottom: 10px;
   font-size: 12px;
