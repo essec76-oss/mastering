@@ -342,10 +342,21 @@
     return d;
   }
 
-  // v28 — Sensibilità del P&L per punto di movimento del sottostante.
+  // Movimento di prezzo con cui leggere Delta e Gamma: 1 punto. Dove un punto è troppo grande
+  // rispetto al prezzo (spot sotto ~16, es. natural gas 3.16) una sua frazione: la potenza
+  // di 10 più vicina al 2% dello spot (0.10, 0.01…).
+  function passoPunto(spot) {
+    if (!(spot > 0)) return 1;
+    return Math.min(1, Math.pow(10, Math.round(Math.log10(spot * 0.02))));
+  }
+  function testoPasso(passo) {
+    return passo === 1 ? 'per punto' : 'ogni ' + passo.toFixed(passo < 0.01 ? 4 : 2) + '\u00a0pt';
+  }
+
+  // v28 — Sensibilità del P&L per punto (o frazione, vedi passoPunto) del sottostante.
   // Il delta è nell'unità del contratto di riferimento: il P&L per punto
   // è delta × moltiplicatore di quel contratto (mondo AZIONI: lotto da 100).
-  function deltaSensibilitaPerPunto(delta) {
+  function deltaSensibilitaPerPunto(delta, spot) {
     let molt;
     if (mondoAttivo() === 'AZIONI') {
       molt = 100;
@@ -355,11 +366,12 @@
       const scheda = schedaAttiva();
       molt = MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda['tipo' + chiaveDaPagina('front')]] || 0;
     }
-    const sens = delta * molt;
+    const passo = passoPunto(spot);
+    const sens = delta * molt * passo;
     if (!isFinite(sens)) return null;
     const sign = sens >= 0 ? '+' : '−';
     return `(${sign}${Math.abs(sens).toLocaleString('en-US',
-      { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per punto)`;
+      { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${testoPasso(passo)})`;
   }
 
   let chartView = {
@@ -890,13 +902,6 @@ let rotellaZoomAttiva = false;
     setBlock(beSupEl, beSupPtsEl, beSupPctEl, beSupSigEl, sup);
   }
 
-  // Movimento di prezzo con cui leggere il Gamma: la potenza di 10 più vicina al 2% dello
-  // spot, così vale per ogni sottostante (es. S&P 7700 → 100, oro 4300 → 100, mais 450 → 10,
-  // azione o petrolio 70 → 1, natural gas 3.16 → 0.10).
-  function passoLetturaGamma(spot) {
-    return Math.pow(10, Math.round(Math.log10(spot * 0.02)));
-  }
-
   // Riepilogo: riquadri «Greche allo spot», «Scenario a scadenza» e mappa dei BE
   function aggiornaRiquadriRiepilogo(scheda, rc, spot, bes) {
     const set = (id, txt, segno) => {
@@ -926,13 +931,12 @@ let rotellaZoomAttiva = false;
     const g = grecheTotaliAt(scheda, spot, rc);
     const delta = deltaNettoTotale(scheda, rc);
     set('rgDelta', conSegno(delta, 4), delta);
-    const sens = deltaSensibilitaPerPunto(delta);
-    set('rgDeltaL', sens ? sens.replace(/[()]/g, '') : '—', 0);
+    const sens = deltaSensibilitaPerPunto(delta, spot);
+    set('rgDeltaL', sens ? sens.replace(/[()]/g, '') : '—', sens ? delta : 0);
     set('rgGamma', conSegno(g.gamma, 4), g.gamma);
-    // Passo adatto al prezzo del sottostante; con passo 1 il numero è già nella colonna Valore
-    const passoG = passoLetturaGamma(spot);
-    set('rgGammaL', passoG === 1 ? 'delta per +1 pt'
-      : conSegno(g.gamma * passoG, 4) + ' delta ogni ' + passoG.toFixed(passoG < 0.01 ? 4 : (passoG < 1 ? 2 : 0)) + ' pt', 0);
+    // Di quanto cambia il delta per ogni punto (o frazione di punto)
+    const passo = passoPunto(spot);
+    set('rgGammaL', isFinite(g.gamma) ? 'delta ' + conSegno(g.gamma * passo, 4) + ' ' + testoPasso(passo) : '—', g.gamma);
     set('rgVega', conSegno(g.vega, 4), g.vega);
     set('rgVegaL', conSegno(g.vegaUsd, 2) + ' per +1 punto vol', 0);
     set('rgTheta', conSegno(g.theta, 4), g.theta);
@@ -1287,7 +1291,7 @@ let rotellaZoomAttiva = false;
         deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
       }
       if (deltaSensEl) {
-        const sensTxt = deltaSensibilitaPerPunto(delta);
+        const sensTxt = deltaSensibilitaPerPunto(delta, spotD);
         deltaSensEl.textContent = sensTxt || '';
         deltaSensEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
       }
@@ -1964,7 +1968,7 @@ let rotellaZoomAttiva = false;
             : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
           const txt = fmtG(v);
           // Delta: sulla stessa riga il valore per punto (stesso calcolo del riepilogo)
-          const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v) : null;
+          const sens = gr.key === 'delta' ? deltaSensibilitaPerPunto(v, chartView.lastSpot) : null;
           righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`,
             extra: sens ? sens.replace(/[()]/g, '') : '' });
           // Stessa greca negli scenari what-if accesi
