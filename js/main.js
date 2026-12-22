@@ -6,8 +6,8 @@
   // Mondo FUTURES: delta in unità MES (1 MES = 1.0; 1 ES = 10; 1 NES = 0.1).
   // Mondo AZIONI: convenzione TWS (100 azioni = 1.00; opzione delta 0.50 = 0.50).
   // v27 — i display separati "Delta netto" / "Delta azioni" accanto al grafico
-  // sono stati rimossi: il delta totale è mostrato nel riepilogo (#deltaTot,
-  // con sensibilità per punto in #deltaSens). In grafico.js, deltaNettoTotale()
+  // sono stati rimossi: il delta totale è mostrato nel riepilogo (#rgDelta,
+  // con sensibilità per punto in #rgDeltaL). In grafico.js, deltaNettoTotale()
   // è l'unica fonte di verità (mondo AZIONI: qta/100 + delta opzioni = TWS).
   // Il wrapper di aggiornaPnlOpzioni che riscriveva #greeksDelta è stato
   // eliminato: i totali vivono solo nel footer della tabella opzioni.

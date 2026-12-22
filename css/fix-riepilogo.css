@@ -32,6 +32,7 @@
 .rg-tab td.neg { color: var(--red); }
 .rg-tab .rg-sub { font-weight: 400; color: var(--muted); display: inline-block; }
 #rgMov { white-space: normal; }
+@media (min-width: 601px) { .rg-tab .rg-solo-stretto { display: none; } }
 /* Mappa prezzo da −2σ a +2σ: rosso = in perdita a scadenza, verde = in profitto;
    parentesi gialla con tacche = fascia ±1σ; linee: spot (azzurra) e breakeven (verdi) */
 .rg-mappa { position: relative; min-height: 48px; margin-top: 14px; }
@@ -73,6 +74,10 @@
   .rg-tab th, .rg-tab td { padding: 5px 4px; font-size: 12px; }
   .rg-card { padding: 10px 10px; }
   .rg-scroll .rg-tab th, .rg-scroll .rg-tab td { padding: 5px 3px; font-size: 11px; }
+}
+/* Telefono: la tabella Breakeven ci sta tutta, colonna «Tocco» compresa */
+@media (max-width: 480px) {
+  .rg-scroll .rg-tab th, .rg-scroll .rg-tab td { padding: 5px 1px; font-size: 10px; letter-spacing: 0; }
 }
 
 /* v30 — blocco chiusure FIFO sotto ogni colonna */

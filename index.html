@@ -656,7 +656,8 @@
   <!-- Avviso: dati calcolati con lo scenario acceso (calcola-tutto.js) -->
   <div class="rg-scenario-dati" id="rgScenarioDati" hidden></div>
   <div class="highlight rg-layout" style="margin-top:0;">
-    <!-- Colonna Valore (invariata: stessi id, stessi calcoli) -->
+    <!-- Colonna Valore: solo i dati che non stanno già nei riquadri a destra
+         (breakeven e POP di tocco → Breakeven; delta → Greche allo spot) -->
     <div class="riepilogo-grid">
       <span class="rg-head"></span>
       <span class="rg-head">Valore</span>
@@ -669,29 +670,10 @@
       <strong id="pnlScadenzaTot" class="rg-val big">—</strong>
       <span id="pnlScadCmp" class="rg-cmp" style="display:none;" title="Valore della scheda precedente e differenza (corrente − precedente)"></span>
       <div class="rg-sep"></div>
-      <!-- Breakeven: valore (distanze nel riquadro Breakeven) -->
-      <span class="rg-label" title="Breakeven superiore (distanze dallo spot nel riquadro Breakeven)">BE SUPERIORE</span>
-      <strong id="beSup" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <span class="rg-label" title="Breakeven inferiore (distanze dallo spot nel riquadro Breakeven)">BE INFERIORE</span>
-      <strong id="beInf" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <div class="rg-sep"></div>
       <!-- Probabilità di profitto: l'etichetta cambia in base ai breakeven -->
       <span class="rg-label wrap" id="popLabel" title="Probabilità che a scadenza il P&L sia positivo (lognormale, Vol ATM, orizzonte prima scadenza)">Probabilità di profitto nell'intervallo</span>
       <strong id="popValue" class="rg-val pop">—</strong>
       <span id="popCmp" class="rg-cmp" style="display:none;" title="POP della scheda precedente e differenza in punti percentuali (corrente − precedente)"></span>
-      <!-- POP di tocco: probabilità di toccare il breakeven prima della scadenza -->
-      <span class="rg-label wrap" title="Probabilità che il prezzo tocchi il breakeven almeno una volta prima della scadenza (non solo che ci finisca). Con BE sopra e sotto lo spot: almeno uno dei due più vicini. Stessa distribuzione della POP: Vol ATM, prima scadenza (30 giorni con soli futures). Valori per ciascun BE nel riquadro Breakeven.">POP di tocco</span>
-      <strong id="popToccoValue" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <div class="rg-sep"></div>
-      <!-- Delta totale -->
-      <span class="rg-label" title="Delta netto: azioni equivalenti (mondo AZIONI) o contratti equivalenti del contratto di riferimento (mondo FUT). Sotto: quanto muove il P&L per ogni punto di movimento del sottostante">DELTA TOTALE</span>
-      <strong id="deltaTot" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <span class="rg-label"></span>
-      <strong id="deltaSens" class="rg-val rg-wide">—</strong>
       <div class="rg-sep"></div>
       <!-- PmG, Margine, ROI -->
       <span class="rg-label" id="pmgLabel" title="Profitto medio giornaliero: PL a scadenza di tutti i totali combinati (azioni/futures + opzioni + cash) / giorni totali dell'operazione (dalla Matrice: data analisi iniziale → prima scadenza tra le opzioni attive). Visibile ogni volta che c'è almeno un'opzione attiva, in qualunque modalità.">PmG giornaliero</span>
@@ -731,6 +713,8 @@
             <tbody>
               <tr><th scope="row">Superiore</th><td id="beSupTab">—</td><td id="beSupDist">—</td><td id="beSupPct">—</td><td id="beSupSigma" class="sigma">—</td><td id="beSupTocco">—</td></tr>
               <tr><th scope="row">Inferiore</th><td id="beInfTab">—</td><td id="beInfDist">—</td><td id="beInfPct">—</td><td id="beInfSigma" class="sigma">—</td><td id="beInfTocco">—</td></tr>
+              <!-- Solo con un BE sopra e uno sotto lo spot (updateToccoLabel) -->
+              <tr id="beTuttiRiga" hidden title="Probabilità che il prezzo tocchi almeno uno dei due breakeven più vicini allo spot prima della scadenza"><th scope="row" colspan="5">Almeno uno dei due</th><td id="beTuttiTocco">—</td></tr>
             </tbody>
           </table>
         </div>
@@ -756,7 +740,6 @@
           <table class="rg-tab rg-tab-2">
             <thead><tr><th scope="col">Dato</th><th scope="col">Valore</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Spot</th><td id="rgSpot">—</td></tr>
               <tr><th scope="row">Vol ATM</th><td id="rgVol">—</td></tr>
               <tr><th scope="row">Prima scadenza</th><td id="rgDte">—</td></tr>
               <tr><th scope="row">Movimento atteso ±1σ</th><td id="rgMov">—</td></tr>

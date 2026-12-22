@@ -2249,8 +2249,6 @@ body.modalita-locked #btnReset {
   }
   .riepilogo .riepilogo-grid .rg-cmp .rg-cmp-caselle { flex-wrap: wrap; gap: 4px; }
   .riepilogo .riepilogo-grid .rg-cmp .rg-cmp-box { min-width: 0; font-size: 11px; padding: 3px 6px; }
-  /* Delta totale e sensibilità per punto */
-  #deltaTot { grid-column: span 2 !important; }
   .riepilogo .riepilogo-grid .rg-wide { grid-column: span 2 !important; justify-self: stretch; white-space: normal; }
   /* PmG, Margine, ROI */
   #pmgValue { grid-column: span 2 !important; }

@@ -859,8 +859,8 @@ let rotellaZoomAttiva = false;
   }
 
   function updateBreakevenLabels(bes, spot) {
-    const beInfEl = el('beInf');
-    const beSupEl = el('beSup');
+    const beInfEl = el('beInfTab');
+    const beSupEl = el('beSupTab');
     const beInfPtsEl = el('beInfDist');
     const beSupPtsEl = el('beSupDist');
     const beInfPctEl = el('beInfPct');
@@ -900,8 +900,6 @@ let rotellaZoomAttiva = false;
 
     const setBlock = (valEl, ptsEl, pctEl, sigEl, v) => {
       valEl.textContent = fmtVal(v);
-      const tabEl = el(valEl.id + 'Tab'); // prezzo ripetuto nella tabella del riquadro Breakeven
-      if (tabEl) tabEl.textContent = fmtVal(v);
       if (ptsEl) ptsEl.textContent = fmtPts(v);
       if (pctEl) pctEl.textContent = fmtPct(v);
       if (sigEl) sigEl.textContent = fmtSigma(v);
@@ -945,15 +943,14 @@ let rotellaZoomAttiva = false;
 
     if (!(spot > 0)) {
       ['rgDelta', 'rgDeltaL', 'rgGamma', 'rgGammaL', 'rgVega', 'rgVegaL', 'rgTheta', 'rgThetaL',
-       'rgVanna', 'rgCharm', 'rgSpot', 'rgVol', 'rgDte', 'rgMov', 'rgPnlGiu', 'rgPnlSu',
+       'rgVanna', 'rgCharm', 'rgVol', 'rgDte', 'rgMov', 'rgPnlGiu', 'rgPnlSu',
        'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
       if (mappa) mappa.innerHTML = '';
       if (nota) nota.textContent = 'distanze dallo spot';
       return;
     }
-    if (nota) nota.textContent = 'distanze dallo spot ' + formatPrezzo(spot);
 
-    // Greche allo spot (delta come nella colonna Valore)
+    // Greche allo spot
     const g = grecheTotaliAt(scheda, spot, rc);
     const delta = deltaNettoTotale(scheda, rc);
     set('rgDelta', conSegno(delta, 4), delta);
@@ -962,7 +959,9 @@ let rotellaZoomAttiva = false;
     set('rgGamma', conSegno(g.gamma, 4), g.gamma);
     // Di quanto cambia il delta per ogni punto (o frazione di punto)
     const passo = passoPunto(spot);
-    set('rgGammaL', isFinite(g.gamma) ? 'delta ' + conSegno(g.gamma * passo, 4) + ' ' + testoPasso(passo) : '—', g.gamma);
+    // (con passo 1 il numero è lo stesso della colonna Valore: resta solo l'unità)
+    if (passo === 1) set('rgGammaL', 'delta per punto', 0);
+    else set('rgGammaL', isFinite(g.gamma) ? 'delta ' + conSegno(g.gamma * passo, 4) + ' ' + testoPasso(passo) : '—', g.gamma);
     set('rgVega', conSegno(g.vega, 4), g.vega);
     set('rgVegaL', conSegno(g.vegaUsd, 2) + ' per +1 punto vol', 0);
     set('rgTheta', conSegno(g.theta, 4), g.theta);
@@ -971,7 +970,6 @@ let rotellaZoomAttiva = false;
     set('rgCharm', conSegno(g.charm, 4), g.charm);
 
     // Scenario: dati da cui nascono BE e σ
-    set('rgSpot', formatPrezzo(spot), 0);
     const volBaseR = parseFloat(el('volAtm') && el('volAtm').value) || 0;
     // Con lo scenario: la Vol ATM usata (casella + variazione VI ATM)
     const volPct = (scenarioWhatIf && volBaseR > 0) ? Math.max(0.01, volBaseR + (scenarioWhatIf.dvAtm || 0)) : volBaseR;
@@ -1007,12 +1005,15 @@ let rotellaZoomAttiva = false;
 
     const sb = sigmaBandsAt(spot, rc);
     const mov = el('rgMov');
+    // Lo spot è scritto sulla mappa: nell'intestazione solo se la mappa non c'è
+    if (nota) nota.textContent = 'distanze dallo spot' + (sb ? '' : ' ' + formatPrezzo(spot));
     if (!sb) {
       set('rgMov', '—', 0); set('rgPnlGiu', '—', 0); set('rgPnlSu', '—', 0);
       if (mappa) mappa.innerHTML = '';
       return;
     }
-    if (mov) mov.innerHTML = '±' + formatPrezzo(sb.s1) + ' pt <span class="rg-sub">(' +
+    // Estremi a ±1σ: già sulla mappa; qui solo sugli schermi stretti, dove la mappa non scrive i prezzi
+    if (mov) mov.innerHTML = '±' + formatPrezzo(sb.s1) + ' pt <span class="rg-sub rg-solo-stretto">(' +
       formatPrezzo(sb.lo1) + ' – ' + formatPrezzo(sb.hi1) + ')</span>';
     const pGiu = pnlCombinatoAt(scheda, sb.lo1, 'expiry', rc);
     const pSu = pnlCombinatoAt(scheda, sb.hi1, 'expiry', rc);
@@ -1251,15 +1252,9 @@ let rotellaZoomAttiva = false;
 
   function aggiornaPayoffPreview(scheda, rc) {
     const spot = parseFloat(el('prezzoSpot').value) || 0;
-    // v27 — Delta netto spostato nel riepilogo (#deltaTot + #deltaSens),
-    // rimosso il vecchio #payoffDeltaNetto dai controlli del grafico.
-    const deltaEl = el('deltaTot');
-    const deltaSensEl = el('deltaSens');
     aggiornaTogglePrecedente();
 
     if (!(spot > 0)) {
-      if (deltaEl) deltaEl.textContent = '—';
-      if (deltaSensEl) deltaSensEl.textContent = '';
       chartView.lastSpot = 0;
       chartView.breakevens = [];
       chartView._sig = null;
@@ -1310,16 +1305,6 @@ let rotellaZoomAttiva = false;
         const scanD = scanRangeForBE(spotD);
         besD = findBreakevensRobust(scheda, spotD, scanD.minS, scanD.maxS, rcD);
         popD = calcolaPOP(scheda, spotD, besD, rcD, scanD.minS, scanD.maxS);
-      }
-      const delta = deltaNettoTotale(scheda, rcD);
-      if (deltaEl) {
-        deltaEl.textContent = formatGreek(delta, 4);
-        deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
-      }
-      if (deltaSensEl) {
-        const sensTxt = deltaSensibilitaPerPunto(delta, spotD);
-        deltaSensEl.textContent = sensTxt || '';
-        deltaSensEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
       }
       updateBreakevenLabels(besD, spotD);
       updatePOPLabel(popD);
