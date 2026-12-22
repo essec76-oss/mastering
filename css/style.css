@@ -1166,6 +1166,9 @@ tfoot#footOpzioni .tot-val {
 }
 tfoot#footOpzioni .tot-val.green { color: var(--green); }
 tfoot#footOpzioni .tot-val.red   { color: var(--red); }
+/* Seconda riga: greche in dollari (solo opzioni). Il nome della greca è già in colonna */
+tfoot#footOpzioni .usd-greca { display: none; }
+tfoot#footOpzioni .usd-titolo { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
 /* ============================================================
    RIEPILOGO
@@ -2218,6 +2221,7 @@ body.modalita-locked #btnReset {
   .options-card .movimenti tfoot tr { background: rgba(155, 89, 182, 0.08); }
   .options-card .movimenti tfoot td:not(:has(.tot-label)) { display: none; }
   .options-card .movimenti tfoot td .tot-label { margin-bottom: 3px; }
+  tfoot#footOpzioni .usd-greca { display: inline; }
   .btn-add-split { flex-wrap: wrap; }
 
   /* ---------- Riepilogo: etichetta sopra, valori su 4 colonne ---------- */

@@ -252,6 +252,38 @@
     });
     tr.appendChild(document.createElement('td')); // sotto la colonna DEL
     tfoot.appendChild(tr);
+
+    // Seconda riga: totale delle greche in dollari, solo opzioni (niente futures né cash).
+    // Una cella per colonna, come la riga sopra: così resta allineata anche con «Lato» nascosto.
+    const trUsd = document.createElement('tr');
+    trUsd.className = 'footer-opzioni footer-greche-usd';
+    const celleUsd = {
+      price: { titolo: 'Greche in $' },
+      delta: { key: 'deltaUsd', greca: 'DELTA', tip: 'Delta in dollari, solo opzioni: quanto guadagni o perdi se il sottostante sale di 1 punto (o della frazione indicata)' },
+      gamma: { key: 'gammaUsd', greca: 'GAMMA', tip: 'Gamma in dollari, solo opzioni: di quanto cambia il Delta in $ se il sottostante sale di 1 punto (o della frazione indicata)' },
+      vega:  { key: 'vegaUsd',  greca: 'VEGA',  tip: 'Vega in dollari, solo opzioni: quanto guadagni o perdi se la volatilità implicita sale di 1 punto' },
+      theta: { key: 'thetaUsd', greca: 'THETA', tip: 'Theta in dollari, solo opzioni: quanto guadagni o perdi in 1 giorno che passa' }
+    };
+    for (let i = 0; i < 8; i++) {
+      const td = document.createElement('td');
+      if (i === 1) td.className = 'td-lato';
+      trUsd.appendChild(td);
+    }
+    totCells.forEach(c => {
+      const td = document.createElement('td');
+      const u = celleUsd[c.key];
+      if (u && u.titolo) {
+        td.className = 'usd-titolo';
+        td.textContent = u.titolo;
+      } else if (u) {
+        td.dataset.tot = u.key;
+        td.title = u.tip;
+        td.innerHTML = `<span class="tot-label"><span class="usd-greca">${u.greca} </span><span class="usd-unita">$</span></span><span class="tot-val">—</span>`;
+      }
+      trUsd.appendChild(td);
+    });
+    trUsd.appendChild(document.createElement('td')); // sotto la colonna DEL
+    tfoot.appendChild(trUsd);
   }
 
   function aggiornaFooterOpzioni(tot) {
@@ -280,6 +312,20 @@
     set('pnlScad', formatEuro(tot.pnlScad), tot.pnlScad >= 0 ? 'green' : 'red');
     set('pnlNow',  formatEuro(tot.pnlNow),  tot.pnlNow >= 0 ? 'green' : 'red');
     set('debcred', formatDebCred(tot.debcred));
+
+    // Greche in dollari: Delta e Gamma per punto (o frazione sui prezzi bassi, vedi passoPunto)
+    const passo = passoPunto(tot.spot);
+    const perPt = passo === 1 ? '$/PUNTO' : '$/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' PT';
+    const setUsd = (key, v, unita) => {
+      const ok = tot.conOpzioni && isFinite(v);
+      set(key, ok ? formatDollari(v) : '—', !ok || Math.abs(v) < 5e-5 ? '' : (v > 0 ? 'green' : 'red'));
+      const u = tfoot.querySelector(`td[data-tot="${key}"] .usd-unita`);
+      if (u) u.textContent = unita;
+    };
+    setUsd('deltaUsd', tot.deltaUsd * passo, perPt);
+    setUsd('gammaUsd', tot.gammaUsd * passo * passo, perPt);
+    setUsd('vegaUsd',  tot.vegaUsd,  '$/PT VOL');
+    setUsd('thetaUsd', tot.thetaUsd, '$/GIORNO');
   }
 
   function renderOpzioni() {
@@ -575,6 +621,8 @@
     let totDelta = 0, totGamma = 0, totVega = 0, totTheta = 0;
     let totPnlScad = 0, totPnlNow = 0, totDebCred = 0;
     let totPrice = 0, totTemp = 0, totIntr = 0;
+    // Greche in dollari: ogni opzione per il suo moltiplicatore
+    let deltaUsd = 0, gammaUsd = 0, vegaUsd = 0, thetaUsd = 0, conOpzioni = false;
 
     const spot = parseFloat(el('prezzoSpot').value) || 0;
     const firstExp = firstExpiryOpzioni(schedaAttiva());
@@ -636,10 +684,11 @@
       const g = calcolaGrecheOpzione(opz);
       const segno = opz.pos === 'SELL' ? -1 : 1;
       const qta = opz.qta || 0;
-      if (isFinite(g.delta)) totDelta += segno * qta * g.delta;
-      if (isFinite(g.gamma)) totGamma += segno * qta * g.gamma;
-      if (isFinite(g.vega))  totVega  += segno * qta * g.vega;
-      if (isFinite(g.theta)) totTheta += segno * qta * g.theta;
+      const usd = segno * qta * moltOpz(opz);
+      if (isFinite(g.delta)) { totDelta += segno * qta * g.delta; deltaUsd += usd * g.delta; if (qta) conOpzioni = true; }
+      if (isFinite(g.gamma)) { totGamma += segno * qta * g.gamma; gammaUsd += usd * g.gamma; }
+      if (isFinite(g.vega))  { totVega  += segno * qta * g.vega;  vegaUsd  += usd * g.vega; }
+      if (isFinite(g.theta)) { totTheta += segno * qta * g.theta; thetaUsd += usd * g.theta; }
       if (isFinite(g.price)) {
         // Valore netto della posizione: BUY +, SELL −, per la quantità (come le greche)
         totPrice += segno * qta * g.price;
@@ -663,7 +712,8 @@
       delta: totDelta, gamma: totGamma, vega: totVega, theta: totTheta,
       price: totPrice, temp: totTemp, intr: totIntr,
       pnlScad: totPnlScad, pnlNow: totPnlNow, debcred: totDebCred,
-      pop: popSoloOpzioniAperte(schedaAttiva(), spot)
+      pop: popSoloOpzioniAperte(schedaAttiva(), spot),
+      deltaUsd, gammaUsd, vegaUsd, thetaUsd, conOpzioni, spot
     });
   }
 

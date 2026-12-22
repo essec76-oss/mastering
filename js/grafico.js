@@ -373,17 +373,20 @@
       { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${testoPasso(passo)})`;
   }
 
+  // Importo in dollari con segno: +$3.69, −$0.0047 (4 decimali sotto 10 centesimi, per leggerlo)
+  function formatDollari(x) {
+    if (!isFinite(x)) return '—';
+    const dec = Math.abs(x) > 0 && Math.abs(x) < 0.1 ? 4 : 2;
+    return (x >= 0 ? '+' : '−') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
   // «Greche $» sul grafico: il valore di una greca in dollari (v = greche totali a un prezzo).
   // Delta: P&L per punto (o frazione, vedi passoPunto). Vega e theta: P&L per +1 punto di vol
   // e per 1 giorno. Gamma, vanna e charm: di quanto cambia il Delta in $.
   // Restituisce { importo, unita }; null se non si applica (POP).
   function grecaInDollari(key, v, spot) {
     const passo = passoPunto(spot);
-    const dollari = x => {
-      if (!isFinite(x)) return '—';
-      const dec = Math.abs(x) > 0 && Math.abs(x) < 0.1 ? 4 : 2; // importi piccoli leggibili
-      return (x >= 0 ? '+' : '−') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    };
+    const dollari = formatDollari;
     const perPunto = moltiplicatoreDelta() * passo;
     const perPt = passo === 1 ? '/pt' : '/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' pt';
     switch (key) {
