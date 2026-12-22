@@ -711,14 +711,13 @@
           <table class="rg-tab">
             <thead><tr><th scope="col">Livello</th><th scope="col">Prezzo</th><th scope="col">Distanza</th><th scope="col">%</th><th scope="col" title="Distanza dallo spot in deviazioni standard (Vol ATM, orizzonte prima scadenza)">σ</th><th scope="col" title="POP di tocco: probabilità che il prezzo tocchi questo breakeven almeno una volta prima della scadenza (Vol ATM, orizzonte prima scadenza)">Tocco</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Superiore</th><td id="beSupTab">—</td><td id="beSupDist">—</td><td id="beSupPct">—</td><td id="beSupSigma" class="sigma">—</td><td id="beSupTocco">—</td></tr>
-              <tr><th scope="row">Inferiore</th><td id="beInfTab">—</td><td id="beInfDist">—</td><td id="beInfPct">—</td><td id="beInfSigma" class="sigma">—</td><td id="beInfTocco">—</td></tr>
+              <tr><th scope="row">Superiore <span id="beSupLato" class="rg-sub"></span></th><td id="beSupTab">—</td><td id="beSupDist">—</td><td id="beSupPct">—</td><td id="beSupSigma" class="sigma">—</td><td id="beSupTocco">—</td></tr>
+              <tr><th scope="row">Inferiore <span id="beInfLato" class="rg-sub"></span></th><td id="beInfTab">—</td><td id="beInfDist">—</td><td id="beInfPct">—</td><td id="beInfSigma" class="sigma">—</td><td id="beInfTocco">—</td></tr>
               <!-- Solo con un BE sopra e uno sotto lo spot (updateToccoLabel) -->
               <tr id="beTuttiRiga" hidden title="Probabilità che il prezzo tocchi almeno uno dei due breakeven più vicini allo spot prima della scadenza"><th scope="row" colspan="5">Almeno uno dei due</th><td id="beTuttiTocco">—</td></tr>
             </tbody>
           </table>
         </div>
-        <div id="rgMappa" class="rg-mappa" title="Prezzi da −2σ a +2σ attorno allo spot (σ con la Vol ATM, orizzonte prima scadenza). Verde = in profitto a scadenza, rosso = in perdita; parentesi gialla = fascia ±1σ; linea azzurra = spot, linee verdi = breakeven"></div>
       </section>
       <div class="rg-dx-griglia">
         <section class="rg-card">
@@ -740,6 +739,7 @@
           <table class="rg-tab rg-tab-2">
             <thead><tr><th scope="col">Dato</th><th scope="col">Valore</th></tr></thead>
             <tbody>
+              <tr><th scope="row">Spot</th><td id="rgSpot">—</td></tr>
               <tr><th scope="row">Vol ATM</th><td id="rgVol">—</td></tr>
               <tr><th scope="row">Prima scadenza</th><td id="rgDte">—</td></tr>
               <tr><th scope="row">Movimento atteso ±1σ</th><td id="rgMov">—</td></tr>
