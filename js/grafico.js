@@ -385,13 +385,14 @@
       return (x >= 0 ? '+' : '−') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     };
     const perPunto = moltiplicatoreDelta() * passo;
+    const perPt = passo === 1 ? '/pt' : '/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' pt';
     switch (key) {
-      case 'delta': return { importo: dollari(v.delta * perPunto), unita: '$ ' + testoPasso(passo) };
-      case 'gamma': return { importo: dollari(v.gammaUsd * passo * passo), unita: '$ sul Delta ' + testoPasso(passo) };
-      case 'vega':  return { importo: dollari(v.vegaUsd), unita: '$ per +1 punto vol' };
-      case 'theta': return { importo: dollari(v.thetaUsd), unita: '$ al giorno' };
-      case 'vanna': return { importo: dollari(v.vanna * perPunto), unita: '$ sul Delta per +1 punto vol' };
-      case 'charm': return { importo: dollari(v.charm * perPunto), unita: '$ sul Delta in 1 giorno' };
+      case 'delta': return { importo: dollari(v.delta * perPunto), unita: perPt };
+      case 'gamma': return { importo: dollari(v.gammaUsd * passo * passo), unita: perPt };
+      case 'vega':  return { importo: dollari(v.vegaUsd), unita: '/pt vol' };
+      case 'theta': return { importo: dollari(v.thetaUsd), unita: '/giorno' };
+      case 'vanna': return { importo: dollari(v.vanna * perPunto), unita: '/pt vol' };
+      case 'charm': return { importo: dollari(v.charm * perPunto), unita: '/giorno' };
       default: return null;
     }
   }
@@ -1376,7 +1377,7 @@ let rotellaZoomAttiva = false;
     const stretto = box.width > 0 && box.width < 700;
     // Su desktop l'altezza la decide il CSS (limite sulla finestra): il disegno segue il riquadro.
     // Scala di base = larghezza su 920 unità, ridotta se il riquadro è basso, così restano
-    // almeno 250 unità in altezza (ci sta il tooltip anche con tutte le greche).
+    // almeno 250 unità in altezza (ci stanno le etichette anche con tutte le greche).
     const adatta = !stretto && box.height > 0 &&
       getComputedStyle(svg).getPropertyValue('--altezza-adattiva').trim() === '1';
     const scala = adatta ? Math.min(box.width / 920, box.height / 250) : 1;
@@ -1413,7 +1414,7 @@ let rotellaZoomAttiva = false;
     if (!ys.length) ys = [0];
 
     // Greche di posizione (scheda corrente, Now) calcolate una volta sola:
-    // servono per l'asse (payoff nascosto), per le curve e per il tooltip.
+    // servono per l'asse (payoff nascosto), per le curve e per le etichette a sinistra.
     const grecheAttive = GRECHE_GRAFICO.filter(g => el(g.chk) && el(g.chk).checked);
     // La POP ha un calcolo suo: si aggiunge ai valori delle greche solo se accesa
     const conPop = grecheAttive.some(g => g.key === 'pop');
@@ -1429,7 +1430,7 @@ let rotellaZoomAttiva = false;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
     // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
-    // vol e tempo spostati (what-if.js); POP dello scenario per il tooltip.
+    // vol e tempo spostati (what-if.js); POP dello scenario per le etichette.
     // La P&L Now dello scenario segue il pulsante «Now (teorico)»: spento il Now
     // originale, sparisce anche quella (le greche seguono i propri pulsanti).
     const pnlScenari = !!vis.corrente.now;
@@ -1597,7 +1598,7 @@ let rotellaZoomAttiva = false;
     // Greche di posizione (scheda corrente, Now): stesso riquadro del payoff.
     // Ogni greca ha una scala propria (solo grafica) a tutta altezza: minimo in basso,
     // massimo in alto, zero sempre compreso. Lo zero NON coincide con quello del P&L:
-    // i due estremi sono scritti a destra, il valore esatto è nel tooltip.
+    // i due estremi sono scritti a destra, il valore esatto è sull'asse sinistro.
     const grecheY = {}; // per ogni greca disegnata: valore → pixel
     if (gtot) {
       grecheAttive.forEach((gr, n) => {
@@ -1693,17 +1694,6 @@ let rotellaZoomAttiva = false;
     svgContent += `
       <g id="hoverLayer" style="pointer-events:none;">
         <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#7d8590" stroke-width="1" stroke-dasharray="3,3" style="display:none"/>
-        <line id="hoverLineH" x1="${padL}" y1="0" x2="${W - padR}" y2="0" stroke="#7d8590" stroke-width="1" stroke-dasharray="3,3" style="display:none"/>
-        <rect id="hoverYBox" x="1" y="0" width="${padL - 2}" height="16" rx="3" fill="#0f1115" stroke="#7d8590" stroke-width="1" style="display:none"/>
-        <text id="hoverYText" x="${padL - (stretto ? 4 : 6)}" y="0" fill="#e6e8ee" font-size="10" text-anchor="end" style="display:none"></text>
-        <circle id="hoverDotCorrente" cx="0" cy="0" r="4" fill="${corrente.colore}" stroke="#0c0e12" stroke-width="1.5" style="display:none"/>
-        <circle id="hoverDotPrecedente" cx="0" cy="0" r="4" fill="${precedente ? precedente.colore : '#fb923c'}" stroke="#0c0e12" stroke-width="1.5" style="display:none"/>
-        <rect id="hoverBox" x="0" y="0" width="200" height="72" rx="5" fill="#0f1115" stroke="#2a2f3a" stroke-width="1" style="display:none"/>
-        <circle id="hoverPallinoC" cx="0" cy="0" r="4" fill="${corrente.colore}" style="display:none"/>
-        <circle id="hoverPallinoP" cx="0" cy="0" r="4" fill="none" stroke="${precedente ? precedente.colore : '#fb923c'}" stroke-width="1.5" style="display:none"/>
-        <text id="hoverTextPrezzo" x="0" y="0" fill="#a8b0c0" font-size="11" font-family="Segoe UI, Roboto, sans-serif" style="display:none"></text>
-        <text id="hoverTextCorrente" x="0" y="0" fill="#e6e8ee" font-size="11" font-family="Segoe UI, Roboto, sans-serif" style="display:none"></text>
-        <text id="hoverTextPrecedente" x="0" y="0" fill="#e6e8ee" font-size="11" font-family="Segoe UI, Roboto, sans-serif" style="display:none"></text>
       </g>
     `;
 
@@ -1745,14 +1735,8 @@ let rotellaZoomAttiva = false;
   }
 
   function clearChartHover() {
-    ['hoverLine', 'hoverLineH', 'hoverYBox', 'hoverYText', 'hoverDotCorrente', 'hoverDotPrecedente', 'hoverBox',
-     'hoverPallinoC', 'hoverPallinoP',
-     'hoverTextPrezzo', 'hoverTextCorrente', 'hoverTextPrecedente'].forEach(id => {
-      const e = document.getElementById(id);
-      if (e) e.style.display = 'none';
-    });
-    // Righe del tooltip create a ogni passaggio: via anche loro, insieme al riquadro
-    document.querySelectorAll('#hoverLayer text[data-hover-row]').forEach(n => n.remove());
+    const linea = document.getElementById('hoverLine');
+    if (linea) linea.style.display = 'none';
     // Proiezioni sugli assi (pallini, linee, etichette di P&L e prezzo)
     document.querySelectorAll('#hoverLayer [data-hover-proj]').forEach(n => n.remove());
   }
@@ -1763,8 +1747,8 @@ let rotellaZoomAttiva = false;
   //   coprono i numeri fissi dell'asse e scorrono su e giù con il cursore.
   //   Scadenza = etichetta piena (come la linea spessa), Now = etichetta bordata
   //   (linea sottile), scenari = bordo tratteggiato. Colori delle curve.
-  // - Con «Greche $» acceso, anche le greche accese: importo in $ sull'asse sinistro, in linea
-  //   con il pallino sulla curva della greca (nome e colore della greca; scenari tratteggiati).
+  // - Greche accese (e POP): sull'asse sinistro, in linea con il pallino sulla curva della greca,
+  //   nome e valore totale della posizione; con «Greche $» acceso, accanto anche i dollari.
   // - Prezzo sull'asse in basso, sotto la linea verticale.
   // Etichette troppo vicine si scostano quanto basta per non sovrapporsi.
   function disegnaProiezioni(layer, px, nearestC, nearestP, iC, fmt) {
@@ -1817,11 +1801,23 @@ let rotellaZoomAttiva = false;
       if (vc.tipo !== 'now') continue;
       if (voci.some(a => a.tipo === 'scad' && a.colore === vc.colore && Math.abs(a.v - vc.v) < 0.005)) voci.splice(i, 1);
     }
-    // Greche in dollari: ogni curva ha la sua scala, il pallino sta sulla curva della greca
-    if (g.greche && iC >= 0 && grecheDollariAccese()) g.greche.attive.forEach(gr => {
+    // Greche: ogni curva ha la sua scala, il pallino sta sulla curva della greca
+    const inDollari = grecheDollariAccese();
+    if (g.greche && iC >= 0) g.greche.attive.forEach(gr => {
       const aggiungiGreca = (valori, tipo) => {
-        const d = valori && isFinite(valori[gr.key]) ? grecaInDollari(gr.key, valori, chartView.lastSpot) : null;
-        if (d) voci.push({ colore: gr.colore, tipo, yDot: g.greche.y[gr.key](valori[gr.key]), testo: gr.label + ' ' + d.importo });
+        const x = valori ? valori[gr.key] : NaN;
+        if (!isFinite(x)) return;
+        let testo;
+        if (gr.key === 'pop') {
+          // POP: probabilità di finire sopra (la curva) e sotto il prezzo del cursore
+          testo = `POP ${x.toFixed(2)}% sopra · ${(100 - x).toFixed(2)}% sotto`;
+        } else {
+          testo = `${gr.label} ${x >= 0 ? '+' : '−'}` + Math.abs(x).toLocaleString('en-US',
+            { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+          const d = inDollari ? grecaInDollari(gr.key, valori, chartView.lastSpot) : null;
+          if (d) testo += ` · ${d.importo}${d.unita}`;
+        }
+        voci.push({ colore: gr.colore, tipo, yDot: g.greche.y[gr.key](x), testo });
       };
       aggiungiGreca(g.greche.valori[iC], 'greca');
       (g.scenari || []).forEach(sc => aggiungiGreca(sc.greche && sc.greche[iC], 'scenario'));
@@ -1866,57 +1862,6 @@ let rotellaZoomAttiva = false;
       if (vc.tipo === 'scenario') r.setAttribute('stroke-dasharray', '3,2');
       layer.insertBefore(r, t);
     });
-  }
-
-  // Tooltip in posizione fissa (non segue il mouse): nell'angolo del grafico dove
-  // le curve visibili passano di meno (a pari merito: in basso a sinistra, in basso
-  // a destra, in alto a sinistra, in alto a destra). Scelto una volta per disegno e
-  // dimensione del riquadro, così resta fermo mentre il cursore si sposta.
-  function angoloTooltip(boxW, boxH) {
-    const g = chartGeom;
-    // Con le greche in $ proiettate a sinistra, il riquadro lascia spazio alle loro etichette
-    const spazioSx = (g.greche && grecheDollariAccese()) ? 70 : 0;
-    const chiave = boxW + 'x' + boxH + 'x' + spazioSx;
-    if (g._angoloTooltip && g._angoloTooltip.chiave === chiave) return g._angoloTooltip;
-    const m = 6;
-    const xDx = Math.max(2, g.W - g.padR - m - boxW), xSx = Math.min(g.padL + m + spazioSx, Math.max(g.padL + m, xDx));
-    const yAlto = g.padT + m, yBasso = Math.max(g.padT + m, g.H - g.padB - m - boxH);
-    const angoli = [
-      { x: xSx, y: yBasso }, { x: xDx, y: yBasso },
-      { x: xSx, y: yAlto }, { x: xDx, y: yAlto }
-    ];
-    // Punti (in pixel) delle curve visibili: payoff, precedente, scenari, greche
-    const punti = [];
-    const aggiungi = (pts, k) => (pts || []).forEach(p => {
-      if (isFinite(p[k])) punti.push([g.xPix(p.S), g.yPix(p[k])]);
-    });
-    if (g.vis.corrente.expiry) aggiungi(g.ptsCorrente, 'pnlExpiry');
-    if (g.vis.corrente.now) aggiungi(g.ptsCorrente, 'pnlNow');
-    if (g.ptsPrecedente && g.vis.precedente) {
-      if (g.vis.precedente.expiry) aggiungi(g.ptsPrecedente, 'pnlExpiry');
-      if (g.vis.precedente.now) aggiungi(g.ptsPrecedente, 'pnlNow');
-    }
-    if (g.vis.corrente.now) (g.scenari || []).forEach(sc => {
-      if (sc.pnl) g.ptsCorrente.forEach((p, i) => {
-        if (isFinite(sc.pnl[i])) punti.push([g.xPix(p.S), g.yPix(sc.pnl[i])]);
-      });
-    });
-    if (g.greche) g.greche.attive.forEach(gr => {
-      g.ptsCorrente.forEach((p, i) => {
-        const v = g.greche.valori[i] ? g.greche.valori[i][gr.key] : NaN;
-        if (isFinite(v)) punti.push([g.xPix(p.S), g.greche.y[gr.key](v)]);
-      });
-    });
-    let migliore = angoli[0], minimo = Infinity;
-    angoli.forEach(a => {
-      let n = 0;
-      punti.forEach(([x, y]) => {
-        if (x >= a.x - 4 && x <= a.x + boxW + 4 && y >= a.y - 4 && y <= a.y + boxH + 4) n++;
-      });
-      if (n < minimo) { minimo = n; migliore = a; }
-    });
-    g._angoloTooltip = { chiave, x: migliore.x, y: migliore.y };
-    return g._angoloTooltip;
   }
 
   function handleChartHover(e) {
@@ -1965,131 +1910,12 @@ let rotellaZoomAttiva = false;
     line.setAttribute('x2', px);
     line.style.display = '';
 
-    // Niente linea orizzontale all'altezza del cursore: i valori si proiettano
-    // sull'asse dai pallini sulle curve (vedi disegnaProiezioni)
-    ['hoverLineH', 'hoverYBox', 'hoverYText', 'hoverDotCorrente', 'hoverDotPrecedente'].forEach(id => {
-      const n = document.getElementById(id);
-      if (n) n.style.display = 'none';
-    });
-
-    const box = document.getElementById('hoverBox');
-    const palC = document.getElementById('hoverPallinoC');
-    const palP = document.getElementById('hoverPallinoP');
-    const tPrezzo = document.getElementById('hoverTextPrezzo');
-    const tCorr = document.getElementById('hoverTextCorrente');
-    const tPrec = document.getElementById('hoverTextPrecedente');
-    if (!box || !tPrezzo || !tCorr) return;
-
     const fmt = v => (v >= 0 ? '+' : '') + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    // Prezzo e P&L (comparazione, precedente, scenari): proiettati sugli assi
-    // all'altezza dei pallini, non più nel riquadro
+    // Prezzo, P&L (comparazione, precedente, scenari) e greche accese: proiettati
+    // sugli assi all'altezza dei pallini sulle curve, nessun riquadro nel grafico
     const iC = ptsCorrente.indexOf(nearestC);
-    const layer = document.getElementById('hoverLayer');
-    disegnaProiezioni(layer, px, nearestC, nearestP, iC, fmt);
-
-    // Nel riquadro restano solo le greche accese, nella loro unità (scale diverse dal P&L)
-    const righe = [];
-
-    // Greche accese: valore reale (non scalato) al prezzo del cursore
-    const gh = chartGeom.greche;
-    if (gh && gh.attive.length) {
-      const iG = ptsCorrente.indexOf(nearestC);
-      const vG = iG >= 0 ? gh.valori[iG] : null;
-      const dollariAccesi = grecheDollariAccese();
-      if (vG) {
-        gh.attive.forEach(gr => {
-          const v = vG[gr.key];
-          if (!isFinite(v)) return;
-          // POP: probabilità di finire sopra (la curva) e sotto il prezzo del cursore; greche con segno
-          const fmtG = x => gr.key === 'pop'
-            ? `sopra ${x.toFixed(2)}% · sotto ${(100 - x).toFixed(2)}%`
-            : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-          const txt = fmtG(v);
-          // «Greche $» acceso: gli importi sono proiettati sull'asse sinistro (disegnaProiezioni),
-          // qui resta accanto a ogni greca a cosa si riferiscono quei dollari
-          const d = dollariAccesi ? grecaInDollari(gr.key, vG, chartView.lastSpot) : null;
-          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`, extra: d ? d.unita : '' });
-          // Stessa greca negli scenari what-if accesi
-          (chartGeom.scenari || []).forEach(sc => {
-            const vs = sc.greche && sc.greche[iG] ? sc.greche[iG][gr.key] : NaN;
-            if (!isFinite(vs)) return;
-            righe.push({ tipo: 'greca', colore: gr.colore,
-              testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}` });
-          });
-        });
-      }
-    }
-
-    // Nessuna greca accesa: niente riquadro
-    if (!righe.length) {
-      ['hoverBox', 'hoverPallinoC', 'hoverPallinoP', 'hoverTextPrezzo', 'hoverTextCorrente', 'hoverTextPrecedente']
-        .forEach(id => { const n = document.getElementById(id); if (n) n.style.display = 'none'; });
-      if (layer) layer.querySelectorAll('text[data-hover-row]').forEach(n => n.remove());
-      return;
-    }
-
-    // Riquadro più largo se una riga è lunga (greche con l'unità dei $)
-    const boxW = Math.max(210, ...righe.map(r => 28 + 6 * (r.testo.length + (r.extra ? r.extra.length : 0))));
-    const boxH = 8 + righe.length * 15;
-    // Posizione fissa nell'angolo più libero (vedi angoloTooltip), non legata al mouse
-    const { x: boxX, y: boxY } = angoloTooltip(boxW, boxH);
-
-    box.setAttribute('x', boxX);
-    box.setAttribute('y', boxY);
-    box.setAttribute('width', boxW);
-    box.setAttribute('height', boxH);
-    box.style.display = '';
-
-    if (palC && palP) {
-      let idxCorr = -1, idxPrec = -1;
-      for (let i = 0; i < righe.length; i++) {
-        if (righe[i].tipo === 'corrente' && idxCorr < 0) idxCorr = i;
-        if (righe[i].tipo === 'precedente' && idxPrec < 0) idxPrec = i;
-      }
-      if (idxCorr >= 0) {
-        palC.setAttribute('cx', boxX + 10);
-        palC.setAttribute('cy', boxY + 16 + idxCorr * 15);
-        palC.style.display = '';
-      } else {
-        palC.style.display = 'none';
-      }
-      if (idxPrec >= 0) {
-        palP.setAttribute('cx', boxX + 10);
-        palP.setAttribute('cy', boxY + 16 + idxPrec * 15);
-        palP.style.display = '';
-      } else {
-        palP.style.display = 'none';
-      }
-    }
-
-    if (layer) {
-      layer.querySelectorAll('text[data-hover-row]').forEach(n => n.remove());
-      for (let i = 0; i < righe.length; i++) {
-        const r = righe[i];
-        const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        t.setAttribute('data-hover-row', String(i));
-        t.setAttribute('font-size', '11');
-        t.setAttribute('font-family', 'Segoe UI, Roboto, sans-serif');
-        const hasPallino = (r.tipo === 'corrente' || r.tipo === 'precedente');
-        t.setAttribute('x', boxX + (hasPallino ? 22 : 10));
-        t.setAttribute('y', boxY + 16 + i * 15);
-        t.textContent = r.testo.replace(/^[●○]\s*/, '');
-        if (r.extra) {
-          const ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-          ts.setAttribute('dx', '10');
-          ts.setAttribute('fill', '#a8b0c0');
-          ts.textContent = r.extra;
-          t.appendChild(ts);
-        }
-        if (r.tipo === 'prezzo') t.setAttribute('fill', '#a8b0c0');
-        else if (r.tipo === 'corrente') t.setAttribute('fill', chartGeom.activeColor);
-        else if (r.tipo === 'greca') t.setAttribute('fill', r.colore);
-        else t.setAttribute('fill', '#fb923c');
-        layer.appendChild(t);
-      }
-      [tPrezzo, tCorr, tPrec].forEach(t => { if (t) t.style.display = 'none'; });
-    }
+    disegnaProiezioni(document.getElementById('hoverLayer'), px, nearestC, nearestP, iC, fmt);
   }
 
   function touchPointFrac(svg, t0, t1) {
