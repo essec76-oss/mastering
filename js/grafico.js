@@ -903,6 +903,8 @@ let rotellaZoomAttiva = false;
       if (ptsEl) ptsEl.textContent = fmtPts(v);
       if (pctEl) pctEl.textContent = fmtPct(v);
       if (sigEl) sigEl.textContent = fmtSigma(v);
+      const dati = el(valEl.id.replace('Tab', 'Dati')); // senza breakeven: solo il trattino
+      if (dati) dati.hidden = (v == null || !isFinite(v));
     };
 
     if (!bes.length || !(spot > 0)) {

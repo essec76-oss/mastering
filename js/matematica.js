@@ -240,16 +240,16 @@
     };
   }
 
-  // Scrive la POP di tocco nel riquadro Breakeven: colonna «Tocco» e, con un BE sopra
-  // e uno sotto lo spot, la riga «Almeno uno dei due»
+  // Scrive la POP di tocco accanto a ogni breakeven e, con un BE sopra
+  // e uno sotto lo spot, la riga «Tocco di uno dei due»
   function updateToccoLabel(res) {
     const fmt = p => (p == null || !isFinite(p)) ? '—'
       : (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
     const s = el('beSupTocco'), i = el('beInfTocco');
     if (s) s.textContent = res ? fmt(res.sup) : '—';
     if (i) i.textContent = res ? fmt(res.inf) : '—';
-    const riga = el('beTuttiRiga'), due = !!res && res.su !== null && res.giu !== null;
-    if (riga) riga.hidden = !due;
+    const due = !!res && res.su !== null && res.giu !== null;
+    document.querySelectorAll('.be-tutti').forEach(e => { e.hidden = !due; });
     if (el('beTuttiTocco')) el('beTuttiTocco').textContent = due ? fmt(res.almenoUno) : '—';
   }
 

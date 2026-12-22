@@ -2241,6 +2241,7 @@ body.modalita-locked #btnReset {
   .riepilogo .riepilogo-grid .rg-val.big { font-size: 16px; padding: 4px 8px; }
   /* P&L e POP: valore su 2 colonne, confronto con la scheda precedente sulle altre 2 */
   .riepilogo .riepilogo-grid .rg-val { grid-column: span 2 !important; }
+  .riepilogo .riepilogo-grid .rg-be { grid-column: span 2 !important; font-size: 11px; }
   .riepilogo .riepilogo-grid .rg-cmp {
     grid-column: span 2 !important;
     white-space: normal;

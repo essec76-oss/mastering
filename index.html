@@ -657,7 +657,7 @@
   <div class="rg-scenario-dati" id="rgScenarioDati" hidden></div>
   <div class="highlight rg-layout" style="margin-top:0;">
     <!-- Colonna Valore: solo i dati che non stanno già nei riquadri a destra
-         (breakeven e POP di tocco → Breakeven; delta → Greche allo spot) -->
+         (delta → Greche allo spot) -->
     <div class="riepilogo-grid">
       <span class="rg-head"></span>
       <span class="rg-head">Valore</span>
@@ -669,6 +669,24 @@
       <span class="rg-label" title="Valutato alla scadenza della gamba opzioni più corta: le gambe in scadenza al valore intrinseco, le gambe più lunghe (calendar) al prezzo teorico col tempo residuo a quella data.">PL A SCADENZA</span>
       <strong id="pnlScadenzaTot" class="rg-val big">—</strong>
       <span id="pnlScadCmp" class="rg-cmp" style="display:none;" title="Valore della scheda precedente e differenza (corrente − precedente)"></span>
+      <div class="rg-sep"></div>
+      <!-- Breakeven: prezzo, distanza dallo spot, tocco e lato del profitto -->
+      <span class="rg-label" title="Breakeven superiore a scadenza. Accanto: distanza dallo spot in punti, in % e in deviazioni standard; probabilità che il prezzo lo tocchi prima della scadenza; da che parte sta il profitto">BE SUPERIORE</span>
+      <strong id="beSupTab" class="rg-val">—</strong>
+      <span class="rg-be" id="beSupDati" hidden>
+        <span class="rg-be-riga"><span id="beSupDist">—</span><span id="beSupPct">—</span><span id="beSupSigma" class="sigma">—</span></span>
+        <span class="rg-be-riga rg-be-sub"><span>tocco <b id="beSupTocco">—</b></span><span id="beSupLato"></span></span>
+      </span>
+      <span class="rg-label" title="Breakeven inferiore a scadenza. Accanto: distanza dallo spot in punti, in % e in deviazioni standard; probabilità che il prezzo lo tocchi prima della scadenza; da che parte sta il profitto">BE INFERIORE</span>
+      <strong id="beInfTab" class="rg-val">—</strong>
+      <span class="rg-be" id="beInfDati" hidden>
+        <span class="rg-be-riga"><span id="beInfDist">—</span><span id="beInfPct">—</span><span id="beInfSigma" class="sigma">—</span></span>
+        <span class="rg-be-riga rg-be-sub"><span>tocco <b id="beInfTocco">—</b></span><span id="beInfLato"></span></span>
+      </span>
+      <!-- Solo con un BE sopra e uno sotto lo spot (updateToccoLabel) -->
+      <span class="rg-label be-tutti" hidden title="Probabilità che il prezzo tocchi almeno uno dei due breakeven prima della scadenza">TOCCO DI UNO DEI DUE</span>
+      <strong id="beTuttiTocco" class="rg-val be-tutti" hidden>—</strong>
+      <span class="rg-fill be-tutti" hidden></span>
       <div class="rg-sep"></div>
       <!-- Probabilità di profitto: l'etichetta cambia in base ai breakeven -->
       <span class="rg-label wrap" id="popLabel" title="Probabilità che a scadenza il P&L sia positivo (lognormale, Vol ATM, orizzonte prima scadenza)">Probabilità di profitto nell'intervallo</span>
@@ -703,22 +721,8 @@
       </div>
     </div>
 
-    <!-- Riquadri: Breakeven, Greche allo spot, Scenario a scadenza -->
+    <!-- Riquadri: Greche allo spot, Scenario a scadenza, Payoff a scadenza -->
     <div class="rg-dx">
-      <section class="rg-card">
-        <div class="rg-card-head"><h3>Breakeven</h3><span id="rgBeNota" class="rg-card-nota">distanze dallo spot</span></div>
-        <div class="rg-scroll">
-          <table class="rg-tab">
-            <thead><tr><th scope="col">Livello</th><th scope="col">Prezzo</th><th scope="col">Distanza</th><th scope="col">%</th><th scope="col" title="Distanza dallo spot in deviazioni standard (Vol ATM, orizzonte prima scadenza)">σ</th><th scope="col" title="POP di tocco: probabilità che il prezzo tocchi questo breakeven almeno una volta prima della scadenza (Vol ATM, orizzonte prima scadenza)">Tocco</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Superiore <span id="beSupLato" class="rg-sub"></span></th><td id="beSupTab">—</td><td id="beSupDist">—</td><td id="beSupPct">—</td><td id="beSupSigma" class="sigma">—</td><td id="beSupTocco">—</td></tr>
-              <tr><th scope="row">Inferiore <span id="beInfLato" class="rg-sub"></span></th><td id="beInfTab">—</td><td id="beInfDist">—</td><td id="beInfPct">—</td><td id="beInfSigma" class="sigma">—</td><td id="beInfTocco">—</td></tr>
-              <!-- Solo con un BE sopra e uno sotto lo spot (updateToccoLabel) -->
-              <tr id="beTuttiRiga" hidden title="Probabilità che il prezzo tocchi almeno uno dei due breakeven più vicini allo spot prima della scadenza"><th scope="row" colspan="5">Almeno uno dei due</th><td id="beTuttiTocco">—</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
       <div class="rg-dx-griglia">
         <section class="rg-card">
           <div class="rg-card-head"><h3>Greche allo spot</h3><span class="rg-card-nota">totali della scheda</span></div>
