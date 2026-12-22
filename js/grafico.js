@@ -219,7 +219,7 @@
   // Gamma / vega / theta: solo opzioni (i futures non hanno convessità né vega).
   // Vanna: variazione del delta per +1 punto di vol (stessa unità del vega).
   // Charm: variazione del delta in 1 giorno (stessa unità del theta, come TWS).
-  // Vanna e charm sono variazioni di delta: scalate come il delta (NES/MES/ES).
+  // Gamma, vanna e charm sono variazioni di delta: scalate come il delta (NES/MES/ES).
   function grecheTotaliAt(scheda, S, rc) {
     const mondo = mondoAttivo();
     const basis = parseFloat(scheda.basis) || 0;
@@ -270,7 +270,7 @@
       const segno = opz.pos === 'SELL' ? -1 : 1;
       const sc = scala(opz.strumento || 'MES');
       if (isFinite(g.delta)) tot.delta += segno * qta * g.delta * sc;
-      if (isFinite(g.gamma)) { tot.gamma += segno * qta * g.gamma; tot.gammaUsd += segno * qta * g.gamma * moltOpz(opz); }
+      if (isFinite(g.gamma)) { tot.gamma += segno * qta * g.gamma * sc; tot.gammaUsd += segno * qta * g.gamma * moltOpz(opz); }
       if (isFinite(g.vega))  { tot.vega  += segno * qta * g.vega; tot.vegaUsd += segno * qta * g.vega * moltOpz(opz); }
       if (isFinite(theta))   { tot.theta += segno * qta * theta;  tot.thetaUsd += segno * qta * theta * moltOpz(opz); }
       if (isFinite(vanna))   tot.vanna += segno * qta * vanna * sc;
