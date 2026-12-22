@@ -375,7 +375,8 @@
 
   // «Greche $» sul grafico: il valore di una greca in dollari (v = greche totali a un prezzo).
   // Delta: P&L per punto (o frazione, vedi passoPunto). Vega e theta: P&L per +1 punto di vol
-  // e per 1 giorno. Gamma, vanna e charm: di quanto cambia il Delta in $. '' se non si applica (POP).
+  // e per 1 giorno. Gamma, vanna e charm: di quanto cambia il Delta in $.
+  // Restituisce { importo, unita }; null se non si applica (POP).
   function grecaInDollari(key, v, spot) {
     const passo = passoPunto(spot);
     const dollari = x => {
@@ -385,14 +386,17 @@
     };
     const perPunto = moltiplicatoreDelta() * passo;
     switch (key) {
-      case 'delta': return dollari(v.delta * perPunto) + ' ' + testoPasso(passo);
-      case 'gamma': return dollari(v.gammaUsd * passo * passo) + ' sul Delta $ ' + testoPasso(passo);
-      case 'vega':  return dollari(v.vegaUsd) + ' per +1 punto vol';
-      case 'theta': return dollari(v.thetaUsd) + ' al giorno';
-      case 'vanna': return dollari(v.vanna * perPunto) + ' sul Delta $ per +1 punto vol';
-      case 'charm': return dollari(v.charm * perPunto) + ' sul Delta $ in 1 giorno';
-      default: return '';
+      case 'delta': return { importo: dollari(v.delta * perPunto), unita: '$ ' + testoPasso(passo) };
+      case 'gamma': return { importo: dollari(v.gammaUsd * passo * passo), unita: '$ sul Delta ' + testoPasso(passo) };
+      case 'vega':  return { importo: dollari(v.vegaUsd), unita: '$ per +1 punto vol' };
+      case 'theta': return { importo: dollari(v.thetaUsd), unita: '$ al giorno' };
+      case 'vanna': return { importo: dollari(v.vanna * perPunto), unita: '$ sul Delta per +1 punto vol' };
+      case 'charm': return { importo: dollari(v.charm * perPunto), unita: '$ sul Delta in 1 giorno' };
+      default: return null;
     }
+  }
+  function grecheDollariAccese() {
+    return !!(el('showGrecheDollari') && el('showGrecheDollari').checked);
   }
 
   let chartView = {
@@ -1759,6 +1763,8 @@ let rotellaZoomAttiva = false;
   //   coprono i numeri fissi dell'asse e scorrono su e giù con il cursore.
   //   Scadenza = etichetta piena (come la linea spessa), Now = etichetta bordata
   //   (linea sottile), scenari = bordo tratteggiato. Colori delle curve.
+  // - Con «Greche $» acceso, anche le greche accese: importo in $ sull'asse sinistro, in linea
+  //   con il pallino sulla curva della greca (nome e colore della greca; scenari tratteggiati).
   // - Prezzo sull'asse in basso, sotto la linea verticale.
   // Etichette troppo vicine si scostano quanto basta per non sovrapporsi.
   function disegnaProiezioni(layer, px, nearestC, nearestP, iC, fmt) {
@@ -1792,10 +1798,11 @@ let rotellaZoomAttiva = false;
     layer.insertBefore(crea('rect', { x: xP - wP / 2, y: H - padB + 2, width: wP, height: 17, rx: 3,
       fill: '#a8b0c0' }), tP);
 
-    // P&L sull'asse sinistro (solo se l'asse mostra il P&L)
-    if (!g.etichettaY) return;
     const voci = [];
-    const aggiungi = (v, colore, tipo) => { if (isFinite(v)) voci.push({ v, colore, tipo }); };
+    // P&L sull'asse sinistro (solo se l'asse mostra il P&L)
+    const aggiungi = (v, colore, tipo) => {
+      if (g.etichettaY && isFinite(v)) voci.push({ v, colore, tipo, yDot: yPix(v), testo: fmt(v) });
+    };
     if (vis.corrente.expiry) aggiungi(nearestC.pnlExpiry, g.activeColor, 'scad');
     if (vis.corrente.now) aggiungi(nearestC.pnlNow, g.activeColor, 'now');
     if (nearestP && vis.precedente) {
@@ -1810,6 +1817,15 @@ let rotellaZoomAttiva = false;
       if (vc.tipo !== 'now') continue;
       if (voci.some(a => a.tipo === 'scad' && a.colore === vc.colore && Math.abs(a.v - vc.v) < 0.005)) voci.splice(i, 1);
     }
+    // Greche in dollari: ogni curva ha la sua scala, il pallino sta sulla curva della greca
+    if (g.greche && iC >= 0 && grecheDollariAccese()) g.greche.attive.forEach(gr => {
+      const aggiungiGreca = (valori, tipo) => {
+        const d = valori && isFinite(valori[gr.key]) ? grecaInDollari(gr.key, valori, chartView.lastSpot) : null;
+        if (d) voci.push({ colore: gr.colore, tipo, yDot: g.greche.y[gr.key](valori[gr.key]), testo: gr.label + ' ' + d.importo });
+      };
+      aggiungiGreca(g.greche.valori[iC], 'greca');
+      (g.scenari || []).forEach(sc => aggiungiGreca(sc.greche && sc.greche[iC], 'scenario'));
+    });
     if (!voci.length) return;
     // Pallini pieni (scadenza) disegnati sopra quelli bordati
     voci.sort((a, b) => (a.tipo === 'scad') - (b.tipo === 'scad'));
@@ -1817,7 +1833,6 @@ let rotellaZoomAttiva = false;
     const hE = 16;
     const yAlto = padT, yBasso = H - padB;
     voci.forEach(vc => {
-      vc.yDot = yPix(vc.v);
       vc.dentro = vc.yDot >= yAlto && vc.yDot <= yBasso;
       vc.yEt = Math.max(yAlto + hE / 2, Math.min(yBasso - hE / 2, vc.yDot));
     });
@@ -1843,7 +1858,7 @@ let rotellaZoomAttiva = false;
       const pieno = vc.tipo === 'scad';
       const t = crea('text', { y: vc.yEt + 3.5, fill: pieno ? '#0c0e12' : vc.colore, 'font-size': 10,
         'font-weight': pieno ? 700 : 600, 'font-family': font, 'text-anchor': 'end' });
-      t.textContent = fmt(vc.v);
+      t.textContent = vc.testo;
       const w = Math.max(padL - 2, misura(t) + 10);
       t.setAttribute('x', 1 + w - 5);
       const r = crea('rect', { x: 1, y: vc.yEt - hE / 2, width: w, height: hE, rx: 3,
@@ -1859,10 +1874,12 @@ let rotellaZoomAttiva = false;
   // dimensione del riquadro, così resta fermo mentre il cursore si sposta.
   function angoloTooltip(boxW, boxH) {
     const g = chartGeom;
-    const chiave = boxW + 'x' + boxH;
+    // Con le greche in $ proiettate a sinistra, il riquadro lascia spazio alle loro etichette
+    const spazioSx = (g.greche && grecheDollariAccese()) ? 70 : 0;
+    const chiave = boxW + 'x' + boxH + 'x' + spazioSx;
     if (g._angoloTooltip && g._angoloTooltip.chiave === chiave) return g._angoloTooltip;
     const m = 6;
-    const xSx = g.padL + m, xDx = Math.max(2, g.W - g.padR - m - boxW);
+    const xDx = Math.max(2, g.W - g.padR - m - boxW), xSx = Math.min(g.padL + m + spazioSx, Math.max(g.padL + m, xDx));
     const yAlto = g.padT + m, yBasso = Math.max(g.padT + m, g.H - g.padB - m - boxH);
     const angoli = [
       { x: xSx, y: yBasso }, { x: xDx, y: yBasso },
@@ -1971,7 +1988,7 @@ let rotellaZoomAttiva = false;
     const layer = document.getElementById('hoverLayer');
     disegnaProiezioni(layer, px, nearestC, nearestP, iC, fmt);
 
-    // Nel riquadro restano solo le greche accese (scale diverse dal P&L)
+    // Nel riquadro restano solo le greche accese, nella loro unità (scale diverse dal P&L)
     const righe = [];
 
     // Greche accese: valore reale (non scalato) al prezzo del cursore
@@ -1979,7 +1996,7 @@ let rotellaZoomAttiva = false;
     if (gh && gh.attive.length) {
       const iG = ptsCorrente.indexOf(nearestC);
       const vG = iG >= 0 ? gh.valori[iG] : null;
-      const dollariAccesi = !!(el('showGrecheDollari') && el('showGrecheDollari').checked);
+      const dollariAccesi = grecheDollariAccese();
       if (vG) {
         gh.attive.forEach(gr => {
           const v = vG[gr.key];
@@ -1989,15 +2006,16 @@ let rotellaZoomAttiva = false;
             ? `sopra ${x.toFixed(2)}% · sotto ${(100 - x).toFixed(2)}%`
             : (x >= 0 ? '+' : '') + x.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
           const txt = fmtG(v);
-          // «Greche $» acceso: sulla stessa riga anche il valore in dollari
-          const inDollari = valori => dollariAccesi ? grecaInDollari(gr.key, valori, chartView.lastSpot) : '';
-          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`, extra: inDollari(vG) });
+          // «Greche $» acceso: gli importi sono proiettati sull'asse sinistro (disegnaProiezioni),
+          // qui resta accanto a ogni greca a cosa si riferiscono quei dollari
+          const d = dollariAccesi ? grecaInDollari(gr.key, vG, chartView.lastSpot) : null;
+          righe.push({ tipo: 'greca', colore: gr.colore, testo: `${gr.label}  ${txt}`, extra: d ? d.unita : '' });
           // Stessa greca negli scenari what-if accesi
           (chartGeom.scenari || []).forEach(sc => {
             const vs = sc.greche && sc.greche[iG] ? sc.greche[iG][gr.key] : NaN;
             if (!isFinite(vs)) return;
             righe.push({ tipo: 'greca', colore: gr.colore,
-              testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}`, extra: inDollari(sc.greche[iG]) });
+              testo: `${gr.label} · ${sc.nome}  ${fmtG(vs)}` });
           });
         });
       }
@@ -2011,7 +2029,7 @@ let rotellaZoomAttiva = false;
       return;
     }
 
-    // Riquadro più largo se una riga è lunga (greche con il valore in $)
+    // Riquadro più largo se una riga è lunga (greche con l'unità dei $)
     const boxW = Math.max(210, ...righe.map(r => 28 + 6 * (r.testo.length + (r.extra ? r.extra.length : 0))));
     const boxH = 8 + righe.length * 15;
     // Posizione fissa nell'angolo più libero (vedi angoloTooltip), non legata al mouse
@@ -2060,7 +2078,7 @@ let rotellaZoomAttiva = false;
         if (r.extra) {
           const ts = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
           ts.setAttribute('dx', '10');
-          ts.setAttribute('fill', '#ffffff');
+          ts.setAttribute('fill', '#a8b0c0');
           ts.textContent = r.extra;
           t.appendChild(ts);
         }
