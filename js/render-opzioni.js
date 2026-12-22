@@ -221,13 +221,13 @@
       { key: 'dte',    label: '' },
       { key: 'ms',     label: '' },
       { key: 'premio', vuota: true },
-      { key: 'price',  label: 'PREZZO ATT.' },
+      { key: 'price',  label: 'PREZZO ATT.', netto: true },
       { key: 'delta',  label: 'DELTA' },
       { key: 'gamma',  label: 'GAMMA' },
       { key: 'vega',   label: 'VEGA' },
       { key: 'theta',  label: 'THETA/gg' },
-      { key: 'temp',   label: 'VAL. TEMP.' },
-      { key: 'intr',   label: 'VAL. INTR.' },
+      { key: 'temp',   label: 'VAL. TEMP.', netto: true },
+      { key: 'intr',   label: 'VAL. INTR.', netto: true },
       { key: 'pop',    label: 'POP' },
       { key: 'pnlScad', label: 'P&L SCAD.' },
       { key: 'pnlNow',  label: 'P&L NOW' },
@@ -237,6 +237,7 @@
       const td = document.createElement('td');
       if (c.vuota) { tr.appendChild(td); return; } // sotto la colonna Premio
       td.dataset.tot = c.key;
+      if (c.netto) td.title = 'Totale netto in punti: opzioni comprate (+) meno opzioni vendute (−), per la quantità';
       if (c.label) {
         const lbl = document.createElement('span');
         lbl.className = 'tot-label';
@@ -640,10 +641,11 @@
       if (isFinite(g.vega))  totVega  += segno * qta * g.vega;
       if (isFinite(g.theta)) totTheta += segno * qta * g.theta;
       if (isFinite(g.price)) {
-        totPrice += g.price;
+        // Valore netto della posizione: BUY +, SELL −, per la quantità (come le greche)
+        totPrice += segno * qta * g.price;
         if (isFinite(g.intrinsic)) {
-          totIntr += g.intrinsic;
-          totTemp += g.price - g.intrinsic;
+          totIntr += segno * qta * g.intrinsic;
+          totTemp += segno * qta * (g.price - g.intrinsic);
         }
       }
       const ps = pnlOpzioneSuScheda(schedaAttiva(), opz, spot, 'expiry', firstExp);
