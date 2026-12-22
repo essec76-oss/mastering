@@ -824,7 +824,7 @@ function reset(senzaConferma) {
   if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
   ['showExpiryCorrente', 'showNowCorrente', 'showExpiryPrecedente', 'showNowPrecedente',
    'showBE', 'showSigmaUI', 'showGrecaDelta', 'showGrecaGamma', 'showGrecaVega',
-   'showGrecaTheta', 'showGrecaVanna', 'showGrecaCharm', 'showGrecaPop'].forEach(id => {
+   'showGrecaTheta', 'showGrecaVanna', 'showGrecaCharm', 'showGrecaPop', 'showGrecheDollari'].forEach(id => {
     const c = el(id);
     if (c) c.checked = c.defaultChecked;
   });

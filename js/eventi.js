@@ -167,7 +167,7 @@ window.aggiornaEtichetteVisioni();
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
-['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm','showGrecaPop'].forEach(id => {
+['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm','showGrecaPop','showGrecheDollari'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
 });
 // Spiegazione delle greche: se il pulsante è vicino al bordo destro
