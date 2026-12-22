@@ -240,23 +240,17 @@
     };
   }
 
-  // Scrive la POP di tocco nel riepilogo (riga sotto la POP e colonna «Tocco» del
-  // riquadro Breakeven)
+  // Scrive la POP di tocco accanto a ogni breakeven e, con un BE sopra
+  // e uno sotto lo spot, la riga «Tocco di uno dei due»
   function updateToccoLabel(res) {
     const fmt = p => (p == null || !isFinite(p)) ? '—'
       : (p * 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
-    const fmtBe = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const v = el('popToccoValue');
-    if (v) {
-      v.textContent = res ? fmt(res.almenoUno) : '—';
-      v.title = !res ? 'Probabilità di toccare il breakeven prima della scadenza'
-        : (res.su !== null && res.giu !== null)
-          ? 'Probabilità di toccare almeno uno dei due breakeven (' + fmtBe(res.giu) + ' e ' + fmtBe(res.su) + ') prima della scadenza'
-          : 'Probabilità di toccare il breakeven ' + fmtBe(res.su !== null ? res.su : res.giu) + ' prima della scadenza';
-    }
     const s = el('beSupTocco'), i = el('beInfTocco');
     if (s) s.textContent = res ? fmt(res.sup) : '—';
     if (i) i.textContent = res ? fmt(res.inf) : '—';
+    const due = !!res && res.su !== null && res.giu !== null;
+    document.querySelectorAll('.be-tutti').forEach(e => { e.hidden = !due; });
+    if (el('beTuttiTocco')) el('beTuttiTocco').textContent = due ? fmt(res.almenoUno) : '—';
   }
 
   // POP delle righe BE: la zona di profitto che sta oltre il breakeven.

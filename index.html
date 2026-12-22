@@ -656,7 +656,8 @@
   <!-- Avviso: dati calcolati con lo scenario acceso (calcola-tutto.js) -->
   <div class="rg-scenario-dati" id="rgScenarioDati" hidden></div>
   <div class="highlight rg-layout" style="margin-top:0;">
-    <!-- Colonna Valore (invariata: stessi id, stessi calcoli) -->
+    <!-- Colonna Valore: solo i dati che non stanno già nei riquadri a destra
+         (delta → Greche allo spot) -->
     <div class="riepilogo-grid">
       <span class="rg-head"></span>
       <span class="rg-head">Valore</span>
@@ -669,29 +670,28 @@
       <strong id="pnlScadenzaTot" class="rg-val big">—</strong>
       <span id="pnlScadCmp" class="rg-cmp" style="display:none;" title="Valore della scheda precedente e differenza (corrente − precedente)"></span>
       <div class="rg-sep"></div>
-      <!-- Breakeven: valore (distanze nel riquadro Breakeven) -->
-      <span class="rg-label" title="Breakeven superiore (distanze dallo spot nel riquadro Breakeven)">BE SUPERIORE</span>
-      <strong id="beSup" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <span class="rg-label" title="Breakeven inferiore (distanze dallo spot nel riquadro Breakeven)">BE INFERIORE</span>
-      <strong id="beInf" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
+      <!-- Breakeven: prezzo, distanza dallo spot, tocco e lato del profitto -->
+      <span class="rg-label" title="Breakeven superiore a scadenza. Accanto: distanza dallo spot in punti, in % e in deviazioni standard; probabilità che il prezzo lo tocchi prima della scadenza; da che parte sta il profitto">BE SUPERIORE</span>
+      <strong id="beSupTab" class="rg-val">—</strong>
+      <span class="rg-be" id="beSupDati" hidden>
+        <span class="rg-be-riga"><span id="beSupDist">—</span><span id="beSupPct">—</span><span id="beSupSigma" class="sigma">—</span></span>
+        <span class="rg-be-riga rg-be-sub"><span>tocco <b id="beSupTocco">—</b></span><span id="beSupLato"></span></span>
+      </span>
+      <span class="rg-label" title="Breakeven inferiore a scadenza. Accanto: distanza dallo spot in punti, in % e in deviazioni standard; probabilità che il prezzo lo tocchi prima della scadenza; da che parte sta il profitto">BE INFERIORE</span>
+      <strong id="beInfTab" class="rg-val">—</strong>
+      <span class="rg-be" id="beInfDati" hidden>
+        <span class="rg-be-riga"><span id="beInfDist">—</span><span id="beInfPct">—</span><span id="beInfSigma" class="sigma">—</span></span>
+        <span class="rg-be-riga rg-be-sub"><span>tocco <b id="beInfTocco">—</b></span><span id="beInfLato"></span></span>
+      </span>
+      <!-- Solo con un BE sopra e uno sotto lo spot (updateToccoLabel) -->
+      <span class="rg-label be-tutti" hidden title="Probabilità che il prezzo tocchi almeno uno dei due breakeven prima della scadenza">TOCCO DI UNO DEI DUE</span>
+      <strong id="beTuttiTocco" class="rg-val be-tutti" hidden>—</strong>
+      <span class="rg-fill be-tutti" hidden></span>
       <div class="rg-sep"></div>
       <!-- Probabilità di profitto: l'etichetta cambia in base ai breakeven -->
       <span class="rg-label wrap" id="popLabel" title="Probabilità che a scadenza il P&L sia positivo (lognormale, Vol ATM, orizzonte prima scadenza)">Probabilità di profitto nell'intervallo</span>
       <strong id="popValue" class="rg-val pop">—</strong>
       <span id="popCmp" class="rg-cmp" style="display:none;" title="POP della scheda precedente e differenza in punti percentuali (corrente − precedente)"></span>
-      <!-- POP di tocco: probabilità di toccare il breakeven prima della scadenza -->
-      <span class="rg-label wrap" title="Probabilità che il prezzo tocchi il breakeven almeno una volta prima della scadenza (non solo che ci finisca). Con BE sopra e sotto lo spot: almeno uno dei due più vicini. Stessa distribuzione della POP: Vol ATM, prima scadenza (30 giorni con soli futures). Valori per ciascun BE nel riquadro Breakeven.">POP di tocco</span>
-      <strong id="popToccoValue" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <div class="rg-sep"></div>
-      <!-- Delta totale -->
-      <span class="rg-label" title="Delta netto: azioni equivalenti (mondo AZIONI) o contratti equivalenti del contratto di riferimento (mondo FUT). Sotto: quanto muove il P&L per ogni punto di movimento del sottostante">DELTA TOTALE</span>
-      <strong id="deltaTot" class="rg-val">—</strong>
-      <span class="rg-fill"></span>
-      <span class="rg-label"></span>
-      <strong id="deltaSens" class="rg-val rg-wide">—</strong>
       <div class="rg-sep"></div>
       <!-- PmG, Margine, ROI -->
       <span class="rg-label" id="pmgLabel" title="Profitto medio giornaliero: PL a scadenza di tutti i totali combinati (azioni/futures + opzioni + cash) / giorni totali dell'operazione (dalla Matrice: data analisi iniziale → prima scadenza tra le opzioni attive). Visibile ogni volta che c'è almeno un'opzione attiva, in qualunque modalità.">PmG giornaliero</span>
@@ -721,21 +721,8 @@
       </div>
     </div>
 
-    <!-- Riquadri: Breakeven, Greche allo spot, Scenario a scadenza -->
+    <!-- Riquadri: Greche allo spot, Scenario a scadenza, Payoff a scadenza -->
     <div class="rg-dx">
-      <section class="rg-card">
-        <div class="rg-card-head"><h3>Breakeven</h3><span id="rgBeNota" class="rg-card-nota">distanze dallo spot</span></div>
-        <div class="rg-scroll">
-          <table class="rg-tab">
-            <thead><tr><th scope="col">Livello</th><th scope="col">Prezzo</th><th scope="col">Distanza</th><th scope="col">%</th><th scope="col" title="Distanza dallo spot in deviazioni standard (Vol ATM, orizzonte prima scadenza)">σ</th><th scope="col" title="POP di tocco: probabilità che il prezzo tocchi questo breakeven almeno una volta prima della scadenza (Vol ATM, orizzonte prima scadenza)">Tocco</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Superiore</th><td id="beSupTab">—</td><td id="beSupDist">—</td><td id="beSupPct">—</td><td id="beSupSigma" class="sigma">—</td><td id="beSupTocco">—</td></tr>
-              <tr><th scope="row">Inferiore</th><td id="beInfTab">—</td><td id="beInfDist">—</td><td id="beInfPct">—</td><td id="beInfSigma" class="sigma">—</td><td id="beInfTocco">—</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div id="rgMappa" class="rg-mappa" title="Prezzi da −2σ a +2σ attorno allo spot (σ con la Vol ATM, orizzonte prima scadenza). Verde = in profitto a scadenza, rosso = in perdita; parentesi gialla = fascia ±1σ; linea azzurra = spot, linee verdi = breakeven"></div>
-      </section>
       <div class="rg-dx-griglia">
         <section class="rg-card">
           <div class="rg-card-head"><h3>Greche allo spot</h3><span class="rg-card-nota">totali della scheda</span></div>

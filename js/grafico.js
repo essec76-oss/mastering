@@ -373,17 +373,20 @@
       { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${testoPasso(passo)})`;
   }
 
+  // Importo in dollari con segno: +$3.69, −$0.0047 (4 decimali sotto 10 centesimi, per leggerlo)
+  function formatDollari(x) {
+    if (!isFinite(x)) return '—';
+    const dec = Math.abs(x) > 0 && Math.abs(x) < 0.1 ? 4 : 2;
+    return (x >= 0 ? '+' : '−') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
   // «Greche $» sul grafico: il valore di una greca in dollari (v = greche totali a un prezzo).
   // Delta: P&L per punto (o frazione, vedi passoPunto). Vega e theta: P&L per +1 punto di vol
   // e per 1 giorno. Gamma, vanna e charm: di quanto cambia il Delta in $.
   // Restituisce { importo, unita }; null se non si applica (POP).
   function grecaInDollari(key, v, spot) {
     const passo = passoPunto(spot);
-    const dollari = x => {
-      if (!isFinite(x)) return '—';
-      const dec = Math.abs(x) > 0 && Math.abs(x) < 0.1 ? 4 : 2; // importi piccoli leggibili
-      return (x >= 0 ? '+' : '−') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    };
+    const dollari = formatDollari;
     const perPunto = moltiplicatoreDelta() * passo;
     const perPt = passo === 1 ? '/pt' : '/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' pt';
     switch (key) {
@@ -859,8 +862,8 @@ let rotellaZoomAttiva = false;
   }
 
   function updateBreakevenLabels(bes, spot) {
-    const beInfEl = el('beInf');
-    const beSupEl = el('beSup');
+    const beInfEl = el('beInfTab');
+    const beSupEl = el('beSupTab');
     const beInfPtsEl = el('beInfDist');
     const beSupPtsEl = el('beSupDist');
     const beInfPctEl = el('beInfPct');
@@ -900,11 +903,11 @@ let rotellaZoomAttiva = false;
 
     const setBlock = (valEl, ptsEl, pctEl, sigEl, v) => {
       valEl.textContent = fmtVal(v);
-      const tabEl = el(valEl.id + 'Tab'); // prezzo ripetuto nella tabella del riquadro Breakeven
-      if (tabEl) tabEl.textContent = fmtVal(v);
       if (ptsEl) ptsEl.textContent = fmtPts(v);
       if (pctEl) pctEl.textContent = fmtPct(v);
       if (sigEl) sigEl.textContent = fmtSigma(v);
+      const dati = el(valEl.id.replace('Tab', 'Dati')); // senza breakeven: solo il trattino
+      if (dati) dati.hidden = (v == null || !isFinite(v));
     };
 
     if (!bes.length || !(spot > 0)) {
@@ -928,7 +931,7 @@ let rotellaZoomAttiva = false;
     setBlock(beSupEl, beSupPtsEl, beSupPctEl, beSupSigEl, sup);
   }
 
-  // Riepilogo: riquadri «Greche allo spot», «Scenario a scadenza» e mappa dei BE
+  // Riepilogo: riquadri «Greche allo spot», «Scenario a scadenza» e lato del profitto dei BE
   function aggiornaRiquadriRiepilogo(scheda, rc, spot, bes) {
     const set = (id, txt, segno) => {
       const e = el(id);
@@ -940,20 +943,16 @@ let rotellaZoomAttiva = false;
     };
     const conSegno = (v, dig) => !isFinite(v) ? '—'
       : (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dig, maximumFractionDigits: dig });
-    const mappa = el('rgMappa');
-    const nota = el('rgBeNota');
 
     if (!(spot > 0)) {
       ['rgDelta', 'rgDeltaL', 'rgGamma', 'rgGammaL', 'rgVega', 'rgVegaL', 'rgTheta', 'rgThetaL',
        'rgVanna', 'rgCharm', 'rgSpot', 'rgVol', 'rgDte', 'rgMov', 'rgPnlGiu', 'rgPnlSu',
        'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
-      if (mappa) mappa.innerHTML = '';
-      if (nota) nota.textContent = 'distanze dallo spot';
+      set('beSupLato', '', 0); set('beInfLato', '', 0);
       return;
     }
-    if (nota) nota.textContent = 'distanze dallo spot ' + formatPrezzo(spot);
 
-    // Greche allo spot (delta come nella colonna Valore)
+    // Greche allo spot
     const g = grecheTotaliAt(scheda, spot, rc);
     const delta = deltaNettoTotale(scheda, rc);
     set('rgDelta', conSegno(delta, 4), delta);
@@ -962,7 +961,9 @@ let rotellaZoomAttiva = false;
     set('rgGamma', conSegno(g.gamma, 4), g.gamma);
     // Di quanto cambia il delta per ogni punto (o frazione di punto)
     const passo = passoPunto(spot);
-    set('rgGammaL', isFinite(g.gamma) ? 'delta ' + conSegno(g.gamma * passo, 4) + ' ' + testoPasso(passo) : '—', g.gamma);
+    // (con passo 1 il numero è lo stesso della colonna Valore: resta solo l'unità)
+    if (passo === 1) set('rgGammaL', 'delta per punto', 0);
+    else set('rgGammaL', isFinite(g.gamma) ? 'delta ' + conSegno(g.gamma * passo, 4) + ' ' + testoPasso(passo) : '—', g.gamma);
     set('rgVega', conSegno(g.vega, 4), g.vega);
     set('rgVegaL', conSegno(g.vegaUsd, 2) + ' per +1 punto vol', 0);
     set('rgTheta', conSegno(g.theta, 4), g.theta);
@@ -1005,11 +1006,25 @@ let rotellaZoomAttiva = false;
       ['rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
     }
 
+    // Accanto a ogni breakeven: da che parte sta il profitto a scadenza
+    // (stessa scelta superiore/inferiore di updateBreakevenLabels)
+    const ord = (bes || []).filter(Number.isFinite).sort((a, b) => a - b);
+    const uno = ord.length === 1;
+    const beInf = uno ? (ord[0] < spot ? ord[0] : null) : (ord.length ? ord[0] : null);
+    const beSup = uno ? (ord[0] < spot ? null : ord[0]) : (ord.length ? ord[ord.length - 1] : null);
+    const lato = be => {
+      if (be === null) return '';
+      const d = be * 1e-4;
+      const sopra = pnlCombinatoAt(scheda, be + d, 'expiry', rc), sotto = pnlCombinatoAt(scheda, be - d, 'expiry', rc);
+      return sopra > sotto ? 'profitto sopra ↑' : (sotto > sopra ? 'profitto sotto ↓' : '');
+    };
+    set('beSupLato', lato(beSup), 0);
+    set('beInfLato', lato(beInf), 0);
+
     const sb = sigmaBandsAt(spot, rc);
     const mov = el('rgMov');
     if (!sb) {
       set('rgMov', '—', 0); set('rgPnlGiu', '—', 0); set('rgPnlSu', '—', 0);
-      if (mappa) mappa.innerHTML = '';
       return;
     }
     if (mov) mov.innerHTML = '±' + formatPrezzo(sb.s1) + ' pt <span class="rg-sub">(' +
@@ -1018,52 +1033,6 @@ let rotellaZoomAttiva = false;
     const pSu = pnlCombinatoAt(scheda, sb.hi1, 'expiry', rc);
     set('rgPnlGiu', isFinite(pGiu) ? (pGiu > 0 ? '+' : '') + formatEuro(pGiu) : '—', pGiu);
     set('rgPnlSu', isFinite(pSu) ? (pSu > 0 ? '+' : '') + formatEuro(pSu) : '—', pSu);
-
-    // Mappa da −2σ a +2σ: fondo rosso = in perdita a scadenza, verde = in profitto,
-    // parentesi gialla con tacche = fascia ±1σ; linee: spot (azzurra) e BE (verdi); legenda sotto
-    if (!mappa) return;
-    const lo = sb.lo2, hi = sb.hi2, w = hi - lo;
-    if (!(w > 0)) { mappa.innerHTML = ''; return; }
-    const pos = x => Math.max(0, Math.min(100, (x - lo) / w * 100));
-    let html = '<div class="rm-track"></div>' +
-      `<div class="rm-band" style="left:${pos(sb.lo1)}%;width:${pos(sb.hi1) - pos(sb.lo1)}%"></div>`;
-    [sb.lo1, sb.hi1].forEach(x => { html += `<div class="rm-sigma" style="left:${pos(x)}%"></div>`; });
-    const N = 160;
-    let inizio = null;
-    for (let i = 0; i <= N; i++) {
-      const x = lo + w * i / N;
-      const prof = pnlCombinatoAt(scheda, x, 'expiry', rc) > 0;
-      if (prof && inizio === null) inizio = i;
-      if ((!prof || i === N) && inizio !== null) {
-        const fine = prof ? i : i - 1;
-        if (fine > inizio) html += `<div class="rm-zona" style="left:${inizio / N * 100}%;width:${(fine - inizio) / N * 100}%"></div>`;
-        inizio = null;
-      }
-    }
-    const beIn = (bes || []).filter(b => isFinite(b) && b >= lo && b <= hi);
-    const haSopra = beIn.some(b => b > spot), haSotto = beIn.some(b => b < spot);
-    html += `<div class="rm-mark" style="left:${pos(spot)}%;background:var(--accent)"></div>`;
-    beIn.forEach(b => { html += `<div class="rm-mark" style="left:${pos(b)}%;background:var(--green)"></div>`; });
-    html += `<span class="rm-lab sx" style="left:0">−2σ<span class="rm-prezzo"> ${formatPrezzo(lo)}</span></span>`;
-    html += `<span class="rm-lab dx" style="left:100%">+2σ<span class="rm-prezzo"> ${formatPrezzo(hi)}</span></span>`;
-    html += `<span class="rm-lab rm-lab-sigma" style="left:${pos(sb.lo1)}%">−1σ<span class="rm-prezzo"> ${formatPrezzo(sb.lo1)}</span></span>`;
-    html += `<span class="rm-lab rm-lab-sigma" style="left:${pos(sb.hi1)}%">+1σ<span class="rm-prezzo"> ${formatPrezzo(sb.hi1)}</span></span>`;
-    const clsSpot = (haSopra && !haSotto) ? 'dx' : ((haSotto && !haSopra) ? 'sx' : '');
-    const padSpot = clsSpot === 'dx' ? 'padding-right:6px;' : (clsSpot === 'sx' ? 'padding-left:6px;' : '');
-    html += `<span class="rm-lab ${clsSpot}" style="left:${pos(spot)}%;${padSpot}color:var(--accent)">Spot ${formatPrezzo(spot)}</span>`;
-    beIn.forEach(b => {
-      const c = b > spot ? 'sx' : 'dx';
-      const pad = c === 'sx' ? 'padding-left:6px;' : 'padding-right:6px;';
-      html += `<span class="rm-lab ${c}" style="left:${pos(b)}%;${pad}top:-14px;color:var(--green)">BE ${formatPrezzo(b)}</span>`;
-    });
-    html += '<div class="rm-legenda">' +
-      '<span><i class="rm-sw rm-sw-prof"></i>In profitto a scadenza</span>' +
-      '<span><i class="rm-sw rm-sw-perd"></i>In perdita a scadenza</span>' +
-      '<span><i class="rm-sw rm-sw-sigma"></i>Fascia ±1σ (≈68% di probabilità)</span>' +
-      '<span><i class="rm-sw rm-sw-spot"></i>Spot</span>' +
-      '<span><i class="rm-sw rm-sw-be"></i>Breakeven</span>' +
-      '</div>';
-    mappa.innerHTML = html;
   }
 
   function aggiornaTogglePrecedente() {
@@ -1251,15 +1220,9 @@ let rotellaZoomAttiva = false;
 
   function aggiornaPayoffPreview(scheda, rc) {
     const spot = parseFloat(el('prezzoSpot').value) || 0;
-    // v27 — Delta netto spostato nel riepilogo (#deltaTot + #deltaSens),
-    // rimosso il vecchio #payoffDeltaNetto dai controlli del grafico.
-    const deltaEl = el('deltaTot');
-    const deltaSensEl = el('deltaSens');
     aggiornaTogglePrecedente();
 
     if (!(spot > 0)) {
-      if (deltaEl) deltaEl.textContent = '—';
-      if (deltaSensEl) deltaSensEl.textContent = '';
       chartView.lastSpot = 0;
       chartView.breakevens = [];
       chartView._sig = null;
@@ -1310,16 +1273,6 @@ let rotellaZoomAttiva = false;
         const scanD = scanRangeForBE(spotD);
         besD = findBreakevensRobust(scheda, spotD, scanD.minS, scanD.maxS, rcD);
         popD = calcolaPOP(scheda, spotD, besD, rcD, scanD.minS, scanD.maxS);
-      }
-      const delta = deltaNettoTotale(scheda, rcD);
-      if (deltaEl) {
-        deltaEl.textContent = formatGreek(delta, 4);
-        deltaEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
-      }
-      if (deltaSensEl) {
-        const sensTxt = deltaSensibilitaPerPunto(delta, spotD);
-        deltaSensEl.textContent = sensTxt || '';
-        deltaSensEl.style.color = delta >= 0 ? 'var(--green)' : 'var(--red)';
       }
       updateBreakevenLabels(besD, spotD);
       updatePOPLabel(popD);
