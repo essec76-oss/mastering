@@ -297,9 +297,9 @@ function sparklineSvg(dati) {
     const spot = (parNum('spot') > 0) ? parNum('spot') : ((dati.prezzoSpot > 0) ? dati.prezzoSpot : 100);
     const scan = scanRangeForBE(spot);
     const bes = findBreakevensRobust(scheda, spot, scan.minS, scan.maxS, rc);
-    const rng = centeredChartRange(spot, bes);
+    const rng = centeredChartRange(spot, bes, strikeAperti(scheda));
     const lo = rng.minS, hi = rng.maxS;
-    const n = 60;
+    const n = 170;   // un punto per pixel: gli spigoli degli strike restano netti
     const pnl = [];
     for (let i = 0; i <= n; i++) {
       const S = lo + (hi - lo) * i / n;

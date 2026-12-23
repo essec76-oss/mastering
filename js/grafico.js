@@ -441,25 +441,22 @@ let rotellaZoomAttiva = false;
     return Math.max(baseW * 6, spot * 2);
   }
 
-  // Strike delle opzioni aperte (su asse Front) della scheda attiva e, se le sue
-  // curve sono accese, della comparazione precedente: «Centra» li inquadra tutti
-  function strikeDaInquadrare() {
+  // Strike delle opzioni aperte di una scheda (su asse Front)
+  function strikeAperti(scheda) {
+    if (!scheda) return [];
     const mondo = mondoAttivo();
-    const out = [];
-    const aggiungi = scheda => {
-      if (!scheda) return;
-      const shift = parseFloat(scheda.basis) || 0;
-      (scheda.opzioni || []).forEach(o => {
-        if (!o || o.attivo === false || o.stato === 'CHIUSA') return;
-        if (mondoOpzione(o) !== mondo) return;
-        const k = strikeInFront(o, shift);
-        if (isFinite(k) && k > 0) out.push(k);
-      });
-    };
-    aggiungi(schedaAttiva());
+    const shift = parseFloat(scheda.basis) || 0;
+    return (scheda.opzioni || [])
+      .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && mondoOpzione(o) === mondo)
+      .map(o => strikeInFront(o, shift))
+      .filter(k => isFinite(k) && k > 0);
+  }
+
+  // Strike della scheda attiva e, se le sue curve sono accese, della comparazione
+  // precedente: «Centra» li inquadra tutti
+  function strikeDaInquadrare() {
     const precAccesa = ['showExpiryPrecedente', 'showNowPrecedente'].some(id => el(id) && el(id).checked);
-    if (precAccesa) aggiungi(schedaPrecedente());
-    return out;
+    return strikeAperti(schedaAttiva()).concat(precAccesa ? strikeAperti(schedaPrecedente()) : []);
   }
 
   function defaultChartRange(spot) {
@@ -519,6 +516,10 @@ let rotellaZoomAttiva = false;
     return { minS, maxS };
   }
 
+  // Quota di larghezza che resta libera, come minimo, tra ogni bordo del grafico e
+  // l'ultimo punto che conta (strike, breakeven, spot)
+  const MARGINE_BORDI = 0.20;
+
   function centeredChartRange(spot, bes, strikes) {
     const valid = (bes || []).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
     // scala di riferimento della struttura: usa il BE se c'è, altrimenti lo spot.
@@ -551,17 +552,19 @@ let rotellaZoomAttiva = false;
     let minS = center - half;
     let maxS = center + half;
 
-    // Tutta l'operazione nel grafico: allarga fino agli strike fuori dalla zona dei breakeven
-    const ks = (strikes || []).filter(k => isFinite(k) && k > 0);
-    if (ks.length) {
-      const kLo = Math.min(...ks), kHi = Math.max(...ks);
-      const pad = (Math.max(maxS, kHi) - Math.min(minS, kLo)) * 0.08;
-      if (kLo - pad < minS) minS = kLo - pad;
-      if (kHi + pad > maxS) maxS = kHi + pad;
-    }
-
     const pav = prezzoMinimoAsse(spot);
     if (minS < pav) { maxS += pav - minS; minS = pav; }
+
+    // Tutta l'operazione nel grafico, con aria ai lati: si allarga solo il lato troppo
+    // stretto e quanto basta; se lo spazio c'è già la vista non cambia
+    const m = MARGINE_BORDI;
+    const punti = valid.concat((strikes || []).filter(k => isFinite(k) && k > 0), spot > 0 ? [spot] : []);
+    if (punti.length) {
+      const lo = Math.min(...punti), hi = Math.max(...punti);
+      minS = Math.max(pav, Math.min(minS, lo - m * (hi - lo) / (1 - 2 * m)));
+      maxS = Math.max(maxS, (hi - m * minS) / (1 - m));
+      minS = Math.max(pav, Math.min(minS, (lo - m * maxS) / (1 - m)));
+    }
 
     return { minS, maxS };
   }
