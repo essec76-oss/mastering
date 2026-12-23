@@ -923,7 +923,7 @@ let rotellaZoomAttiva = false;
     setBlock(beSupEl, beSupPtsEl, beSupPctEl, beSupSigEl, sup);
   }
 
-  // Riepilogo: riquadri «Greche allo spot», «Payoff a scadenza» e lato del profitto dei BE
+  // Riepilogo: riquadri «Greche della strategia», «Payoff a scadenza» e lato del profitto dei BE
   function aggiornaRiquadriRiepilogo(scheda, rc, spot, bes) {
     const set = (id, txt, segno) => {
       const e = el(id);
@@ -936,6 +936,9 @@ let rotellaZoomAttiva = false;
     const conSegno = (v, dig) => !isFinite(v) ? '—'
       : (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dig, maximumFractionDigits: dig });
 
+    // Cosa entra nel totale: opzioni e sottostante della modalità scelta (che pesa solo sul Delta)
+    const sottostante = { 'azioni': 'azioni', 'futures-indici': 'futures', 'futures-commodities': 'futures' }[stato.modalita] || 'sottostante';
+    set('rgGrecheNota', 'opzioni + ' + sottostante + ', allo spot', 0);
     // Movimento di prezzo a cui si riferiscono i dollari di Delta e Gamma (vedi passoPunto)
     set('rgDeltaL', testoPasso(passoPunto(spot)), 0);
     set('rgGammaL', 'delta ' + testoPasso(passoPunto(spot)), 0);
@@ -948,7 +951,7 @@ let rotellaZoomAttiva = false;
       return;
     }
 
-    // Greche allo spot: in punti (prima del moltiplicatore) e in dollari, con la stessa
+    // Greche della strategia allo spot: in punti (prima del moltiplicatore) e in dollari, con la stessa
     // conversione di «Greche $» sul grafico. Verde se positive, rosso se negative.
     const g = grecheTotaliAt(scheda, spot, rc);
     g.delta = deltaNettoTotale(scheda, rc);

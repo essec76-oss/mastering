@@ -228,16 +228,14 @@
     const tr = document.createElement('tr');
     tr.className = 'footer-opzioni';
     // Celle vuote prima dei totali: Nascondi, Lato, Pos, Tipo, Q.tà, Strike, Vol%, Scadenza → 8
-    // (Premio è dopo M/S: cella vuota tra i totali; la colonna DEL è in fondo)
+    // (DTE, M/S e Premio non hanno un totale: ci sta il nome della riga; la colonna DEL è in fondo)
     for (let i = 0; i < 8; i++) {
       const td = document.createElement('td');
       if (i === 1) td.className = 'td-lato';
       tr.appendChild(td);
     }
     const totCells = [
-      { key: 'dte',    label: '' },
-      { key: 'ms',     label: '' },
-      { key: 'premio', vuota: true },
+      { titolo: 'Totale opzioni' },
       { key: 'price',  label: 'PREZZO ATT.', netto: true },
       { key: 'delta',  label: 'DELTA' },
       { key: 'gamma',  label: 'GAMMA' },
@@ -252,7 +250,13 @@
     ];
     totCells.forEach(c => {
       const td = document.createElement('td');
-      if (c.vuota) { tr.appendChild(td); return; } // sotto la colonna Premio
+      tr.appendChild(td);
+      if (c.titolo) {
+        td.className = 'tot-titolo';
+        td.colSpan = 3; // DTE, M/S, Premio
+        td.textContent = c.titolo;
+        return;
+      }
       td.dataset.tot = c.key;
       if (c.netto) td.title = 'Totale netto in punti: opzioni comprate (+) meno opzioni vendute (−), per la quantità';
       if (c.label) {
@@ -265,18 +269,17 @@
       val.className = 'tot-val';
       val.textContent = '—';
       td.appendChild(val);
-      tr.appendChild(td);
     });
     tr.appendChild(document.createElement('td')); // sotto la colonna DEL
     tfoot.appendChild(tr);
 
     // Seconda riga: totale delle greche in dollari, solo opzioni (niente futures né cash).
     // Si vede solo con «Greche $» acceso nel grafico (classe greche-usd, aggiornaFooterOpzioni).
-    // Una cella per colonna, come la riga sopra: così resta allineata anche con «Lato» nascosto.
+    // Stesse celle della riga sopra: così resta allineata anche con «Lato» nascosto.
     const trUsd = document.createElement('tr');
     trUsd.className = 'footer-opzioni footer-greche-usd';
     const celleUsd = {
-      price: { titolo: 'Greche in $' },
+      price: { titolo: 'Greche in $ (solo opzioni)' },
       delta: { key: 'deltaUsd', greca: 'DELTA', tip: 'Delta in dollari, solo opzioni: quanto guadagni o perdi se il sottostante sale di 1 punto (o della frazione indicata)' },
       gamma: { key: 'gammaUsd', greca: 'GAMMA', tip: 'Gamma in dollari, solo opzioni: di quanto cambia il Delta in $ se il sottostante sale di 1 punto (o della frazione indicata)' },
       vega:  { key: 'vegaUsd',  greca: 'VEGA',  tip: 'Vega in dollari, solo opzioni: quanto guadagni o perdi se la volatilità implicita sale di 1 punto' },
@@ -288,10 +291,12 @@
       trUsd.appendChild(td);
     }
     totCells.forEach(c => {
+      if (c.titolo) return; // DTE, M/S e Premio: uniti al nome della riga, qui sotto
       const td = document.createElement('td');
       const u = celleUsd[c.key];
       if (u && u.titolo) {
-        td.className = 'usd-titolo';
+        td.className = 'tot-titolo';
+        td.colSpan = 4; // DTE, M/S, Premio, Prezzo att.
         td.textContent = u.titolo;
       } else if (u) {
         td.dataset.tot = u.key;

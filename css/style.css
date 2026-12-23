@@ -1170,7 +1170,8 @@ tfoot#footOpzioni .tot-val.red   { color: var(--red); }
    Il nome della greca è già in colonna */
 table:not(.greche-usd) .footer-greche-usd { display: none !important; }
 tfoot#footOpzioni .usd-greca { display: none; }
-tfoot#footOpzioni .usd-titolo { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+/* Nome delle due righe dei totali: «Totale opzioni» e «Greche in $ (solo opzioni)» */
+tfoot#footOpzioni .tot-titolo { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 table.greche-usd th.th-greca::after { content: ' $'; }
 
 /* ============================================================
@@ -2223,6 +2224,7 @@ body.modalita-locked #btnReset {
   /* Footer totali: celle vuote nascoste, etichette sopra i valori */
   .options-card .movimenti tfoot tr { background: rgba(155, 89, 182, 0.08); }
   .options-card .movimenti tfoot td:not(:has(.tot-label)) { display: none; }
+  .options-card .movimenti tfoot td.tot-titolo { display: block; grid-column: 1 / -1; text-align: left; }
   .options-card .movimenti tfoot td .tot-label { margin-bottom: 3px; }
   tfoot#footOpzioni .usd-greca { display: inline; }
   .options-card .movimenti table.greche-usd tbody td:has([data-field="delta"], [data-field="gamma"], [data-field="vega"], [data-field="theta"])::before { content: attr(data-label) ' $'; }

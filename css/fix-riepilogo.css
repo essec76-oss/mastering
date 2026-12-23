@@ -32,7 +32,7 @@
 .rg-tab-2 tbody th { font-weight: 400; color: #c3c8d4; }
 .rg-tab td.pos, .rg-usd .pos { color: var(--green); }
 .rg-tab td.neg, .rg-usd .neg { color: var(--red); }
-/* Greche allo spot: accanto all'importo in dollari, in piccolo, a cosa si riferisce.
+/* Greche della strategia: accanto all'importo in dollari, in piccolo, a cosa si riferisce.
    Importi incolonnati; scheda stretta → la scritta va sotto l'importo */
 .rg-greche { container-type: inline-size; }
 .rg-usd small { display: inline-block; width: 9em; margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); text-align: left; }
