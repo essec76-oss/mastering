@@ -183,20 +183,45 @@
     }
 
     const g = calcolaGrecheOpzione(opz);
-    const segno = opz.pos === 'SELL' ? -1 : 1;
-    const qta = opz.qta || 0;
 
     setG('[data-field="teorico"]', g.price, 3);
 
-    const setPos = (f, v, minD, maxD) => {
-      const cell = tr.querySelector(`[data-field="${f}"]`);
-      if (cell) cell.textContent = formatGreekAuto(v, minD, maxD);
-    };
-    setPos('delta', segno * qta * g.delta, 4, 4);
-    setPos('gamma', segno * qta * g.gamma, 4, 4);
-    setPos('vega',  segno * qta * g.vega,  4, 4);
-    setPos('theta', segno * qta * g.theta, 4, 4);
+    scriviGrecheRiga(tr, opz, g);
     aggiornaExtraOpzione(tr, opz);
+  }
+
+  // ---- «Greche in $» (pulsante sotto i totali delle opzioni) ----
+  // Spento (all'apertura e dopo Reset): righe con le greche in contratti, nessun dollaro.
+  // Acceso: le greche di ogni riga passano in dollari e compare il loro totale.
+  let grecheOpzInDollari = false;
+
+  // Unità dei dollari: Delta e Gamma per punto (o frazione sui prezzi bassi, vedi passoPunto)
+  function unitaGrecheUsd(passo) {
+    const perPt = passo === 1 ? '$/PUNTO' : '$/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' PT';
+    return { delta: perPt, gamma: perPt, vega: '$/PT VOL', theta: '$/GIORNO' };
+  }
+
+  // Greche di posizione di una riga: in contratti, oppure in dollari (× moltiplicatore)
+  function scriviGrecheRiga(tr, opz, g) {
+    const pos = (opz.pos === 'SELL' ? -1 : 1) * (opz.qta || 0);
+    const passo = passoPunto(parseFloat(el('prezzoSpot').value) || 0);
+    const fattore = { delta: passo, gamma: passo * passo, vega: 1, theta: 1 };
+    const unita = unitaGrecheUsd(passo);
+    Object.keys(fattore).forEach(f => {
+      const cell = tr.querySelector(`[data-field="${f}"]`);
+      if (!cell) return;
+      const v = pos * g[f];
+      cell.textContent = grecheOpzInDollari ? formatDollari(v * moltOpz(opz) * fattore[f]) : formatGreekAuto(v, 4, 4);
+      cell.title = grecheOpzInDollari ? unita[f] : '';
+    });
+  }
+
+  function impostaGrecheOpzInDollari(acceso) {
+    grecheOpzInDollari = !!acceso;
+    const tab = el('footOpzioni') && el('footOpzioni').closest('table');
+    if (tab) tab.classList.toggle('greche-usd', grecheOpzInDollari);
+    const btn = el('btnGrecheUsd');
+    if (btn) btn.setAttribute('aria-pressed', grecheOpzInDollari ? 'true' : 'false');
   }
 
   function strumentoOpzSelezionato() {
@@ -273,8 +298,16 @@
       const td = document.createElement('td');
       const u = celleUsd[c.key];
       if (u && u.titolo) {
+        // Pulsante: accende e spegne i dollari in questa riga e nelle greche delle singole opzioni
         td.className = 'usd-titolo';
-        td.textContent = u.titolo;
+        td.innerHTML = '<button type="button" id="btnGrecheUsd" class="btn-greche-usd"></button>';
+        const btn = td.firstElementChild;
+        btn.textContent = u.titolo;
+        btn.title = 'Clic: mostra o nasconde le greche in dollari, nelle singole righe e nel totale (solo opzioni)';
+        btn.addEventListener('click', () => {
+          impostaGrecheOpzInDollari(!grecheOpzInDollari);
+          calcolaTutto(); // riscrive righe e totali (anche con uno scenario acceso)
+        });
       } else if (u) {
         td.dataset.tot = u.key;
         td.title = u.tip;
@@ -284,6 +317,7 @@
     });
     trUsd.appendChild(document.createElement('td')); // sotto la colonna DEL
     tfoot.appendChild(trUsd);
+    impostaGrecheOpzInDollari(grecheOpzInDollari); // la tabella è stata ricreata: riallinea il pulsante
   }
 
   function aggiornaFooterOpzioni(tot) {
@@ -315,17 +349,17 @@
 
     // Greche in dollari: Delta e Gamma per punto (o frazione sui prezzi bassi, vedi passoPunto)
     const passo = passoPunto(tot.spot);
-    const perPt = passo === 1 ? '$/PUNTO' : '$/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' PT';
+    const unitaUsd = unitaGrecheUsd(passo);
     const setUsd = (key, v, unita) => {
       const ok = tot.conOpzioni && isFinite(v);
       set(key, ok ? formatDollari(v) : '—', !ok || Math.abs(v) < 5e-5 ? '' : (v > 0 ? 'green' : 'red'));
       const u = tfoot.querySelector(`td[data-tot="${key}"] .usd-unita`);
       if (u) u.textContent = unita;
     };
-    setUsd('deltaUsd', tot.deltaUsd * passo, perPt);
-    setUsd('gammaUsd', tot.gammaUsd * passo * passo, perPt);
-    setUsd('vegaUsd',  tot.vegaUsd,  '$/PT VOL');
-    setUsd('thetaUsd', tot.thetaUsd, '$/GIORNO');
+    setUsd('deltaUsd', tot.deltaUsd * passo, unitaUsd.delta);
+    setUsd('gammaUsd', tot.gammaUsd * passo * passo, unitaUsd.gamma);
+    setUsd('vegaUsd',  tot.vegaUsd,  unitaUsd.vega);
+    setUsd('thetaUsd', tot.thetaUsd, unitaUsd.theta);
   }
 
   function renderOpzioni() {
@@ -662,18 +696,9 @@
         ['teorico','delta','gamma','vega','theta'].forEach(f => setG(`[data-field="${f}"]`, NaN, 2));
       } else {
         const g = calcolaGrecheOpzione(opz);
-        const segno = opz.pos === 'SELL' ? -1 : 1;
-        const qta = opz.qta || 0;
 
         setG('[data-field="teorico"]', g.price, 3);
-        const setPos = (f, v, minD, maxD) => {
-          const cell = tr.querySelector(`[data-field="${f}"]`);
-          if (cell) cell.textContent = formatGreekAuto(v, minD, maxD);
-        };
-        setPos('delta', segno * qta * g.delta, 4, 4);
-        setPos('gamma', segno * qta * g.gamma, 4, 4);
-        setPos('vega',  segno * qta * g.vega,  4, 4);
-        setPos('theta', segno * qta * g.theta, 4, 4);
+        scriviGrecheRiga(tr, opz, g);
       }
     });
 
