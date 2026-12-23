@@ -300,17 +300,14 @@
       if (u && u.titolo) {
         // Pulsante: accende e spegne i dollari in questa riga e nelle greche delle singole opzioni
         td.className = 'usd-titolo';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'btnGrecheUsd';
-        btn.className = 'btn-greche-usd';
+        td.innerHTML = '<button type="button" id="btnGrecheUsd" class="btn-greche-usd"></button>';
+        const btn = td.firstElementChild;
         btn.textContent = u.titolo;
         btn.title = 'Clic: mostra o nasconde le greche in dollari, nelle singole righe e nel totale (solo opzioni)';
         btn.addEventListener('click', () => {
           impostaGrecheOpzInDollari(!grecheOpzInDollari);
           calcolaTutto(); // riscrive righe e totali (anche con uno scenario acceso)
         });
-        td.appendChild(btn);
       } else if (u) {
         td.dataset.tot = u.key;
         td.title = u.tip;
