@@ -167,8 +167,16 @@ window.aggiornaEtichetteVisioni();
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
-['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm','showGrecaPop','showGrecheDollari'].forEach(id => {
+['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm','showGrecaPop'].forEach(id => {
   if (el(id)) el(id).addEventListener('change', () => redrawChartFromView());
+});
+// «Greche $»: dollari sul grafico e nella tabella opzioni (righe e totale). La riga del totale
+// compare sopra il grafico: la pagina scorre di altrettanto, così il pulsante resta sotto il mouse.
+if (el('showGrecheDollari')) el('showGrecheDollari').addEventListener('change', e => {
+  const pulsante = e.target.closest('.toggle-pill');
+  const prima = pulsante.getBoundingClientRect().top;
+  calcolaTutto(); // riscrive tabella opzioni e grafico (anche con uno scenario acceso)
+  window.scrollBy(0, pulsante.getBoundingClientRect().top - prima);
 });
 // Spiegazione delle greche: se il pulsante è vicino al bordo destro
 // il riquadro si apre verso sinistra, così non esce dallo schermo.
