@@ -1459,6 +1459,38 @@ let rotellaZoomAttiva = false;
       svgContent += `<text x="${px}" y="${H - padB + 16}" fill="#8b93a7" font-size="10" text-anchor="${anc}">${v.toFixed(dec)}</text>`;
     });
 
+    // Etichette di prezzo (Spot, BE, dev. std): con decimali, non arrotondate all'intero.
+    // Prezzi sotto 10 (es. natural gas 2.655): fino a 3 decimali; gli altri 2.
+    const etichettaPrezzo = v => v.toLocaleString('en-US',
+      { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 });
+
+    // Scritte sopra il grafico (Spot e dev. std) su due righe, per non accavallarsi.
+    // inAlto[riga] = tratti già occupati [da, a]; la riga 0 è quella vicina al grafico.
+    const inAlto = [[], []];
+    const largTesto = (t, corpo) => corpo * Array.from(t).reduce((w, c) => w + (/[.,\s]/.test(c) ? 0.3 : 0.64), 0);
+    // Posto libero più vicino alla linea x per una scritta larga w (null = non c'è posto).
+    // Vicino allo spot le scritte − e + si aprono verso l'esterno, così ci stanno entrambe.
+    const postoInAlto = (x, w) => {
+      const m = w / 2, aria = 5, xSpot = xPix(spot);
+      const centro = xSpot + (x < xSpot ? -1 : 1) * Math.max(Math.abs(x - xSpot), m + aria / 2);
+      let scelto = null;
+      inAlto.forEach((occupati, riga) => {
+        const centri = [centro];
+        occupati.forEach(([da, a]) => centri.push(da - aria - m, a + aria + m));
+        centri.map(c => Math.max(m + 2, Math.min(W - m - 2, c))).forEach(c => {
+          const scarto = Math.abs(c - x);
+          if (scarto > m + aria || (scelto && scarto > scelto.scarto - 0.5)) return;
+          if (occupati.some(([da, a]) => c + m + aria > da + 0.01 && c - m - aria < a - 0.01)) return; // si accavalla
+          scelto = { riga, x: c, scarto };
+        });
+      });
+      return scelto;
+    };
+    if (spot >= xMin && spot <= xMax) {
+      const mSpot = largTesto('Spot ' + etichettaPrezzo(spot), 11) / 2;
+      inAlto[0].push([xPix(spot) - mSpot, xPix(spot) + mSpot]);
+    }
+
     const nSDsel = el('nSD');
     const nSD = nSDsel ? Math.max(1, Math.min(10, parseInt(nSDsel.value) || 2)) : 2;
     const nascondiSigma = !!(el('showSigma') && el('showSigma').checked);
@@ -1469,8 +1501,16 @@ let rotellaZoomAttiva = false;
           const v = pair[0], txt = pair[1];
           if (v < xMin || v > xMax) return;
           const tx = xPix(v);
-                   svgContent += `<line x1="${tx}" y1="${padT}" x2="${tx}" y2="${H - padB}" stroke="#2ecc71" stroke-width="1.2" stroke-dasharray="4,3" stroke-opacity="${op}"/>`;
-          svgContent += `<text x="${tx}" y="${padT - 8}" fill="#2ecc71" fill-opacity="${op}" font-size="9" text-anchor="middle">${txt}</text>`;
+          svgContent += `<line x1="${tx}" y1="${padT}" x2="${tx}" y2="${H - padB}" stroke="#2ecc71" stroke-width="1.2" stroke-dasharray="4,3" stroke-opacity="${op}"/>`;
+          // Sigla e, a fianco, il prezzo del sottostante su quella linea. Linee troppo fitte:
+          // solo la sigla, o niente se non c'è posto neanche per quella (basta ingrandire).
+          const prezzo = etichettaPrezzo(v);
+          let larg = largTesto(txt + ' ' + prezzo, 10), posto = postoInAlto(tx, larg);
+          let scritta = `${txt} <tspan font-weight="700">${prezzo}</tspan>`;
+          if (!posto) { larg = largTesto(txt, 10); posto = postoInAlto(tx, larg); scritta = txt; }
+          if (!posto) return;
+          inAlto[posto.riga].push([posto.x - larg / 2, posto.x + larg / 2]);
+          svgContent += `<text x="${posto.x}" y="${padT - 8 - posto.riga * 11}" fill="#2ecc71" fill-opacity="${Math.max(0.6, op)}" font-size="10" text-anchor="middle">${scritta}</text>`;
         });
       }
     }
@@ -1566,10 +1606,6 @@ let rotellaZoomAttiva = false;
         }
       });
     }
-    // Etichette di prezzo (Spot, BE): con decimali, non arrotondate all'intero.
-    // Prezzi sotto 10 (es. natural gas 2.655): fino a 3 decimali; gli altri 2.
-    const etichettaPrezzo = v => v.toLocaleString('en-US',
-      { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 });
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
     if (showBEFlag) breakevens.forEach((be) => {
       if (be < xMin || be > xMax) return;
