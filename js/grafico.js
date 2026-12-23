@@ -364,14 +364,6 @@
     const scheda = schedaAttiva();
     return MOLTIPLICATORI[tipoRiferimentoFut(scheda) || scheda['tipo' + chiaveDaPagina('front')]] || 0;
   }
-  function deltaSensibilitaPerPunto(delta, spot) {
-    const passo = passoPunto(spot);
-    const sens = delta * moltiplicatoreDelta() * passo;
-    if (!isFinite(sens)) return null;
-    const sign = sens >= 0 ? '+' : '−';
-    return `(${sign}${Math.abs(sens).toLocaleString('en-US',
-      { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${testoPasso(passo)})`;
-  }
 
   // Importo in dollari con segno: +$3.69, −$0.0047 (4 decimali sotto 10 centesimi, per leggerlo)
   function formatDollari(x) {
@@ -383,19 +375,19 @@
   // «Greche $» sul grafico: il valore di una greca in dollari (v = greche totali a un prezzo).
   // Delta: P&L per punto (o frazione, vedi passoPunto). Vega e theta: P&L per +1 punto di vol
   // e per 1 giorno. Gamma, vanna e charm: di quanto cambia il Delta in $.
-  // Restituisce { importo, unita }; null se non si applica (POP).
+  // Restituisce { valore, importo, unita }; null se non si applica (POP).
   function grecaInDollari(key, v, spot) {
     const passo = passoPunto(spot);
-    const dollari = formatDollari;
+    const dollari = (valore, unita) => ({ valore, importo: formatDollari(valore), unita });
     const perPunto = moltiplicatoreDelta() * passo;
     const perPt = passo === 1 ? '/pt' : '/' + passo.toFixed(passo < 0.01 ? 4 : 2) + ' pt';
     switch (key) {
-      case 'delta': return { importo: dollari(v.delta * perPunto), unita: perPt };
-      case 'gamma': return { importo: dollari(v.gammaUsd * passo * passo), unita: perPt };
-      case 'vega':  return { importo: dollari(v.vegaUsd), unita: '/pt vol' };
-      case 'theta': return { importo: dollari(v.thetaUsd), unita: '/giorno' };
-      case 'vanna': return { importo: dollari(v.vanna * perPunto), unita: '/pt vol' };
-      case 'charm': return { importo: dollari(v.charm * perPunto), unita: '/giorno' };
+      case 'delta': return dollari(v.delta * perPunto, perPt);
+      case 'gamma': return dollari(v.gammaUsd * passo * passo, perPt);
+      case 'vega':  return dollari(v.vegaUsd, '/pt vol');
+      case 'theta': return dollari(v.thetaUsd, '/giorno');
+      case 'vanna': return dollari(v.vanna * perPunto, '/pt vol');
+      case 'charm': return dollari(v.charm * perPunto, '/giorno');
       default: return null;
     }
   }
@@ -944,31 +936,28 @@ let rotellaZoomAttiva = false;
     const conSegno = (v, dig) => !isFinite(v) ? '—'
       : (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dig, maximumFractionDigits: dig });
 
+    // Movimento di prezzo a cui si riferiscono i dollari di Delta e Gamma (vedi passoPunto)
+    set('rgDeltaL', testoPasso(passoPunto(spot)), 0);
+    set('rgGammaL', 'delta ' + testoPasso(passoPunto(spot)), 0);
+
     if (!(spot > 0)) {
-      ['rgDelta', 'rgDeltaL', 'rgGamma', 'rgGammaL', 'rgVega', 'rgVegaL', 'rgTheta', 'rgThetaL',
-       'rgVanna', 'rgCharm', 'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
+      ['rgDelta', 'rgGamma', 'rgVega', 'rgTheta', 'rgVanna', 'rgCharm',
+       'rgDeltaUsd', 'rgGammaUsd', 'rgVegaUsd', 'rgThetaUsd', 'rgVannaUsd', 'rgCharmUsd',
+       'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
       set('beSupLato', '', 0); set('beInfLato', '', 0);
       return;
     }
 
-    // Greche allo spot
+    // Greche allo spot: in punti (prima del moltiplicatore) e in dollari, con la stessa
+    // conversione di «Greche $» sul grafico. Verde se positive, rosso se negative.
     const g = grecheTotaliAt(scheda, spot, rc);
-    const delta = deltaNettoTotale(scheda, rc);
-    set('rgDelta', conSegno(delta, 4), delta);
-    const sens = deltaSensibilitaPerPunto(delta, spot);
-    set('rgDeltaL', sens ? sens.replace(/[()]/g, '') : '—', sens ? delta : 0);
-    set('rgGamma', conSegno(g.gamma, 4), g.gamma);
-    // Di quanto cambia il delta per ogni punto (o frazione di punto)
-    const passo = passoPunto(spot);
-    // (con passo 1 il numero è lo stesso della colonna Valore: resta solo l'unità)
-    if (passo === 1) set('rgGammaL', 'delta per punto', 0);
-    else set('rgGammaL', isFinite(g.gamma) ? 'delta ' + conSegno(g.gamma * passo, 4) + ' ' + testoPasso(passo) : '—', g.gamma);
-    set('rgVega', conSegno(g.vega, 4), g.vega);
-    set('rgVegaL', conSegno(g.vegaUsd, 2) + ' per +1 punto vol', 0);
-    set('rgTheta', conSegno(g.theta, 4), g.theta);
-    set('rgThetaL', conSegno(g.thetaUsd, 2) + ' al giorno', 0);
-    set('rgVanna', conSegno(g.vanna, 4), g.vanna);
-    set('rgCharm', conSegno(g.charm, 4), g.charm);
+    g.delta = deltaNettoTotale(scheda, rc);
+    ['Delta', 'Gamma', 'Vega', 'Theta', 'Vanna', 'Charm'].forEach(nome => {
+      const key = nome.toLowerCase(), usd = grecaInDollari(key, g, spot);
+      set('rg' + nome, conSegno(g[key], 4), g[key]);
+      const zero = Math.abs(usd.valore) < 5e-5; // greca nulla: niente segno né colore
+      set('rg' + nome + 'Usd', zero ? '$0.00' : usd.importo, zero ? 0 : usd.valore);
+    });
 
     // Payoff a scadenza: max profitto / max perdita a sinistra e a destra, picchi
     const an = analisiPayoffScadenza(scheda, spot, rc);

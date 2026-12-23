@@ -724,17 +724,17 @@
     <!-- Riquadri: Greche allo spot, Payoff a scadenza -->
     <div class="rg-dx">
       <div class="rg-dx-griglia">
-        <section class="rg-card">
+        <section class="rg-card rg-greche">
           <div class="rg-card-head"><h3>Greche allo spot</h3><span class="rg-card-nota">totali della scheda</span></div>
           <table class="rg-tab rg-tab-2">
-            <thead><tr><th scope="col">Greca</th><th scope="col">Valore</th><th scope="col">Lettura</th></tr></thead>
+            <thead><tr><th scope="col">Greca</th><th scope="col" title="In punti, prima del moltiplicatore del contratto">Valore (pt)</th><th scope="col" class="rg-usd" title="In dollari, con il moltiplicatore del contratto: stessi importi di «Greche $» sul grafico"><span>Valore ($)</span><small></small></th></tr></thead>
             <tbody>
-              <tr><th scope="row"><span style="color:#a78bfa">●</span> Delta</th><td id="rgDelta">—</td><td id="rgDeltaL" class="rg-lettura">—</td></tr>
-              <tr><th scope="row"><span style="color:#f472b6">●</span> Gamma</th><td id="rgGamma">—</td><td id="rgGammaL" class="rg-lettura">—</td></tr>
-              <tr><th scope="row"><span style="color:#2dd4bf">●</span> Vega</th><td id="rgVega">—</td><td id="rgVegaL" class="rg-lettura">—</td></tr>
-              <tr><th scope="row"><span style="color:#a3e635">●</span> Theta</th><td id="rgTheta">—</td><td id="rgThetaL" class="rg-lettura">—</td></tr>
-              <tr><th scope="row"><span style="color:#38bdf8">●</span> Vanna</th><td id="rgVanna">—</td><td class="rg-lettura">delta per +1 punto vol</td></tr>
-              <tr><th scope="row"><span style="color:#f87171">●</span> Charm</th><td id="rgCharm">—</td><td class="rg-lettura">delta in 1 giorno</td></tr>
+              <tr><th scope="row"><span style="color:#a78bfa">●</span> Delta</th><td id="rgDelta">—</td><td class="rg-usd"><span id="rgDeltaUsd">—</span><small id="rgDeltaL">per punto</small></td></tr>
+              <tr><th scope="row"><span style="color:#f472b6">●</span> Gamma</th><td id="rgGamma">—</td><td class="rg-usd"><span id="rgGammaUsd">—</span><small id="rgGammaL">delta per punto</small></td></tr>
+              <tr><th scope="row"><span style="color:#2dd4bf">●</span> Vega</th><td id="rgVega">—</td><td class="rg-usd"><span id="rgVegaUsd">—</span><small>per pt vol</small></td></tr>
+              <tr><th scope="row"><span style="color:#a3e635">●</span> Theta</th><td id="rgTheta">—</td><td class="rg-usd"><span id="rgThetaUsd">—</span><small>al giorno</small></td></tr>
+              <tr><th scope="row"><span style="color:#38bdf8">●</span> Vanna</th><td id="rgVanna">—</td><td class="rg-usd"><span id="rgVannaUsd">—</span><small>delta per pt vol</small></td></tr>
+              <tr><th scope="row"><span style="color:#f87171">●</span> Charm</th><td id="rgCharm">—</td><td class="rg-usd"><span id="rgCharmUsd">—</span><small>delta al giorno</small></td></tr>
             </tbody>
           </table>
         </section>
