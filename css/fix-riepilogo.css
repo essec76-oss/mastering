@@ -35,8 +35,6 @@
 .rg-tab-2 tbody th { font-weight: 400; color: #c3c8d4; }
 .rg-tab td.pos { color: var(--green); }
 .rg-tab td.neg { color: var(--red); }
-.rg-tab .rg-sub { font-weight: 400; color: var(--muted); display: inline-block; }
-#rgMov { white-space: normal; }
 .riepilogo-grid .rg-wide.rg-empty {
   grid-column: 3 / -1 !important;
   visibility: hidden !important;

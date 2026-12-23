@@ -931,7 +931,7 @@ let rotellaZoomAttiva = false;
     setBlock(beSupEl, beSupPtsEl, beSupPctEl, beSupSigEl, sup);
   }
 
-  // Riepilogo: riquadri «Greche allo spot», «Scenario a scadenza» e lato del profitto dei BE
+  // Riepilogo: riquadri «Greche allo spot», «Payoff a scadenza» e lato del profitto dei BE
   function aggiornaRiquadriRiepilogo(scheda, rc, spot, bes) {
     const set = (id, txt, segno) => {
       const e = el(id);
@@ -946,8 +946,7 @@ let rotellaZoomAttiva = false;
 
     if (!(spot > 0)) {
       ['rgDelta', 'rgDeltaL', 'rgGamma', 'rgGammaL', 'rgVega', 'rgVegaL', 'rgTheta', 'rgThetaL',
-       'rgVanna', 'rgCharm', 'rgSpot', 'rgVol', 'rgDte', 'rgMov', 'rgPnlGiu', 'rgPnlSu',
-       'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
+       'rgVanna', 'rgCharm', 'rgMaxProfSx', 'rgMaxProfDx', 'rgMaxPerdSx', 'rgMaxPerdDx', 'rgPicchi'].forEach(id => set(id, '—', 0));
       set('beSupLato', '', 0); set('beInfLato', '', 0);
       return;
     }
@@ -970,24 +969,6 @@ let rotellaZoomAttiva = false;
     set('rgThetaL', conSegno(g.thetaUsd, 2) + ' al giorno', 0);
     set('rgVanna', conSegno(g.vanna, 4), g.vanna);
     set('rgCharm', conSegno(g.charm, 4), g.charm);
-
-    // Scenario: dati da cui nascono BE e σ
-    set('rgSpot', formatPrezzo(spot), 0);
-    const volBaseR = parseFloat(el('volAtm') && el('volAtm').value) || 0;
-    // Con lo scenario: la Vol ATM usata (casella + variazione VI ATM)
-    const volPct = (scenarioWhatIf && volBaseR > 0) ? Math.max(0.01, volBaseR + (scenarioWhatIf.dvAtm || 0)) : volBaseR;
-    set('rgVol', volPct > 0 ? volPct.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%' : '—', 0);
-    const T = nearestOptionYears(scheda);
-    let dteTxt = '— (σ su 30 giorni)';
-    if (T !== null) {
-      const gg = T * 365;
-      if (gg >= 1) dteTxt = gg.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' DTE';
-      else {
-        const min = Math.round(gg * 1440);
-        dteTxt = '0 DTE · ' + Math.floor(min / 60) + 'h' + String(min % 60).padStart(2, '0');
-      }
-    }
-    set('rgDte', dteTxt, 0);
 
     // Payoff a scadenza: max profitto / max perdita a sinistra e a destra, picchi
     const an = analisiPayoffScadenza(scheda, spot, rc);
@@ -1020,19 +1001,6 @@ let rotellaZoomAttiva = false;
     };
     set('beSupLato', lato(beSup), 0);
     set('beInfLato', lato(beInf), 0);
-
-    const sb = sigmaBandsAt(spot, rc);
-    const mov = el('rgMov');
-    if (!sb) {
-      set('rgMov', '—', 0); set('rgPnlGiu', '—', 0); set('rgPnlSu', '—', 0);
-      return;
-    }
-    if (mov) mov.innerHTML = '±' + formatPrezzo(sb.s1) + ' pt <span class="rg-sub">(' +
-      formatPrezzo(sb.lo1) + ' – ' + formatPrezzo(sb.hi1) + ')</span>';
-    const pGiu = pnlCombinatoAt(scheda, sb.lo1, 'expiry', rc);
-    const pSu = pnlCombinatoAt(scheda, sb.hi1, 'expiry', rc);
-    set('rgPnlGiu', isFinite(pGiu) ? (pGiu > 0 ? '+' : '') + formatEuro(pGiu) : '—', pGiu);
-    set('rgPnlSu', isFinite(pSu) ? (pSu > 0 ? '+' : '') + formatEuro(pSu) : '—', pSu);
   }
 
   function aggiornaTogglePrecedente() {
