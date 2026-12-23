@@ -7,7 +7,7 @@
   // Mondo AZIONI: convenzione TWS (100 azioni = 1.00; opzione delta 0.50 = 0.50).
   // v27 — i display separati "Delta netto" / "Delta azioni" accanto al grafico
   // sono stati rimossi: il delta totale è mostrato nel riepilogo (#rgDelta,
-  // con sensibilità per punto in #rgDeltaL). In grafico.js, deltaNettoTotale()
+  // con i dollari per punto in #rgDeltaUsd). In grafico.js, deltaNettoTotale()
   // è l'unica fonte di verità (mondo AZIONI: qta/100 + delta opzioni = TWS).
   // Il wrapper di aggiornaPnlOpzioni che riscriveva #greeksDelta è stato
   // eliminato: i totali vivono solo nel footer della tabella opzioni.

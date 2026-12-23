@@ -828,7 +828,6 @@ function reset(senzaConferma) {
     const c = el(id);
     if (c) c.checked = c.defaultChecked;
   });
-  impostaGrecheOpzInDollari(false); // «Greche in $» delle opzioni: spento
   if (el('showSigma') && el('showSigmaUI')) el('showSigma').checked = !el('showSigmaUI').checked; // ponte Dev. std (logica inversa)
   if (el('nSD')) el('nSD').value = '2';
   if (typeof window.aggiornaEtichetteVisioni === 'function') window.aggiornaEtichetteVisioni();

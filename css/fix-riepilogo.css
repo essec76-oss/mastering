@@ -29,12 +29,17 @@
 .rg-tab tbody th { font-weight: 600; color: var(--text); }
 .rg-tab tbody td { font-weight: 700; color: var(--text); }
 .rg-tab tbody tr:last-child th, .rg-tab tbody tr:last-child td { border-bottom: 0; }
-.rg-tab td.rg-lettura { font-weight: 400; color: var(--muted); white-space: normal; }
-/* Lettura per punto di Delta e Gamma: in evidenza, col colore del segno */
-.rg-tab td.rg-lettura.pos, .rg-tab td.rg-lettura.neg { font-weight: 700; }
 .rg-tab-2 tbody th { font-weight: 400; color: #c3c8d4; }
-.rg-tab td.pos { color: var(--green); }
-.rg-tab td.neg { color: var(--red); }
+.rg-tab td.pos, .rg-usd .pos { color: var(--green); }
+.rg-tab td.neg, .rg-usd .neg { color: var(--red); }
+/* Greche della strategia: accanto all'importo in dollari, in piccolo, a cosa si riferisce.
+   Importi incolonnati; scheda stretta → la scritta va sotto l'importo */
+.rg-greche { container-type: inline-size; }
+.rg-usd small { display: inline-block; width: 9em; margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); text-align: left; }
+@container (max-width: 400px) {
+  .rg-greche .rg-tab th, .rg-greche .rg-tab td { padding-left: 4px; padding-right: 4px; }
+  .rg-usd small { display: block; width: auto; margin-left: 0; font-size: 11px; text-align: right; }
+}
 .riepilogo-grid .rg-wide.rg-empty {
   grid-column: 3 / -1 !important;
   visibility: hidden !important;

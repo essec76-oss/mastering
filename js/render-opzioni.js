@@ -190,10 +190,9 @@
     aggiornaExtraOpzione(tr, opz);
   }
 
-  // ---- «Greche in $» (pulsante sotto i totali delle opzioni) ----
+  // ---- Greche delle opzioni in dollari: pulsante «Greche $» del grafico (grecheDollariAccese) ----
   // Spento (all'apertura e dopo Reset): righe con le greche in contratti, nessun dollaro.
-  // Acceso: le greche di ogni riga passano in dollari e compare il loro totale.
-  let grecheOpzInDollari = false;
+  // Acceso: le greche di ogni riga passano in dollari e compare la riga con il loro totale.
 
   // Unità dei dollari: Delta e Gamma per punto (o frazione sui prezzi bassi, vedi passoPunto)
   function unitaGrecheUsd(passo) {
@@ -207,21 +206,14 @@
     const passo = passoPunto(parseFloat(el('prezzoSpot').value) || 0);
     const fattore = { delta: passo, gamma: passo * passo, vega: 1, theta: 1 };
     const unita = unitaGrecheUsd(passo);
+    const inDollari = grecheDollariAccese();
     Object.keys(fattore).forEach(f => {
       const cell = tr.querySelector(`[data-field="${f}"]`);
       if (!cell) return;
       const v = pos * g[f];
-      cell.textContent = grecheOpzInDollari ? formatDollari(v * moltOpz(opz) * fattore[f]) : formatGreekAuto(v, 4, 4);
-      cell.title = grecheOpzInDollari ? unita[f] : '';
+      cell.textContent = inDollari ? formatDollari(v * moltOpz(opz) * fattore[f]) : formatGreekAuto(v, 4, 4);
+      cell.title = inDollari ? unita[f] : '';
     });
-  }
-
-  function impostaGrecheOpzInDollari(acceso) {
-    grecheOpzInDollari = !!acceso;
-    const tab = el('footOpzioni') && el('footOpzioni').closest('table');
-    if (tab) tab.classList.toggle('greche-usd', grecheOpzInDollari);
-    const btn = el('btnGrecheUsd');
-    if (btn) btn.setAttribute('aria-pressed', grecheOpzInDollari ? 'true' : 'false');
   }
 
   function strumentoOpzSelezionato() {
@@ -236,16 +228,14 @@
     const tr = document.createElement('tr');
     tr.className = 'footer-opzioni';
     // Celle vuote prima dei totali: Nascondi, Lato, Pos, Tipo, Q.tà, Strike, Vol%, Scadenza → 8
-    // (Premio è dopo M/S: cella vuota tra i totali; la colonna DEL è in fondo)
+    // (DTE, M/S e Premio non hanno un totale: ci sta il nome della riga; la colonna DEL è in fondo)
     for (let i = 0; i < 8; i++) {
       const td = document.createElement('td');
       if (i === 1) td.className = 'td-lato';
       tr.appendChild(td);
     }
     const totCells = [
-      { key: 'dte',    label: '' },
-      { key: 'ms',     label: '' },
-      { key: 'premio', vuota: true },
+      { titolo: 'Totale opzioni' },
       { key: 'price',  label: 'PREZZO ATT.', netto: true },
       { key: 'delta',  label: 'DELTA' },
       { key: 'gamma',  label: 'GAMMA' },
@@ -260,7 +250,13 @@
     ];
     totCells.forEach(c => {
       const td = document.createElement('td');
-      if (c.vuota) { tr.appendChild(td); return; } // sotto la colonna Premio
+      tr.appendChild(td);
+      if (c.titolo) {
+        td.className = 'tot-titolo';
+        td.colSpan = 3; // DTE, M/S, Premio
+        td.textContent = c.titolo;
+        return;
+      }
       td.dataset.tot = c.key;
       if (c.netto) td.title = 'Totale netto in punti: opzioni comprate (+) meno opzioni vendute (−), per la quantità';
       if (c.label) {
@@ -273,17 +269,17 @@
       val.className = 'tot-val';
       val.textContent = '—';
       td.appendChild(val);
-      tr.appendChild(td);
     });
     tr.appendChild(document.createElement('td')); // sotto la colonna DEL
     tfoot.appendChild(tr);
 
     // Seconda riga: totale delle greche in dollari, solo opzioni (niente futures né cash).
-    // Una cella per colonna, come la riga sopra: così resta allineata anche con «Lato» nascosto.
+    // Si vede solo con «Greche $» acceso nel grafico (classe greche-usd, aggiornaFooterOpzioni).
+    // Stesse celle della riga sopra: così resta allineata anche con «Lato» nascosto.
     const trUsd = document.createElement('tr');
     trUsd.className = 'footer-opzioni footer-greche-usd';
     const celleUsd = {
-      price: { titolo: 'Greche in $' },
+      price: { titolo: 'Greche in $ (solo opzioni)' },
       delta: { key: 'deltaUsd', greca: 'DELTA', tip: 'Delta in dollari, solo opzioni: quanto guadagni o perdi se il sottostante sale di 1 punto (o della frazione indicata)' },
       gamma: { key: 'gammaUsd', greca: 'GAMMA', tip: 'Gamma in dollari, solo opzioni: di quanto cambia il Delta in $ se il sottostante sale di 1 punto (o della frazione indicata)' },
       vega:  { key: 'vegaUsd',  greca: 'VEGA',  tip: 'Vega in dollari, solo opzioni: quanto guadagni o perdi se la volatilità implicita sale di 1 punto' },
@@ -295,19 +291,13 @@
       trUsd.appendChild(td);
     }
     totCells.forEach(c => {
+      if (c.titolo) return; // DTE, M/S e Premio: uniti al nome della riga, qui sotto
       const td = document.createElement('td');
       const u = celleUsd[c.key];
       if (u && u.titolo) {
-        // Pulsante: accende e spegne i dollari in questa riga e nelle greche delle singole opzioni
-        td.className = 'usd-titolo';
-        td.innerHTML = '<button type="button" id="btnGrecheUsd" class="btn-greche-usd"></button>';
-        const btn = td.firstElementChild;
-        btn.textContent = u.titolo;
-        btn.title = 'Clic: mostra o nasconde le greche in dollari, nelle singole righe e nel totale (solo opzioni)';
-        btn.addEventListener('click', () => {
-          impostaGrecheOpzInDollari(!grecheOpzInDollari);
-          calcolaTutto(); // riscrive righe e totali (anche con uno scenario acceso)
-        });
+        td.className = 'tot-titolo';
+        td.colSpan = 4; // DTE, M/S, Premio, Prezzo att.
+        td.textContent = u.titolo;
       } else if (u) {
         td.dataset.tot = u.key;
         td.title = u.tip;
@@ -317,7 +307,6 @@
     });
     trUsd.appendChild(document.createElement('td')); // sotto la colonna DEL
     tfoot.appendChild(trUsd);
-    impostaGrecheOpzInDollari(grecheOpzInDollari); // la tabella è stata ricreata: riallinea il pulsante
   }
 
   function aggiornaFooterOpzioni(tot) {
@@ -347,7 +336,9 @@
     set('pnlNow',  formatEuro(tot.pnlNow),  tot.pnlNow >= 0 ? 'green' : 'red');
     set('debcred', formatDebCred(tot.debcred));
 
-    // Greche in dollari: Delta e Gamma per punto (o frazione sui prezzi bassi, vedi passoPunto)
+    // Greche in dollari: Delta e Gamma per punto (o frazione sui prezzi bassi, vedi passoPunto).
+    // Riga del totale solo con «Greche $» acceso e almeno un'opzione in tabella.
+    tfoot.closest('table').classList.toggle('greche-usd', grecheDollariAccese() && el('bodyOpzioni').rows.length > 0);
     const passo = passoPunto(tot.spot);
     const unitaUsd = unitaGrecheUsd(passo);
     const setUsd = (key, v, unita) => {
