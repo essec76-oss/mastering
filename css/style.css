@@ -482,6 +482,49 @@ h1 {
 }
 .save-status.show { opacity: 1; }
 
+/* Accesso al cloud: pulsante fisso in alto a destra e finestre «Accedi» / «Account» (js/accesso.js).
+   È fuori dal flusso: la barra resta com'è, con --posto-accesso di spazio libero sotto il pulsante */
+.top-bar { position: relative; --posto-accesso: 46px; }
+.top-bar:has(.btn-accesso:not(.collegato)) { --posto-accesso: 112px; }
+.top-riga { padding-right: var(--posto-accesso); }
+.top-bar .actions { margin-right: var(--posto-accesso); }
+.btn-accesso { position: absolute; top: 0; right: 0; min-height: 34px; }
+.btn-accesso[hidden] { display: none; }
+.btn-accesso.collegato { width: 34px; padding: 0; }
+.btn-accesso.collegato .btn-accesso-testo { display: none; }
+.btn-accesso.collegato::after {
+  content: '';
+  position: absolute; right: -2px; bottom: -2px;
+  width: 9px; height: 9px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--green);
+}
+@media (max-width: 800px) {
+  .top-bar:has(.btn-accesso) { --posto-accesso: 46px; }
+  .btn-accesso { width: 34px; padding: 0; }
+  .btn-accesso-testo { display: none; }
+}
+/* Telefono: la casella Target va comunque a capo, sotto il pulsante */
+@media (max-width: 500px) { .top-riga { padding-right: 0; } }
+.modal-strategie.accesso-dialog { width: min(400px, 94vw); }
+.accesso-campi { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 18px; }
+.accesso-campi label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.accesso-campi input + label { margin-top: 8px; }
+.accesso-campi input {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 10px 14px;
+  font-family: var(--font);
+  font-size: 14px;
+}
+.accesso-campi input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.28); }
+.accesso-errore { margin: 8px 0 0; color: var(--red); font-size: 13px; font-weight: 600; }
+.accesso-dialog .modal-actions .btn.danger { margin-right: auto; }
+.target-box .tg-cop.accesso { color: var(--accent); }
+
 /* ============================================================
    BARRA SCHEDE (Matrice + Comparazioni)
    ============================================================ */

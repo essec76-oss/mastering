@@ -665,7 +665,10 @@ if (el('nomeStrategia')) el('nomeStrategia').addEventListener('input', e => {
 let _modaleStrategieModo = 'carica';
 let _modaleStrategieSelezione = null;
 
-function apriModaleStrategie(modo) {
+async function apriModaleStrategie(modo) {
+  if (!(await richiediAccesso(modo === 'elimina'
+    ? 'Accedi per eliminare una strategia dal cloud.'
+    : 'Accedi per aprire le tue strategie nel cloud.'))) return;
   _modaleStrategieModo = modo || 'carica';
   _modaleStrategieSelezione = null;
   const ov = el('modalStrategieOverlay');

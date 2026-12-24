@@ -254,6 +254,11 @@
     fine.setDate(fine.getDate() + GIORNI_MESE);
     el('tpTitolo').textContent = 'Prossimi 30 giorni';
     el('tpSub').textContent = 'dal ' + breve(new Date()) + ' al ' + breve(fine) + ' · operazioni reali con la spunta, aperte oggi';
+    if (serveAccesso()) {
+      corpo.innerHTML = '<p class="tp-vuoto">Accedi per vedere le operazioni in corso.</p>' +
+        '<button type="button" class="btn btn-sm" data-accedi>Accedi</button>';
+      return;
+    }
     if (!caricato) { corpo.innerHTML = '<p class="tp-vuoto">Calcolo in corso…</p>'; return; }
     const ob = obiettivoMensile();
     const p = pctNum();
@@ -337,8 +342,10 @@
     el('tgPmgTarget').innerHTML = isFinite(pmgTarget) ? '<b>' + soldi(pmgTarget) + '</b>/gg' : '';
     // In corso: rendimento mensile % sul capitale delle operazioni reali con la spunta
     let titoloCorso = '';
-    if (!caricato) {
-      el('tgCop').textContent = '…';
+    if (serveAccesso() || !caricato) {
+      el('tgCop').textContent = serveAccesso() ? 'accedi' : '…';
+      el('tgCop').className = 'tg-cop' + (serveAccesso() ? ' accesso' : '');
+      if (serveAccesso()) titoloCorso = '\nIn corso: accedi per vedere le operazioni';
       el('tgCopUsd').textContent = '';
       el('tgPmgCorso').innerHTML = '';
       el('tgN').textContent = '';
@@ -413,6 +420,7 @@
   });
   el('targetPop').addEventListener('click', ev => {
     ev.stopPropagation();
+    if (ev.target.closest('[data-accedi]')) { chiudi(); richiediAccesso(); return; }
     // Clic su un'operazione (riga o «fuori dal conteggio»): la apre in Mastering
     const r = ev.target.closest('[data-nome]');
     if (!r) return;

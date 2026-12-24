@@ -39,6 +39,19 @@ Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprim
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
 
+## Strategie nel cloud e accesso
+
+Le strategie salvate stanno nella tabella `strategie` di Supabase e si aprono solo dopo il login
+(email e password, `js/accesso.js`). Ogni riga ha un proprietario (`user_id`) e i permessi del database
+mostrano a ognuno solo le sue. La chiave in `js/config.js` è pubblica e da sola non apre niente.
+Calcoli, grafico, «Esporta file» e «Importa file» funzionano anche senza accesso.
+
+- `supabase/schema.sql` — tabella e permessi per un progetto nuovo.
+- `supabase/sicurezza-strategie.sql` — da eseguire una volta sul database nato aperto: copia di sicurezza,
+  proprietario delle strategie esistenti, permessi.
+- Gli account si creano da Supabase: Authentication → Users → Add user → Create new user, con
+  «Auto Confirm User». Le registrazioni libere vanno tenute spente (Authentication → Sign In / Providers).
+
 ## Nota tecnica
 
 I moduli derivano dalla suddivisione del vecchio `js/app.js` lungo le sezioni originali del file.
