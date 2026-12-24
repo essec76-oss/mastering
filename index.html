@@ -143,6 +143,11 @@
   <div class="actions">
     <span class="save-status" id="saveStatus">✓ Salvato</span>
   </div>
+  <!-- Accesso al cloud: «Accedi», oppure la sola icona col pallino verde quando si è collegati (js/accesso.js) -->
+  <button type="button" class="btn btn-accesso" id="btnAccesso" hidden>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2.2c-4.2 0-8 2.2-8 5.1V21h16v-1.7c0-2.9-3.8-5.1-8-5.1Z"/></svg>
+    <span class="btn-accesso-testo">Accedi</span>
+  </button>
 </div>
 <div class="schede-bar">
   <div class="schede-tabs" id="schedeTabs">
@@ -160,6 +165,48 @@
   <button class="btn" id="btnImporta" title="Carica una strategia da file JSON esportato in precedenza">Importa file</button>
   <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
   <button class="btn btn-note" id="btnNote" title="Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia">Note</button>
+</div>
+<!-- Accesso alle strategie nel cloud (js/accesso.js) -->
+<div class="modal-overlay" id="modalAccessoOverlay" style="display:none;" aria-hidden="true">
+  <form class="modal-strategie accesso-dialog" id="formAccesso" role="dialog" aria-modal="true" aria-labelledby="modalAccessoTitolo" novalidate>
+    <div class="modal-header">
+      <h3 id="modalAccessoTitolo">Accedi</h3>
+      <p class="modal-sub" id="modalAccessoSub"></p>
+    </div>
+    <div class="accesso-campi">
+      <label for="accessoEmail">Email</label>
+      <input type="email" id="accessoEmail" name="email" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="accessoPassword">Password</label>
+      <input type="password" id="accessoPassword" name="password" autocomplete="current-password">
+      <p class="accesso-errore" id="accessoErrore" role="alert" hidden></p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="accessoAnnulla">Annulla</button>
+      <button type="submit" class="btn primary" id="accessoInvia">Accedi</button>
+    </div>
+  </form>
+</div>
+<!-- Account collegato: cambio password e uscita -->
+<div class="modal-overlay" id="modalAccountOverlay" style="display:none;" aria-hidden="true">
+  <form class="modal-strategie accesso-dialog" id="formAccount" role="dialog" aria-modal="true" aria-labelledby="modalAccountTitolo" novalidate>
+    <div class="modal-header">
+      <h3 id="modalAccountTitolo">Account</h3>
+      <p class="modal-sub">Collegato come <b id="accountEmail"></b></p>
+    </div>
+    <div class="accesso-campi">
+      <input type="text" id="accountUtente" name="username" autocomplete="username" hidden>
+      <label for="accountPassword">Nuova password</label>
+      <input type="password" id="accountPassword" autocomplete="new-password" placeholder="almeno 8 caratteri">
+      <label for="accountPassword2">Ripeti la nuova password</label>
+      <input type="password" id="accountPassword2" autocomplete="new-password">
+      <p class="accesso-errore" id="accountErrore" role="alert" hidden></p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn danger" id="accountEsci" title="Esce solo da questo dispositivo">Esci</button>
+      <button type="button" class="btn" id="accountChiudi">Chiudi</button>
+      <button type="submit" class="btn primary" id="accountCambia">Cambia password</button>
+    </div>
+  </form>
 </div>
 <!-- Modale scelta del conto al salvataggio (Reale / Demo) -->
 <div class="modal-overlay" id="modalContoOverlay" style="display:none;" aria-hidden="true">
@@ -825,7 +872,8 @@
     <span style="color:var(--muted);font-size:10px;">Desktop: rotella = zoom (con Scroll zoom ON o Ctrl/⌘), trascina = sposta · Mobile: un dito = cursore prezzo, due dita = sposta + pinch zoom</span>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Versione fissata e controllata (integrity): da qui passa il login, il file non può cambiare da solo -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
 <script src="js/config.js"></script>
 <script src="js/matematica.js"></script>
 <script src="js/futures.js"></script>
@@ -836,6 +884,7 @@
 <script src="js/calcola-tutto.js"></script>
 <script src="js/schede.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/accesso.js"></script>
 <script src="js/parametri-scheda.js"></script>
 <script src="js/eventi.js"></script>
 <script src="js/colonne-visibili.js"></script>

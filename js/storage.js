@@ -167,13 +167,15 @@ function supabaseConfigurato() {
 function getSupabase() {
   if (!supabaseConfigurato()) return null;
   if (!_sbClient) {
-    _sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    _sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { storageKey: CHIAVE_ACCESSO }
+    });
   }
   return _sbClient;
 }
 
 async function testaConnessioneSupabase() {
-  if (!supabaseConfigurato()) return;
+  if (!supabaseConfigurato() || serveAccesso()) return;
   const sb = getSupabase();
   if (!sb) return;
   try {
@@ -204,6 +206,7 @@ function scriviSalvatiLocal(map) {
 }
 
 async function listaSalvate() {
+  if (serveAccesso()) return [];
   const sb = getSupabase();
   if (sb) {
     try {
@@ -224,6 +227,7 @@ async function listaSalvate() {
 async function mappaSalvatiDati() {
   const sb = getSupabase();
   const out = {};
+  if (serveAccesso()) return out;
   if (sb) {
     try {
       const { data, error } = await sb.from('strategie').select('nome, dati');
@@ -466,6 +470,7 @@ async function salvaConNome(nome, conto, inTarget) {
   nome = (nome || '').trim();
   const input = el('nomeStrategia');
   if (!nome) { mostraStatus('Inserisci un nome (es. AMZN)', true); if (input) input.focus(); return; }
+  if (!(await richiediAccesso('Accedi per salvare «' + nome + '» nel cloud.'))) return;
   // Ogni strategia salvata va in un conto: si sceglie nella finestra di salvataggio
   if (conto !== 'reale' && conto !== 'demo') {
     if (typeof apriSceltaConto === 'function') apriSceltaConto(nome);
@@ -501,10 +506,14 @@ async function salvaConNome(nome, conto, inTarget) {
 
   if (sb) {
     try {
-      const { error } = await sb
-        .from('strategie')
-        .upsert({ nome: nome, dati: dati, salvato_il: salvatoIl }, { onConflict: 'nome' });
+      // Aggiorna la riga se c'è, altrimenti la crea. Si controlla la riga restituita: con i
+      // permessi per utente una modifica non ammessa non dà errore, semplicemente non tocca niente.
+      const tabella = sb.from('strategie');
+      const { data, error } = esisteCloud
+        ? await tabella.update({ dati: dati, salvato_il: salvatoIl }).eq('nome', nome).select('nome')
+        : await tabella.insert({ nome: nome, dati: dati, salvato_il: salvatoIl }).select('nome');
       if (error) throw error;
+      if (!data.length) throw new Error('nessuna riga salvata');
       mostraStatus('✓ "' + nome + '" salvata nel cloud · ' + nomeConto);
     } catch (e) {
       mostraStatus('Salvata in locale; cloud non raggiungibile', true);

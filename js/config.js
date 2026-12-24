@@ -137,10 +137,12 @@ function feeLatoOpzione() {
 const STORAGE_KEY = 'mastering_v20';
 const STORAGE_KEYS_LEGACY = ['mastering_v19', 'mastering_v18', 'mastering_v17', 'mastering_v16', 'mastering_v15', 'mastering_v14', 'mastering_v13', 'mastering_v12', 'mastering_v11'];
 
-// --- Supabase Step 1: solo connessione (ancora nessun salvataggio cloud) ---
-// Progetto Trading (essec76-oss). Publishable key = uso browser + RLS.
+// --- Supabase: strategie nel cloud ---
+// La chiave «publishable» è pubblica per natura: da sola non apre niente, i permessi
+// sono nel database (supabase/schema.sql) e valgono solo dopo il login (accesso.js).
 const SUPABASE_URL = 'https://twulifdttpamrmjvpwia.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_AlJOIOMpTdqBA43Ugcd1Lg_V70uVRXP';
+const CHIAVE_ACCESSO = 'mastering_accesso'; // accesso salvato su questo dispositivo
 
 // --- Colori del grafico di confronto (v25) ---
 // Azzurro = scheda corrente (attiva); Ambra = scheda precedente (confronto).
