@@ -385,6 +385,24 @@ function contoDi(dati) {
   return (c === 'reale' || c === 'demo') ? c : 'nc';
 }
 
+// Contratti dell'ultima scheda di una strategia salvata, mostrati nell'elenco sotto il nome:
+// «ZC ×50», oppure «MES ×5 · NES ×0.5» dal più grande se sono più d'uno (righe spente escluse).
+// Per le azioni solo «Azioni»: il ticker non è salvato.
+function contrattiStrategia(dati) {
+  if (!Array.isArray(dati.schede) || !dati.schede.length) return '';
+  const s = migraScheda(dati.schede[dati.schede.length - 1]);
+  const usati = new Set();
+  if ((s.opzioni || []).some(o => o.attivo !== false)) usati.add(s.strumentoOpzioni);
+  COLONNE_FUT.forEach(c => {
+    if ((s[c] || []).some(m => m.attivo !== false && m.quantita > 0)) usati.add(s['tipo' + c]);
+  });
+  if (!usati.size) usati.add(s.strumentoOpzioni);
+  if (dati.modalitaGlobale === 'azioni' || usati.has('AZIONI') || usati.has('X')) return 'Azioni';
+  return [...usati].filter(t => MOLTIPLICATORI[t])
+    .sort((a, b) => MOLTIPLICATORI[b] - MOLTIPLICATORI[a])
+    .map(t => t + ' ×' + MOLTIPLICATORI[t]).join(' · ');
+}
+
 async function renderListaSalvate(filtro) {
   const nomi = await listaSalvate();
   const f = (filtro || '').trim().toLowerCase();
@@ -432,8 +450,19 @@ async function renderListaSalvate(filtro) {
         const nm = document.createElement('span');
         nm.className = 'strategia-nome';
         nm.textContent = n;
-        r.appendChild(nm);
+        const testi = document.createElement('span');
+        testi.className = 'strategia-testi';
+        testi.appendChild(nm);
+        r.appendChild(testi);
         const dati = datiPerNome[n];
+        const contratti = dati ? contrattiStrategia(dati) : '';
+        if (contratti) {
+          const ct = document.createElement('span');
+          ct.className = 'strategia-contratti';
+          ct.textContent = contratti;
+          ct.title = 'Contratto e moltiplicatore (ultima scheda)';
+          testi.appendChild(ct);
+        }
         // Strategie reali che concorrono al target mensile
         if (dati && dati.target === true && contoDi(dati) === 'reale') {
           const tg = document.createElement('span');

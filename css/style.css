@@ -1954,13 +1954,24 @@ body.scheda-switching .price-bar {
   box-shadow: inset 0 0 0 1px rgba(79, 140, 255, 0.35);
   font-weight: 700 !important;
 }
+.strategia-testi { flex: 1; min-width: 0; }
 .strategia-nome {
-  flex: 1;
-  min-width: 0;
   display: block;
   text-align: left;
   font-weight: 600;
   font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Contratto e moltiplicatore sotto il nome, es. «ZC ×50» */
+.strategia-contratti {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted, #8b93a7);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
