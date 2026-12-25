@@ -39,6 +39,19 @@ Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprim
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
 
+## Opzioni su azioni scadute
+
+`js/assegnazione.js`: quando una comparazione ha la data dopo la scadenza di un'opzione ancora aperta,
+la finestra «Opzione scaduta» chiede il prezzo a scadenza e propone com'è finita.
+
+- **Assegnata** (comprata: **esercitata**) — il premio va nel Cash e nella colonna Azioni entra il
+  movimento allo strike, 100 azioni a contratto: call venduta e put comprata vendono, call comprata e
+  put venduta comprano. Se c'è una posizione di verso contrario la chiude (FIFO), il resto apre.
+- **Senza valore** — il premio va nel Cash, nessun movimento.
+
+L'opzione resta in tabella `CHIUSA` con `opzione.esito`, che serve anche per «annulla». Il P&L totale
+della scheda non cambia. La Matrice, i futures e il giorno della scadenza (0 DTE) non sono toccati.
+
 ## Strategie nel cloud e accesso
 
 Le strategie salvate stanno nella tabella `strategie` di Supabase e si aprono solo dopo il login

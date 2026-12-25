@@ -28,7 +28,16 @@
   function aggiornaGiorniResidui(tr, opz) {
     const ggCell = tr.querySelector('[data-field="gg"]');
     if (!ggCell) return;
-    const gg = giorniResiduiOpzione(opz);
+    // Azioni, scadenza passata: «scaduta» si clicca per registrare com'è finita (assegnazione.js)
+    const daRegistrare = scadenzeDaRegistrare(schedaAttiva()).includes(opz);
+    ggCell.classList.toggle('gg-scaduta', daRegistrare);
+    if (daRegistrare) {
+      ggCell.textContent = 'scaduta';
+      ggCell.title = 'Scadenza passata: clic per registrare se è stata assegnata o è scaduta senza valore';
+      ggCell.style.color = '';
+      return;
+    }
+    const gg = opz.esito ? null : giorniResiduiOpzione(opz);
     if (gg === null) {
       ggCell.textContent = '—';
       ggCell.style.color = '';
@@ -398,7 +407,9 @@
       btnDel.title = 'Elimina riga';
       btnDel.setAttribute('aria-label', 'Elimina riga');
       btnDel.addEventListener('click', () => {
-        if (!confirm('Eliminare questa riga di opzione?')) return;
+        if (!confirm(opz.esito
+          ? 'Eliminare questa riga? Il premio resta nel Cash e il movimento sulle azioni resta: per toglierli usa «annulla».'
+          : 'Eliminare questa riga di opzione?')) return;
         opzioniScheda.splice(idx, 1); renderOpzioni(); calcolaTutto();
       });
       tdDel.appendChild(btnDel); // aggiunta in fondo alla riga, lontano da Nascondi
@@ -634,6 +645,7 @@
 
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
       tr.appendChild(tdDel);
+      if (opz.esito) mostraEsitoRiga(tr, opz, idx); // assegnata o scaduta senza valore
 
       tbody.appendChild(tr);
     });

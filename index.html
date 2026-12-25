@@ -228,6 +228,20 @@
     </div>
   </div>
 </div>
+<!-- Opzione su azioni scaduta: assegnata o senza valore (js/assegnazione.js) -->
+<div class="modal-overlay" id="modalScadenzaOverlay" style="display:none;" aria-hidden="true">
+  <div class="modal-strategie scadenza-dialog" role="dialog" aria-modal="true" aria-labelledby="modalScadenzaTitolo">
+    <div class="modal-header">
+      <h3 id="modalScadenzaTitolo">Opzione scaduta</h3>
+      <p class="modal-sub" id="modalScadenzaSub"></p>
+    </div>
+    <div class="scad-corpo" id="scadenzaCorpo"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="scadenzaNonOra" title="La comparazione resta con l'opzione ancora aperta: la registri quando vuoi con un clic su «scaduta»">Non ora</button>
+      <button type="button" class="btn primary" id="scadenzaConferma">Conferma</button>
+    </div>
+  </div>
+</div>
 <!-- Modale note della strategia -->
 <div class="modal-overlay" id="modalNoteOverlay" style="display:none;" aria-hidden="true">
   <div class="modal-strategie note-dialog" role="dialog" aria-modal="true" aria-labelledby="modalNoteTitolo">
@@ -887,6 +901,7 @@
 <script src="js/accesso.js"></script>
 <script src="js/parametri-scheda.js"></script>
 <script src="js/eventi.js"></script>
+<script src="js/assegnazione.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
 <script src="js/target.js"></script>

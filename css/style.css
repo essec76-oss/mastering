@@ -1645,6 +1645,92 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
 .conto-opzione-reale:hover, .conto-opzione-reale.attuale { border-color: #2ecc71; background: rgba(46, 204, 113, 0.16); color: #2ecc71; }
 .conto-opzione-demo:hover, .conto-opzione-demo.attuale { border-color: #f59e0b; background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
 .conto-opzione.attuale { box-shadow: inset 0 0 0 1px currentColor; }
+/* ============================================================
+   OPZIONE SCADUTA — finestra, riga registrata, provenienza delle azioni (js/assegnazione.js)
+   ============================================================ */
+.scadenza-dialog { width: min(440px, 94vw); }
+.scad-corpo { display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 18px; overflow-y: auto; }
+.scad-corpo .green { color: var(--green); }
+.scad-corpo .red { color: var(--red); }
+.scad-corpo .yellow { color: var(--yellow); }
+.scad-prezzo { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.scad-prezzo label { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.scad-prezzo small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.scad-corpo input {
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--font);
+  text-align: right;
+}
+.scad-corpo input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.28); }
+.scad-prezzo input { width: 124px; padding: 8px 14px; font-size: 22px; font-weight: 700; color: var(--accent); }
+.scad-opz { padding: 12px 14px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); }
+.scad-nome { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 700; }
+.scad-ms { font-size: 13px; color: var(--muted); }
+.scad-ms.itm { color: var(--green); }
+.scad-ms.atm { color: var(--yellow); }
+.scad-premio { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 9px; font-size: 13px; font-weight: 600; color: var(--yellow); }
+.scad-premio input { width: 92px; padding: 6px 10px; background: var(--panel); font-size: 16px; font-weight: 700; }
+.scad-scelta { display: flex; gap: 10px; margin-top: 11px; }
+.scad-scelta button {
+  flex: 1 1 0;
+  padding: 12px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.scad-scelta button:hover { border-color: var(--accent); color: var(--text); }
+.scad-scelta button.attuale { border-color: var(--accent); background: var(--accent-soft); color: #fff; box-shadow: inset 0 0 0 1px var(--accent); }
+.scad-effetti { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; font-size: 14px; }
+.scad-effetti dt { grid-column: 1; color: var(--muted); font-weight: 600; }
+.scad-effetti dd { grid-column: 2; margin: 0; text-align: right; font-weight: 700; }
+.scad-effetti i { font-style: normal; font-weight: 500; color: var(--muted); }
+/* DTE di un'opzione scaduta e non registrata: si clicca */
+.gg-scaduta { color: var(--red); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Riga registrata: al posto dei valori calcolati, com'è finita */
+.esito-tag {
+  display: inline-block;
+  padding: 2px 9px;
+  border: 1px solid #a855f7;
+  border-radius: 6px;
+  background: rgba(168, 85, 247, 0.16);
+  color: #c084fc;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+.movimenti tr.opz-registrata select,
+.movimenti tr.opz-registrata input { opacity: .55; }
+.movimenti tr.opz-registrata .cella-calcolata { display: none !important; }
+.movimenti td.td-esito { text-align: left; }
+.riga-esito { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding-left: 4px; }
+.esito-testo { font-size: 13px; font-weight: 500; color: var(--muted); }
+.esito-testo b { font-weight: 700; color: var(--text); }
+.esito-testo b.green { color: var(--green); }
+.esito-testo b.red { color: var(--red); }
+.esito-testo b.yellow { color: var(--yellow); }
+.esito-annulla { padding: 2px 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Azioni arrivate da un'opzione: sul PC l'etichetta sta dentro la casella Q.tà, a sinistra */
+.column .movimenti td:has(> .tag-da) { position: relative; }
+.tag-da { position: absolute; pointer-events: none; }
+.tag-da.pc { left: 12px; top: 50%; transform: translateY(-50%); }
+.tag-da.tel { display: none; }
+@media (max-width: 800px) {
+  .options-card .movimenti tbody td.td-esito { grid-column: 1 / -1; }
+  .riga-esito { padding-left: 0; }
+  .tag-da.pc { display: none; }
+  .tag-da.tel { display: inline-block; left: 0; bottom: 4px; }
+}
+
 /* Pulsante «Note»: staccato dagli altri, in fondo a destra della barra */
 .salvati-bar .btn-note { margin-left: auto; }
 /* Con note presenti il pulsante si evidenzia, con un pallino */

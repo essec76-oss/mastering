@@ -538,7 +538,7 @@
     const sCell = tr.querySelector('[data-field="msSigma"]');
     if (!mCell || !sCell) return;
     // Riga oscurata: esclusa dai calcoli, ma la moneyness resta visibile.
-    const m = moneynessOpzione(opz);
+    const m = opz.esito ? null : moneynessOpzione(opz); // scadenza registrata: non serve più
     if (!m) { mCell.textContent = '—'; mCell.style.color = ''; sCell.textContent = ''; return; }
     mCell.textContent = m.label;
     mCell.style.color = m.label === 'ATM' ? 'var(--yellow)' : (m.label === 'ITM' ? 'var(--green)' : 'var(--muted)');

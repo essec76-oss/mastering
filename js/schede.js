@@ -119,6 +119,8 @@ function renderScheda() {
 // poi indipendente e modificabile.
 // Premio vuoto o zero nella comparazione: prende il prezzo teorico attuale
 // della scheda di partenza (stessa funzione della colonna PREZZO ATT.).
+// Azioni con opzioni scadute nel frattempo: prima di creare la scheda si chiede se
+// sono state assegnate o sono scadute senza valore (assegnazione.js).
 function creaComparazione() {
   // Blocco di sicurezza: si copia solo dall'ultima scheda
   // (evita anche il doppio clic durante il cambio scheda)
@@ -153,26 +155,37 @@ function creaComparazione() {
   clone.par.dataAnalisi = dataOggiIso();
   delete clone.par.oraAnalisiIniziale; // l'ora congelata (0DTE) è solo della Matrice
 
+  const stimati = []; // opzioni senza premio inserito
   (clone.opzioni || []).forEach((o, i) => {
+    if (o.esito) return; // scadenza già registrata: il premio è nel Cash
     const vuoto = o.premio === '' || o.premio === null || o.premio === undefined || Number(o.premio) === 0;
     const prezzo = prezziTeorici[i];
-    if (vuoto && prezzo !== null) o.premio = Number(prezzo.toFixed(2));
+    if (vuoto && prezzo !== null) { o.premio = Number(prezzo.toFixed(2)); stimati.push(o); }
   });
 
-  stato.schede.push(clone);
+  const aggiungi = () => {
+    stato.schede.push(clone);
 
-  document.body.classList.add('scheda-switching');
+    document.body.classList.add('scheda-switching');
 
-  setTimeout(() => {
-    stato.attiva = stato.schede.length - 1;
-    renderTabs();
-    renderScheda();
-    mostraStatus('✓ ' + clone.nome + ' creata');
+    setTimeout(() => {
+      stato.attiva = stato.schede.length - 1;
+      renderTabs();
+      renderScheda();
+      mostraStatus('✓ ' + clone.nome + ' creata');
 
-    requestAnimationFrame(() => {
-      document.body.classList.remove('scheda-switching');
-    });
-  }, 130);
+      requestAnimationFrame(() => {
+        document.body.classList.remove('scheda-switching');
+      });
+    }, 130);
+  };
+
+  // Opzioni su azioni scadute nel frattempo: prima si chiede com'è finita (assegnazione.js)
+  if (scadenzeDaRegistrare(clone).length) {
+    chiediScadenze(clone, { spotDel: (origine.par && origine.par.dataAnalisi) || '', stimati }).then(aggiungi);
+  } else {
+    aggiungi();
+  }
 }
 
 // Le comparazioni si rimuovono, la Matrice mai.

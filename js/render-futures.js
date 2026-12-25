@@ -446,6 +446,7 @@
 
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
       tr.appendChild(tdDel);
+      if (mov.da) segnaProvenienza(tr, mov.da); // arrivata da un'opzione assegnata
 
       tbody.appendChild(tr);
 
@@ -542,6 +543,7 @@
         btnDelC.addEventListener('click', () => eliminaChiusura(col, idx, k));
         tdDelC.appendChild(btnDelC);
         trc.appendChild(tdDelC);
+        if (c.da) segnaProvenienza(trc, c.da);
 
         tbody.appendChild(trc);
       });

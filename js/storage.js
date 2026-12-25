@@ -799,8 +799,22 @@ function migraOpz(o) {
     vol: o.vol || 0,
     scadenza: o.scadenza || '',
     rlzd: (o.rlzd === undefined || o.rlzd === null) ? '' : o.rlzd,
-    stato: o.stato === 'CHIUSA' ? 'CHIUSA' : 'APERTA'
+    stato: o.stato === 'CHIUSA' ? 'CHIUSA' : 'APERTA',
+    ...migraEsito(o)
   };
+}
+
+// Scadenza registrata (assegnazione.js): c'è solo sulle opzioni chiuse
+function migraEsito(o) {
+  const e = o.esito;
+  if (!e || typeof e !== 'object' || o.stato !== 'CHIUSA') return {};
+  const esito = {
+    tipo: e.tipo === 'assegnata' ? 'assegnata' : 'scaduta',
+    id: String(e.id || ''), px: parseFloat(e.px) || null, cash: parseFloat(e.cash) || 0
+  };
+  if (esito.tipo === 'assegnata') { esito.dir = e.dir === 'SHORT' ? 'SHORT' : 'LONG'; esito.q = parseFloat(e.q) || 0; }
+  if (parseFloat(e.pmc) > 0) esito.pmc = parseFloat(e.pmc);
+  return { esito };
 }
 
 function reset(senzaConferma) {
