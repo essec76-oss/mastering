@@ -39,6 +39,40 @@ Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprim
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
 
+## Opzioni su azioni scadute
+
+`js/assegnazione.js`: quando una comparazione ha la data dopo la scadenza di un'opzione ancora aperta,
+la finestra «Opzione scaduta» chiede il prezzo a scadenza e propone com'è finita.
+
+- **Assegnata** (comprata: **esercitata**) — il premio va nel Cash e nella colonna Azioni entra il
+  movimento allo strike, 100 azioni a contratto: call venduta e put comprata vendono, call comprata e
+  put venduta comprano. Se c'è una posizione di verso contrario la chiude (FIFO), il resto apre.
+- **Senza valore** — il premio va nel Cash, nessun movimento.
+
+L'opzione resta in tabella `CHIUSA` con `opzione.esito`, che serve anche per «annulla»: «Comprimi chiuse»
+la nasconde (solo a video), il cestino la elimina lasciando premio nel Cash e azioni. Il P&L totale
+della scheda non cambia. La Matrice, i futures e il giorno della scadenza (0 DTE) non sono toccati.
+
+## Chiudere un'opzione prima della scadenza
+
+`js/chiusura.js`: «Chiudi» sulla riga (sul PC sotto il prezzo attuale, sul telefono accanto al cestino)
+chiede il prezzo di chiusura e quanti contratti. Il risultato (premio contro prezzo, per il moltiplicatore)
+va nel Cash e la riga resta `CHIUSA` con `esito.tipo = 'chiusa'`, fuori da tutti i conteggi; «annulla» la
+riapre. Una chiusura parziale divide la riga: i contratti chiusi passano in una riga nuova.
+Vale per azioni, indici e commodities.
+
+## Storico del Cash
+
+`js/cash.js`: la casella Cash mostra il totale e, con un clic, da dove arriva.
+
+- Per i calcoli il Cash resta un numero solo (`par.cash` della scheda). `scheda.movimentiCash` è
+  l'elenco che lo compone: i premi delle opzioni registrate alla scadenza (motivo, data, collegamento
+  alla riga, valore correggibile) e le righe scritte a mano con il loro motivo.
+- Il Cash già presente nelle strategie diventa una riga a mano da spiegare: il numero non cambia.
+- Le chiusure di azioni e futures non entrano nel Cash, perché sono già nel P&L realizzato della
+  colonna: il pannello le mostra a parte, con il totale incassato.
+- Ogni comparazione ha il suo elenco: eredita quello della scheda di partenza.
+
 ## Strategie nel cloud e accesso
 
 Le strategie salvate stanno nella tabella `strategie` di Supabase e si aprono solo dopo il login

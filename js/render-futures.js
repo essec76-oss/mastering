@@ -303,7 +303,7 @@
       // Le vendite (chiusure) sono righe a sé sotto l'apertura: l'apertura chiusa
       // del tutto resta attenuata come prima, insieme alle sue righe di chiusura
       const statoRiga = r => {
-        if (isFullyClosed) { r.classList.add('row-chiusa'); r.style.opacity = '0.45'; }
+        if (isFullyClosed) r.classList.add('row-chiusa'); // attenuata nel CSS, tranne il RLZD
         if (!isOn) r.classList.add('row-off');
       };
       tr.dataset.kind = 'open';
@@ -446,6 +446,7 @@
 
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
       tr.appendChild(tdDel);
+      if (mov.da) segnaProvenienza(tr, mov.da); // arrivata da un'opzione assegnata
 
       tbody.appendChild(tr);
 
@@ -542,6 +543,7 @@
         btnDelC.addEventListener('click', () => eliminaChiusura(col, idx, k));
         tdDelC.appendChild(btnDelC);
         trc.appendChild(tdDelC);
+        if (c.da) segnaProvenienza(trc, c.da);
 
         tbody.appendChild(trc);
       });

@@ -28,7 +28,16 @@
   function aggiornaGiorniResidui(tr, opz) {
     const ggCell = tr.querySelector('[data-field="gg"]');
     if (!ggCell) return;
-    const gg = giorniResiduiOpzione(opz);
+    // Azioni, scadenza passata: «scaduta» si clicca per registrare com'è finita (assegnazione.js)
+    const daRegistrare = scadenzeDaRegistrare(schedaAttiva()).includes(opz);
+    ggCell.classList.toggle('gg-scaduta', daRegistrare);
+    if (daRegistrare) {
+      ggCell.textContent = 'scaduta';
+      ggCell.title = 'Scadenza passata: clic per registrare se è stata assegnata o è scaduta senza valore';
+      ggCell.style.color = '';
+      return;
+    }
+    const gg = opz.esito ? null : giorniResiduiOpzione(opz);
     if (gg === null) {
       ggCell.textContent = '—';
       ggCell.style.color = '';
@@ -353,13 +362,35 @@
     setUsd('thetaUsd', tot.thetaUsd, unitaUsd.theta);
   }
 
+  // «Comprimi chiuse» delle opzioni: nasconde le righe CHIUSE (assegnate o scadute), che
+  // restano nella scheda. Solo visuale, come lo stesso pulsante delle colonne.
+  function comprimiOpzioniChiuse(si) {
+    schedaAttiva().opzioniChiuseCompresse = si;
+    renderOpzioni();
+    calcolaTutto(); // valori dello scenario di nuovo a video, e salvataggio
+  }
+
+  function aggiornaBtnComprimiOpzioni(chiuse, compresse) {
+    const btn = el('btnComprimiOpzioni');
+    btn.hidden = !chiuse;
+    btn.textContent = (compresse ? 'Espandi' : 'Comprimi') + ' chiuse (' + chiuse + ')';
+    btn.classList.toggle('active', compresse);
+    btn.setAttribute('aria-pressed', compresse ? 'true' : 'false');
+  }
+
   function renderOpzioni() {
     const tbody = el('bodyOpzioni');
     tbody.innerHTML = '';
     const strumentoSel = strumentoOpzSelezionato();
     const opzioniScheda = schedaAttiva().opzioni;
+    const compresse = !!schedaAttiva().opzioniChiuseCompresse;
+    let chiuse = 0;
     opzioniScheda.forEach((opz, idx) => {
       if ((opz.strumento || 'MES') !== strumentoSel) return;
+      if (opz.stato === 'CHIUSA') {
+        chiuse++;
+        if (compresse) return;
+      }
       const tr = document.createElement('tr');
       tr.dataset.idx = idx;
       if (opz.attivo === false) tr.classList.add('row-off');
@@ -398,7 +429,10 @@
       btnDel.title = 'Elimina riga';
       btnDel.setAttribute('aria-label', 'Elimina riga');
       btnDel.addEventListener('click', () => {
-        if (!confirm('Eliminare questa riga di opzione?')) return;
+        if (!confirm(!opz.esito ? 'Eliminare questa riga di opzione?'
+          : (opz.esito.tipo === 'chiusa'
+            ? 'Eliminare questa riga? Il risultato resta nel Cash: per toglierlo usa «annulla».'
+            : 'Eliminare questa riga? Il premio resta nel Cash e il movimento sulle azioni resta: per toglierli usa «annulla».'))) return;
         opzioniScheda.splice(idx, 1); renderOpzioni(); calcolaTutto();
       });
       tdDel.appendChild(btnDel); // aggiunta in fondo alla riga, lontano da Nascondi
@@ -634,9 +668,12 @@
 
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
       tr.appendChild(tdDel);
+      if (opz.esito) mostraEsitoRiga(tr, opz, idx); // assegnata, scaduta senza valore o chiusa prima
+      else if (opz.stato !== 'CHIUSA' && opz.attivo !== false) aggiungiChiudi(tdTeorico, tdDel, opz); // chiusura.js
 
       tbody.appendChild(tr);
     });
+    aggiornaBtnComprimiOpzioni(chiuse, compresse);
     buildFooterOpzioni();
     aggiornaPnlOpzioni();
   }

@@ -554,7 +554,9 @@ function syncCompressUI(col) {
   });
 }
 
-document.querySelectorAll('.compress-btn').forEach(btn => {
+el('btnComprimiOpzioni').addEventListener('click', () => comprimiOpzioniChiuse(!schedaAttiva().opzioniChiuseCompresse));
+
+document.querySelectorAll('.compress-btn[data-col]').forEach(btn => {
   btn.addEventListener('click', () => {
     const scheda = schedaAttiva();
     if (!scheda) return;

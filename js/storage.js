@@ -754,8 +754,23 @@ function migraScheda(s) {
     // filtro "Solo aperte": deve sopravvivere al salvataggio
     soloAperte: !!s.soloAperte,
     // colonne futures da mostrare (solo visualizzazione); assente = valori predefiniti
-    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null
+    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null,
+    // «Comprimi chiuse» della tabella opzioni
+    ...(s.opzioniChiuseCompresse ? { opzioniChiuseCompresse: true } : {}),
+    // storico del Cash (cash.js): assente finché non serve, il numero è in par.cash
+    ...(Array.isArray(s.movimentiCash) && s.movimentiCash.length
+      ? { movimentiCash: s.movimentiCash.filter(m => m && typeof m === 'object').map(migraMovimentoCash) } : {})
   };
+}
+
+function migraMovimentoCash(m) {
+  const v = parseFloat(m.v) || 0;
+  const base = {
+    id: String(m.id || ''), nome: String(m.nome || ''), v,
+    data: /^\d{4}-\d{2}-\d{2}$/.test(m.data) ? m.data : ''
+  };
+  if (m.tipo !== 'opzione') return { ...base, tipo: 'mano' };
+  return { ...base, tipo: 'opzione', motivo: MOTIVI_CASH[m.motivo] ? m.motivo : 'scaduta', calc: isFinite(parseFloat(m.calc)) ? parseFloat(m.calc) : v };
 }
 // v30 — Migrazione movimento:
 // - Rimuove i campi obsoleti (dataOpen, dataClose).
@@ -799,8 +814,27 @@ function migraOpz(o) {
     vol: o.vol || 0,
     scadenza: o.scadenza || '',
     rlzd: (o.rlzd === undefined || o.rlzd === null) ? '' : o.rlzd,
-    stato: o.stato === 'CHIUSA' ? 'CHIUSA' : 'APERTA'
+    stato: o.stato === 'CHIUSA' ? 'CHIUSA' : 'APERTA',
+    ...migraEsito(o)
   };
+}
+
+// Scadenza registrata (assegnazione.js) o chiusura prima (chiusura.js): c'è solo sulle opzioni chiuse
+function migraEsito(o) {
+  const e = o.esito;
+  if (!e || typeof e !== 'object' || o.stato !== 'CHIUSA') return {};
+  const esito = {
+    tipo: e.tipo === 'assegnata' || e.tipo === 'chiusa' ? e.tipo : 'scaduta',
+    id: String(e.id || ''), px: parseFloat(e.px) || null, cash: parseFloat(e.cash) || 0
+  };
+  if (esito.tipo === 'chiusa') {
+    esito.px = esito.px || 0; // chiusa a zero: prezzo vero, non mancante
+    esito.data = /^\d{4}-\d{2}-\d{2}$/.test(e.data) ? e.data : '';
+    if (e.parte) esito.parte = true;
+  }
+  if (esito.tipo === 'assegnata') { esito.dir = e.dir === 'SHORT' ? 'SHORT' : 'LONG'; esito.q = parseFloat(e.q) || 0; }
+  if (parseFloat(e.pmc) > 0) esito.pmc = parseFloat(e.pmc);
+  return { esito };
 }
 
 function reset(senzaConferma) {
