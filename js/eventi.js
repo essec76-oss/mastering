@@ -31,9 +31,7 @@ const COMMODITIES = {
   KC: { nome: 'Coffee', molt: 375 },
   CT: { nome: 'Cotton', molt: 500 },
   OJ: { nome: 'Orange Juice', molt: 150 },
-  SB: { nome: 'Sugar', molt: 1120 },
-  // Volatilità (non è una commodity, ma funziona allo stesso modo: un ticker, un moltiplicatore)
-  VIX: { nome: 'Mini VIX', molt: 100 }
+  SB: { nome: 'Sugar', molt: 1120 }
 };
 
 // Popola MOLTIPLICATORI (definito in config.js) con i ticker commodities
@@ -377,6 +375,15 @@ function applicaModalita(mod) {
     scheda.tipoback = selBack ? selBack.value : '-';
     scheda.strumentoOpzioni = selOpz ? selOpz.value : '-';
     if (sub) sub.textContent = 'NES / MES / ES — Nano, Micro & E-mini futures ES500 — metodo prezzo medio (IBKR)';
+
+  } else if (stato.modalita === 'futures-vix') {
+    // Un indice a parte, con il suo prezzo: niente a che fare con NES/MES/ES. Un solo contratto
+    [selFront, selBack, selOpz].forEach(sel => {
+      _riempiSelectTipo(sel, [{ value: 'VIX', label: 'VIX (×' + MOLTIPLICATORI.VIX + ')' }], 'VIX');
+      if (sel) sel.disabled = true;
+    });
+    stato.schede.forEach(s => { s.tipofront = 'VIX'; s.tipoback = 'VIX'; s.strumentoOpzioni = 'VIX'; });
+    if (sub) sub.textContent = 'VIX — mini futures VXM e opzioni sull\'indice (×' + MOLTIPLICATORI.VIX + ') — metodo prezzo medio (IBKR)';
 
   } else if (stato.modalita === 'futures-commodities') {
     const optsComm = [{ value: '-', label: '-' }].concat(Object.keys(COMMODITIES).map(k => ({

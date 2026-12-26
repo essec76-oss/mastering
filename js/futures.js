@@ -3,6 +3,7 @@
 
   // Colonne futures: ogni modalità ha le sue chiavi interne (scheda[chiave]).
   //   Futures indici : front, front_2, back, back_2
+  //   VIX            : front, back
   //   Azioni         : azioni
   //   Commodities    : commodities_front, commodities_back
   // Ogni chiave porta le sue proprietà nella scheda: tipo<chiave>, comprimiChiuse<chiave>,
@@ -10,6 +11,7 @@
   // (NES, MES, ES, X e i ticker delle commodities sono invece nomi di STRUMENTO, non di colonna.)
   const COLONNE_MODALITA = {
     'futures-indici': ['front', 'front_2', 'back', 'back_2'],
+    'futures-vix': ['front', 'back'],
     'azioni': ['azioni'],
     'futures-commodities': ['commodities_front', 'commodities_back']
   };
@@ -43,6 +45,8 @@
   // non hanno una colonna omonima fuori dai futures su indici: le loro righe si uniscono alla Front/Back.
   const DESTINAZIONE_COLONNE = {
     'futures-indici': { front: 'front', front_2: 'front_2', back: 'back', back_2: 'back_2',
+      azioni: 'front', commodities_front: 'front', commodities_back: 'back' },
+    'futures-vix': { front: 'front', front_2: 'front', back: 'back', back_2: 'back',
       azioni: 'front', commodities_front: 'front', commodities_back: 'back' },
     'azioni': { front: 'azioni', front_2: 'azioni', back: 'azioni', back_2: 'azioni',
       azioni: 'azioni', commodities_front: 'azioni', commodities_back: 'azioni' },

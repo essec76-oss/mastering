@@ -72,6 +72,7 @@ function deduciModalita(schedaODati) {
   // già caricato quando si apre un salvataggio
   if (t === 'custom' || (typeof COMMODITIES !== 'undefined' && COMMODITIES[t])) return 'futures-commodities';
   if (t === 'NES' || t === 'MES' || t === 'ES') return 'futures-indici';
+  if (t === 'VIX') return 'futures-vix';
   if (t === 'X' || s.strumentoOpzioni === 'AZIONI') return 'azioni';
   return MODALITA_DEFAULT;
 }
@@ -127,9 +128,11 @@ function applicaDati(dati) {
     // v28 — Determina la modalità da ripristinare.
     // Modalità salvata vuota ('' dopo un Reset) = foglio senza asset: resta su «Scegli asset».
     // Solo i salvataggi precedenti alla v28 (campo assente) deducono la modalità.
-    const modSalvata = (dati.modalitaGlobale === '')
+    let modSalvata = (dati.modalitaGlobale === '')
       ? ''
       : (dati.modalitaGlobale || deduciModalita(stato.schede[stato.attiva] || dati));
+    // Il VIX per qualche ora è stato provato tra le commodities: ora ha la sua modalità
+    if (modSalvata === 'futures-commodities' && deduciModalita(stato.schede[stato.attiva]) === 'futures-vix') modSalvata = 'futures-vix';
 
     const selMod = el('modalitaGlobale');
     if (selMod) selMod.value = modSalvata;
