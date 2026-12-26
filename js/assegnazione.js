@@ -104,7 +104,7 @@ function _cashDellaScheda(scheda) {
 
 // Registra com'è finita ogni opzione. scelte: [{ o, assegnata, premio, px }]
 function registraScadenze(scheda, scelte) {
-  let cash = _cashDellaScheda(scheda);
+  const movimenti = movimentiDelCash(scheda); // storico del Cash (cash.js)
   scelte.slice().sort((a, b) => a.o.scadenza.localeCompare(b.o.scadenza)).forEach(({ o, assegnata, premio, px }, i) => {
     const id = Date.now().toString(36) + '-' + i;
     const esito = { tipo: assegnata ? 'assegnata' : 'scaduta', id, px: px > 0 ? px : null, cash: _premioNelCash(o, premio) };
@@ -118,9 +118,9 @@ function registraScadenze(scheda, scelte) {
     o.premio = premio || 0;
     o.stato = 'CHIUSA';
     o.esito = esito;
-    cash = _aiCentesimi(cash + esito.cash);
+    movimenti.push(movimentoDaOpzione(o));
   });
-  _scriviParametri(scheda, { cash });
+  _scriviParametri(scheda, { cash: sommaMovimentiCash(movimenti) });
 }
 
 // Annulla la registrazione di un'opzione della scheda a video: torna aperta, il premio esce
@@ -145,7 +145,8 @@ function annullaEsito(idx) {
   });
   s.azioni = (s.azioni || []).filter(m => m.idEsito !== e.id);
   if (e.pmc > 0) s.pmcOverride = { ...(s.pmcOverride || {}), azioni: e.pmc };
-  _scriviParametri(s, { cash: _aiCentesimi(_cashDellaScheda(s) - e.cash) });
+  s.movimentiCash = movimentiDelCash(s).filter(m => m.id !== e.id);
+  _scriviParametri(s, { cash: sommaMovimentiCash(s.movimentiCash) });
   o.stato = 'APERTA';
   delete o.esito;
   _scadenzeRimandate.add(o);
@@ -362,8 +363,9 @@ function mostraEsitoRiga(tr, opz, idx) {
   td.className = 'td-esito';
   td.colSpan = calcolate.length;
   const etichetta = e.tipo !== 'assegnata' ? 'SENZA VALORE' : (_eVenduta(opz) ? 'ASSEGNATA' : 'ESERCITATA');
+  const cash = valoreNelCash(schedaAttiva(), e);
   td.innerHTML = `<div class="riga-esito"><span class="esito-tag">${etichetta}</span>
-    <span class="esito-testo">premio <b class="${e.cash > 0 ? 'green' : (e.cash < 0 ? 'red' : 'yellow')}">${formatDebCred(e.cash)}</b> nel Cash${e.tipo === 'assegnata'
+    <span class="esito-testo">premio <b class="${cash > 0 ? 'green' : (cash < 0 ? 'red' : 'yellow')}">${formatDebCred(cash)}</b> nel Cash${e.tipo === 'assegnata'
       ? `, <b>${e.dir === 'SHORT' ? 'SELL' : 'BUY'} ${e.q}</b> azioni a <b>${formatPrezzo(parseFloat(opz.strike))}</b>` : ''}</span></div>`;
   const annulla = document.createElement('button');
   annulla.type = 'button';

@@ -303,7 +303,7 @@
       // Le vendite (chiusure) sono righe a sé sotto l'apertura: l'apertura chiusa
       // del tutto resta attenuata come prima, insieme alle sue righe di chiusura
       const statoRiga = r => {
-        if (isFullyClosed) { r.classList.add('row-chiusa'); r.style.opacity = '0.45'; }
+        if (isFullyClosed) r.classList.add('row-chiusa'); // attenuata nel CSS, tranne il RLZD
         if (!isOn) r.classList.add('row-off');
       };
       tr.dataset.kind = 'open';

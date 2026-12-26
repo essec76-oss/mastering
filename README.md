@@ -52,6 +52,18 @@ la finestra «Opzione scaduta» chiede il prezzo a scadenza e propone com'è fin
 L'opzione resta in tabella `CHIUSA` con `opzione.esito`, che serve anche per «annulla». Il P&L totale
 della scheda non cambia. La Matrice, i futures e il giorno della scadenza (0 DTE) non sono toccati.
 
+## Storico del Cash
+
+`js/cash.js`: la casella Cash mostra il totale e, con un clic, da dove arriva.
+
+- Per i calcoli il Cash resta un numero solo (`par.cash` della scheda). `scheda.movimentiCash` è
+  l'elenco che lo compone: i premi delle opzioni registrate alla scadenza (motivo, data, collegamento
+  alla riga, valore correggibile) e le righe scritte a mano con il loro motivo.
+- Il Cash già presente nelle strategie diventa una riga a mano da spiegare: il numero non cambia.
+- Le chiusure di azioni e futures non entrano nel Cash, perché sono già nel P&L realizzato della
+  colonna: il pannello le mostra a parte, con il totale incassato.
+- Ogni comparazione ha il suo elenco: eredita quello della scheda di partenza.
+
 ## Strategie nel cloud e accesso
 
 Le strategie salvate stanno nella tabella `strategie` di Supabase e si aprono solo dopo il login

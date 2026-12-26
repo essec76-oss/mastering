@@ -1062,8 +1062,8 @@ tr.row-mista td { background: rgba(241,196,15,.06); }
   accent-color: var(--accent);
 }
 /* Campi della barra con un valore inserito: colori accesi per farli notare subito */
-#cash.pos { background: #00e676; color: #00210d; border-color: #69ffa8; font-weight: 800; box-shadow: 0 0 10px rgba(0, 230, 118, 0.75); }
-#cash.neg { background: #ff1744; color: #ffffff; border-color: #ff7b8f; font-weight: 800; box-shadow: 0 0 10px rgba(255, 23, 68, 0.75); }
+.cash-box.pos { background: #00e676; color: #00210d; border-color: #69ffa8; font-weight: 800; box-shadow: 0 0 10px rgba(0, 230, 118, 0.75); }
+.cash-box.neg { background: #ff1744; color: #ffffff; border-color: #ff7b8f; font-weight: 800; box-shadow: 0 0 10px rgba(255, 23, 68, 0.75); }
 #riskFree.valorizzato,
 #divYield.valorizzato { background: #ff2bd6; color: #1a0016; border-color: #ff8ced; font-weight: 800; box-shadow: 0 0 10px rgba(255, 43, 214, 0.75); }
 
@@ -1732,6 +1732,134 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
   .riga-esito { padding-left: 0; }
   .tag-da.pc { display: none; }
   .tag-da.tel { display: inline-block; left: 0; bottom: 4px; }
+}
+
+/* ============================================================
+   CASH — casella che apre lo storico dei movimenti (js/cash.js)
+   ============================================================ */
+#gruppoCash { position: relative; }
+.cash-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 110px;
+  height: 31px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cash-box i { font-style: normal; font-size: 11px; opacity: .75; }
+.cash-box:hover { border-color: var(--accent); }
+.cash-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cash-pannello {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  width: 430px;
+  max-width: 94vw;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .6);
+  color: var(--text);
+  font-size: 13px;
+}
+.cash-pannello.a-sinistra { right: auto; left: 0; }
+.cash-pannello[hidden], .cp-sotto[hidden] { display: none; }
+.cp-testa { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.cp-testa strong { font-size: 15px; }
+.cp-conta { color: var(--muted); font-size: 12px; }
+.cp-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.cp-nome { justify-self: start; font-size: 14.5px; font-weight: 700; color: var(--text); text-align: left; }
+button.cp-nome { padding: 0; border: 0; background: none; color: var(--accent); font-family: inherit; cursor: pointer; }
+button.cp-nome:hover { text-decoration: underline; text-underline-offset: 3px; }
+.price-bar .cash-pannello input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: var(--font);
+  font-weight: 600;
+}
+.price-bar .cash-pannello input:focus { outline: none; border-color: var(--accent); }
+.price-bar .cash-pannello input.cp-motivo-mano { padding: 7px 10px; font-size: 14px; text-align: left; }
+/* Larghe quanto basta per l'importo più lungo dell'elenco (--n, da js/cash.js) */
+.cp-valore { position: relative; width: calc(var(--n, 8) * 1ch + 40px); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.price-bar .cash-pannello .cp-valore input { padding: 7px 10px; text-align: right; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.price-bar .cash-pannello .cp-valore.pos input { color: var(--green); }
+.price-bar .cash-pannello .cp-valore.neg input { color: var(--red); }
+.price-bar .cash-pannello .cp-valore.corretto input { border-color: var(--yellow); }
+.price-bar .cash-pannello .cp-valore.con-segno input { padding-left: 28px; }
+.cp-segno { position: absolute; left: 1px; top: 1px; bottom: 1px; width: 27px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 700; cursor: pointer; }
+.cp-segno:hover { color: var(--accent); }
+.cp-info { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+.cp-info .esito-tag { padding: 1px 7px; font-size: 10.5px; }
+.esito-tag.grigia { border-color: var(--border-strong); background: transparent; color: var(--muted); }
+.price-bar .cash-pannello input.cp-data { width: 122px; padding: 2px 4px; border-color: transparent; background: transparent; color: var(--muted); font-size: 12.5px; text-align: left; }
+.cp-data::-webkit-calendar-picker-indicator { margin-left: 2px; opacity: .5; }
+.price-bar .cash-pannello input.cp-data:hover, .price-bar .cash-pannello input.cp-data:focus { border-color: var(--border-strong); }
+.cp-link { justify-self: end; padding: 2px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cp-sotto { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; color: var(--muted); font-size: 12px; }
+.cp-vuoto { margin: 10px 0 4px; color: var(--muted); line-height: 1.45; }
+.cp-piede { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 13px; }
+.cp-aggiungi { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.cp-aggiungi:hover { border-color: var(--accent); }
+.cp-tot { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.cp-tot b { margin-left: 8px; font-size: 18px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.cp-altri { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.cp-altri > strong { font-size: 13.5px; }
+.cp-altri > p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.cp-altri .cp-riga { border-bottom: 0; padding: 9px 0 0; }
+.cp-fisso { padding-right: 11px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cp-somma { display: flex; justify-content: space-between; align-items: baseline; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); color: var(--muted); font-weight: 600; }
+.cp-somma b { padding-right: 11px; font-size: 15px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.cash-pannello b.pos, .cp-fisso.pos { color: var(--green); }
+.cash-pannello b.neg, .cp-fisso.neg { color: var(--red); }
+/* Riga raggiunta dal pannello del Cash */
+.riga-cercata { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Realizzato di azioni e futures: è il «cash» della colonna, un filo più in evidenza.
+   I margini negativi annullano bordo e spazi: la riga dei totali resta larga e alta come prima */
+.col-footer .cf-pnl .value.green,
+.col-footer .cf-pnl .value.red {
+  margin: calc(-2px * var(--sp, 1)) calc(-7px * var(--sp, 1));
+  padding: calc(1px * var(--sp, 1)) calc(6px * var(--sp, 1));
+  border: calc(1px * var(--sp, 1)) solid;
+  border-radius: 6px;
+  font-weight: 800;
+}
+/* L'etichetta si scosta di quanto serve per non toccare il bordo */
+.col-footer .cf-pnl .label:has(+ .green),
+.col-footer .cf-pnl .label:has(+ .red) { position: relative; left: calc(-4px * var(--sp, 1)); }
+.col-footer .cf-pnl .value.green { border-color: rgba(46, 204, 113, .5); background: rgba(46, 204, 113, .13); }
+.col-footer .cf-pnl .value.red { border-color: rgba(231, 76, 60, .55); background: rgba(231, 76, 60, .15); }
+.column .movimenti tr.row-chiusura td.td-pnl.green,
+.column .movimenti tr.row-chiusura td.td-pnl.red { font-weight: 800; font-size: 14.5px; }
+.column .movimenti tr.row-chiusa > td { opacity: .45; }
+.column .movimenti tr.row-chiusa.row-chiusura > td.td-pnl { opacity: .95; }
+@media (max-width: 800px) {
+  #gruppoCash { position: static; }
+  .price-bar { position: relative; }
+  .cash-box { gap: 5px; height: 34px; padding: 0 9px 0 8px; font-size: 15px; }
+  .cash-pannello, .cash-pannello.a-sinistra { left: 8px; right: 8px; width: auto; max-width: none; }
+  .price-bar .cash-pannello input, .price-bar .cash-pannello input.cp-motivo-mano, .price-bar .cash-pannello .cp-valore input { font-size: 16px; }
+  .cp-valore { font-size: 16px; }
+  .cp-segno { width: 32px; }
+  .price-bar .cash-pannello .cp-valore.con-segno input { padding-left: 32px; }
+  .cp-link { margin: -5px 0; padding: 7px 0; font-size: 13px; }
+  .price-bar .cash-pannello input.cp-data { width: 124px !important; font-size: 13px !important; }
 }
 
 /* Pulsante «Note»: staccato dagli altri, in fondo a destra della barra */
@@ -2586,6 +2714,8 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   /* min-width 0: la riga non allarga la colonna, è lei a stringersi */
   .column, .column .movimenti { min-width: 0; }
   .column .col-footer { --sp: 1; flex-wrap: nowrap; white-space: nowrap; gap: calc(18px * var(--sp)); min-width: 0; overflow: hidden; }
+  /* 7px in più per lato, tolti dai margini: overflow hidden non taglia l'evidenza del realizzato */
+  .column .col-footer { width: calc(100% + 14px) !important; margin: 8px -7px -3px; padding: 8px 7px 3px; border-image: linear-gradient(90deg, transparent 7px, var(--border) 7px calc(100% - 7px), transparent calc(100% - 7px)) 1; }
   .column .col-footer > div { gap: calc(16px * var(--sp)) !important; }
   .column .col-footer .cf-item { gap: calc(8px * var(--sp)); }
   .column .col-footer .label { font-size: calc(10px * var(--sp)) !important; letter-spacing: calc(1px * var(--sp)); }

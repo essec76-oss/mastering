@@ -754,8 +754,21 @@ function migraScheda(s) {
     // filtro "Solo aperte": deve sopravvivere al salvataggio
     soloAperte: !!s.soloAperte,
     // colonne futures da mostrare (solo visualizzazione); assente = valori predefiniti
-    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null
+    colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null,
+    // storico del Cash (cash.js): assente finché non serve, il numero è in par.cash
+    ...(Array.isArray(s.movimentiCash) && s.movimentiCash.length
+      ? { movimentiCash: s.movimentiCash.filter(m => m && typeof m === 'object').map(migraMovimentoCash) } : {})
   };
+}
+
+function migraMovimentoCash(m) {
+  const v = parseFloat(m.v) || 0;
+  const base = {
+    id: String(m.id || ''), nome: String(m.nome || ''), v,
+    data: /^\d{4}-\d{2}-\d{2}$/.test(m.data) ? m.data : ''
+  };
+  if (m.tipo !== 'opzione') return { ...base, tipo: 'mano' };
+  return { ...base, tipo: 'opzione', motivo: MOTIVI_CASH[m.motivo] ? m.motivo : 'scaduta', calc: isFinite(parseFloat(m.calc)) ? parseFloat(m.calc) : v };
 }
 // v30 — Migrazione movimento:
 // - Rimuove i campi obsoleti (dataOpen, dataClose).

@@ -125,6 +125,7 @@
     inp.classList.remove('pos', 'neg');
     if (v > 0) inp.classList.add('pos');
     else if (v < 0) inp.classList.add('neg');
+    if (typeof aggiornaCasellaCash === 'function') aggiornaCasellaCash(); // casella e storico (cash.js)
     // Risk-free e dividendo: evidenziati quando contengono un valore diverso da 0
     ['riskFree', 'divYield'].forEach(id => {
       const e = el(id);

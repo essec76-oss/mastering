@@ -336,9 +336,11 @@
     <span class="label">Risk-free %</span>
     <input type="number" lang="en-US" id="riskFree" class="small" value="0" step="0.1">
   </div>
-  <div class="param-group">
+  <div class="param-group" id="gruppoCash">
     <span class="label">Cash €</span>
-    <input type="number" lang="en-US" id="cash" class="small" value="0" step="0.01" style="width:110px;" title="Incassi annotati manualmente: premi incassati a scadenza, P&L realizzati fuori dal tool. Entra nel TOTALE FUTURES TWS, nei totali PL NOW / A SCADENZA e nel grafico payoff.">
+    <input type="hidden" id="cash" value="0">
+    <button type="button" class="cash-box" id="btnCash" aria-haspopup="dialog" aria-expanded="false" title="Clic: da dove arriva il Cash e perché. Entra in P&amp;L Now, P&amp;L a scadenza, breakeven e grafico."><i aria-hidden="true">▾</i><span id="cashValore">0.00</span></button>
+    <div class="cash-pannello" id="cashPop" role="dialog" aria-label="Storico del Cash" hidden></div>
   </div>
   <div class="param-group">
     <span class="label">Div %</span>
@@ -902,6 +904,7 @@
 <script src="js/parametri-scheda.js"></script>
 <script src="js/eventi.js"></script>
 <script src="js/assegnazione.js"></script>
+<script src="js/cash.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
 <script src="js/target.js"></script>
