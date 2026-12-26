@@ -1708,8 +1708,11 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
   letter-spacing: .05em;
   white-space: nowrap;
 }
-.movimenti tr.opz-registrata select,
-.movimenti tr.opz-registrata input { opacity: .55; }
+/* …spenta come le azioni chiuse (0.45): è solo storico. Resta leggibile com'è finita */
+.movimenti tr.opz-registrata { background: rgba(0, 0, 0, 0.18); }
+.movimenti tr.opz-registrata > td { opacity: .45; }
+.movimenti tr.opz-registrata > td.td-esito { opacity: .8; }
+.movimenti tr.opz-registrata .btn-stato { pointer-events: none; }
 .movimenti tr.opz-registrata .cella-calcolata { display: none !important; }
 .movimenti td.td-esito { text-align: left; }
 .riga-esito { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding-left: 4px; }

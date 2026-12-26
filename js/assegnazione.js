@@ -350,8 +350,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') _chiudiScade
 // Riga di un'opzione registrata: al posto dei valori calcolati c'è com'è finita
 function mostraEsitoRiga(tr, opz, idx) {
   const e = opz.esito;
+  tr.classList.remove('row-off');
   tr.classList.add('opz-registrata');
+  tr.title = 'Opzione chiusa alla scadenza: non entra in nessun calcolo, la riga resta come storico';
   tr.querySelectorAll('select, input').forEach(c => { c.disabled = true; c.classList.remove('input-warning'); });
+  tr.querySelector('.btn-stato').disabled = true; // già fuori dai conteggi: l'occhio non serve
   const calcolate = [];
   for (let td = tr.querySelector('td[data-label="Premio"]').nextElementSibling; td && !td.classList.contains('td-del'); td = td.nextElementSibling) calcolate.push(td);
   calcolate.forEach(td => td.classList.add('cella-calcolata'));
