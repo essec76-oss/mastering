@@ -53,6 +53,14 @@ L'opzione resta in tabella `CHIUSA` con `opzione.esito`, che serve anche per «a
 la nasconde (solo a video), il cestino la elimina lasciando premio nel Cash e azioni. Il P&L totale
 della scheda non cambia. La Matrice, i futures e il giorno della scadenza (0 DTE) non sono toccati.
 
+## Chiudere un'opzione prima della scadenza
+
+`js/chiusura.js`: «Chiudi» sulla riga (sul PC sotto il prezzo attuale, sul telefono accanto al cestino)
+chiede il prezzo di chiusura e quanti contratti. Il risultato (premio contro prezzo, per il moltiplicatore)
+va nel Cash e la riga resta `CHIUSA` con `esito.tipo = 'chiusa'`, fuori da tutti i conteggi; «annulla» la
+riapre. Una chiusura parziale divide la riga: i contratti chiusi passano in una riga nuova.
+Vale per azioni, indici e commodities.
+
 ## Storico del Cash
 
 `js/cash.js`: la casella Cash mostra il totale e, con un clic, da dove arriva.

@@ -4,14 +4,15 @@
 // Per i calcoli il Cash resta un numero solo, come prima (stato.cash / scheda.par.cash).
 // scheda.movimentiCash è l'elenco che lo compone: la somma delle righe è il Cash.
 //   { id, tipo: 'opzione', nome, motivo, data, v, calc }  premio di una scadenza registrata
-//                                                         (assegnazione.js, id = opzione.esito.id)
+//                                                         (assegnazione.js) o risultato di una
+//                                                         chiusura (chiusura.js), id = opzione.esito.id
 //   { id, tipo: 'mano', nome, data, v }                   riga scritta a mano, nome = motivo
 // v è il valore, modificabile; calc quello calcolato dall'app.
 //
 // Le chiusure di azioni e futures NON entrano nel Cash: sono già nel P&L realizzato della
 // loro colonna, sommarle qui le conterebbe due volte. Il pannello le mostra a parte.
 
-const MOTIVI_CASH = { assegnata: 'ASSEGNATA', esercitata: 'ESERCITATA', scaduta: 'SENZA VALORE' };
+const MOTIVI_CASH = { assegnata: 'ASSEGNATA', esercitata: 'ESERCITATA', scaduta: 'SENZA VALORE', chiusa: 'CHIUSA' };
 
 // ============================================================
 // MOVIMENTI
@@ -20,14 +21,17 @@ function _nuovoIdCash() { return Date.now().toString(36) + '-' + Math.random().t
 
 function sommaMovimentiCash(lista) { return _aiCentesimi(lista.reduce((t, m) => t + (m.v || 0), 0)); }
 
-// Movimento di un'opzione registrata alla scadenza
+function _motivoEsito(o) {
+  if (o.esito.tipo !== 'assegnata') return o.esito.tipo; // scaduta (senza valore) o chiusa prima
+  return _eVenduta(o) ? 'assegnata' : 'esercitata';
+}
+
+// Movimento di un'opzione registrata alla scadenza o chiusa prima
 function movimentoDaOpzione(o) {
   const e = o.esito;
   return {
-    id: e.id, tipo: 'opzione',
-    nome: (_eVenduta(o) ? 'SELL ' : 'BUY ') + parseFloat(o.qta) + ' ' + _nomeOpzione(o),
-    motivo: e.tipo !== 'assegnata' ? 'scaduta' : (_eVenduta(o) ? 'assegnata' : 'esercitata'),
-    data: o.scadenza, v: e.cash, calc: e.cash
+    id: e.id, tipo: 'opzione', nome: _contrattiOpzione(o), motivo: _motivoEsito(o),
+    data: e.data || o.scadenza, v: e.cash, calc: e.cash
   };
 }
 
@@ -249,7 +253,7 @@ function _rigaMovimento(scheda, m) {
 function _messaggioVuoto() {
   const lista = el('cashPop').querySelector('.cp-lista');
   if (lista.children.length) return;
-  lista.appendChild(_nodo('p', 'cp-vuoto', 'Qui arrivano i premi delle opzioni su azioni scadute. Il resto lo aggiungi tu, con il motivo.'));
+  lista.appendChild(_nodo('p', 'cp-vuoto', 'Qui arrivano i premi delle opzioni su azioni scadute e il risultato di quelle che chiudi con «Chiudi». Il resto lo aggiungi tu, con il motivo.'));
 }
 
 function _voceColonna(scheda, c) {

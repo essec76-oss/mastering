@@ -819,14 +819,19 @@ function migraOpz(o) {
   };
 }
 
-// Scadenza registrata (assegnazione.js): c'è solo sulle opzioni chiuse
+// Scadenza registrata (assegnazione.js) o chiusura prima (chiusura.js): c'è solo sulle opzioni chiuse
 function migraEsito(o) {
   const e = o.esito;
   if (!e || typeof e !== 'object' || o.stato !== 'CHIUSA') return {};
   const esito = {
-    tipo: e.tipo === 'assegnata' ? 'assegnata' : 'scaduta',
+    tipo: e.tipo === 'assegnata' || e.tipo === 'chiusa' ? e.tipo : 'scaduta',
     id: String(e.id || ''), px: parseFloat(e.px) || null, cash: parseFloat(e.cash) || 0
   };
+  if (esito.tipo === 'chiusa') {
+    esito.px = esito.px || 0; // chiusa a zero: prezzo vero, non mancante
+    esito.data = /^\d{4}-\d{2}-\d{2}$/.test(e.data) ? e.data : '';
+    if (e.parte) esito.parte = true;
+  }
   if (esito.tipo === 'assegnata') { esito.dir = e.dir === 'SHORT' ? 'SHORT' : 'LONG'; esito.q = parseFloat(e.q) || 0; }
   if (parseFloat(e.pmc) > 0) esito.pmc = parseFloat(e.pmc);
   return { esito };

@@ -429,9 +429,10 @@
       btnDel.title = 'Elimina riga';
       btnDel.setAttribute('aria-label', 'Elimina riga');
       btnDel.addEventListener('click', () => {
-        if (!confirm(opz.esito
-          ? 'Eliminare questa riga? Il premio resta nel Cash e il movimento sulle azioni resta: per toglierli usa «annulla».'
-          : 'Eliminare questa riga di opzione?')) return;
+        if (!confirm(!opz.esito ? 'Eliminare questa riga di opzione?'
+          : (opz.esito.tipo === 'chiusa'
+            ? 'Eliminare questa riga? Il risultato resta nel Cash: per toglierlo usa «annulla».'
+            : 'Eliminare questa riga? Il premio resta nel Cash e il movimento sulle azioni resta: per toglierli usa «annulla».'))) return;
         opzioniScheda.splice(idx, 1); renderOpzioni(); calcolaTutto();
       });
       tdDel.appendChild(btnDel); // aggiunta in fondo alla riga, lontano da Nascondi
@@ -667,7 +668,8 @@
 
       // DEL in fondo a destra: cancellare la riga richiede di cercare il pulsante
       tr.appendChild(tdDel);
-      if (opz.esito) mostraEsitoRiga(tr, opz, idx); // assegnata o scaduta senza valore
+      if (opz.esito) mostraEsitoRiga(tr, opz, idx); // assegnata, scaduta senza valore o chiusa prima
+      else if (opz.stato !== 'CHIUSA' && opz.attivo !== false) aggiungiChiudi(tdTeorico, tdDel, opz); // chiusura.js
 
       tbody.appendChild(tr);
     });

@@ -1693,6 +1693,30 @@ body.conto-demo #nomeStrategia { border-color: #f59e0b; }
 .scad-effetti dt { grid-column: 1; color: var(--muted); font-weight: 600; }
 .scad-effetti dd { grid-column: 2; margin: 0; text-align: right; font-weight: 700; }
 .scad-effetti i { font-style: normal; font-weight: 500; color: var(--muted); }
+.scad-effetti dd.scad-risultato { font-size: 20px; line-height: 1; }
+.scad-corpo [hidden] { display: none; }
+
+/* «Chiudi» di un'opzione aperta (js/chiusura.js): sul PC sotto il prezzo attuale, senza
+   alzare la riga; sul telefono un pulsante in fondo, dalla parte opposta del cestino */
+.chiudi-link {
+  display: block;
+  margin: 2px 0 0 auto;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 11px;
+  text-transform: lowercase;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.chiudi-link:hover { color: var(--text); }
+.options-card .movimenti td.con-chiudi:has(.chiudi-link) { padding-top: 3px; padding-bottom: 2px; }
+.chiudi-btn { display: none; }
 /* DTE di un'opzione scaduta e non registrata: si clicca */
 .gg-scaduta { color: var(--red); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* Riga registrata: al posto dei valori calcolati, com'è finita */
@@ -2506,6 +2530,20 @@ body.modalita-locked #btnReset {
   .options-card .movimenti tbody td.td-del::before,
   .column .movimenti tbody td.td-del::before { content: none; }
   .options-card .movimenti tbody td.td-del .btn-del { width: auto; padding: 6px 12px; font-size: 13px !important; }
+  .chiudi-link { display: none; }
+  .options-card .movimenti tbody td.td-del.con-chiudi { flex-direction: row; align-items: center; justify-content: space-between; }
+  .chiudi-btn {
+    display: inline-block;
+    padding: 7px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
   /* POP: nelle righe è vuota (il valore è nel totale) */
   .options-card .movimenti tbody td[data-label="POP"] { display: none; }
   /* Footer totali: celle vuote nascoste, etichette sopra i valori */

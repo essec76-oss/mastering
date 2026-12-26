@@ -38,6 +38,10 @@ function scadenzeDaRegistrare(scheda) {
 const _eCall = o => String(o.tipo).toUpperCase() === 'CALL';
 const _eVenduta = o => o.pos === 'SELL';
 function _nomeOpzione(o) { return (_eCall(o) ? 'CALL ' : 'PUT ') + parseFloat(o.strike); }
+// «SELL 1 CALL 100»; sui futures con lo strumento: «SELL 1 MES CALL 7350»
+function _contrattiOpzione(o) {
+  return (_eVenduta(o) ? 'SELL ' : 'BUY ') + parseFloat(o.qta) + ' ' + (o.strumento === 'AZIONI' ? '' : (o.strumento || 'MES') + ' ') + _nomeOpzione(o);
+}
 
 // Verso del movimento sulle azioni: call venduta e put comprata vendono allo strike,
 // call comprata e put venduta comprano
@@ -123,19 +127,24 @@ function registraScadenze(scheda, scelte) {
   _scriviParametri(scheda, { cash: sommaMovimentiCash(movimenti) });
 }
 
-// Annulla la registrazione di un'opzione della scheda a video: torna aperta, il premio esce
-// dal Cash e il movimento sulle azioni si toglie
+// Annulla la registrazione di un'opzione della scheda a video: torna aperta, il premio (o il
+// risultato di una chiusura prima della scadenza, chiusura.js) esce dal Cash e il movimento
+// sulle azioni si toglie
 function annullaEsito(idx) {
   const s = schedaAttiva();
   const o = s.opzioni[idx];
   const e = o && o.esito;
   if (!e) return;
+  const chiusa = e.tipo === 'chiusa';
+  // Riaprire una riga non deve aggirare la regola sulle scadenze (come con l'occhio)
+  const errore = chiusa && erroreOrdineScadenze(s.opzioni, idx, o.scadenza);
+  if (errore) { alert(errore); return; }
   const aperta = (s.azioni || []).find(m => m.idEsito === e.id);
   if (aperta && elencoChiusure(aperta).length) {
     alert('Le azioni arrivate da questa ' + _nomeOpzione(o) + ' sono già state chiuse, anche solo in parte.\n\nTogli prima quella chiusura, poi annulla.');
     return;
   }
-  if (!confirm('Annullare?\n\nLa ' + _nomeOpzione(o) + ' torna aperta e il premio esce dal Cash'
+  if (!confirm('Annullare?\n\nLa ' + _nomeOpzione(o) + ' torna aperta e ' + (chiusa ? 'il risultato' : 'il premio') + ' esce dal Cash'
     + (e.tipo === 'assegnata' ? '; il movimento sulle azioni si toglie.' : '.'))) return;
   (s.azioni || []).forEach(m => {
     if (!Array.isArray(m.chiusure) || !m.chiusure.some(c => c.idEsito === e.id)) return;
@@ -147,15 +156,22 @@ function annullaEsito(idx) {
   if (e.pmc > 0) s.pmcOverride = { ...(s.pmcOverride || {}), azioni: e.pmc };
   s.movimentiCash = movimentiDelCash(s).filter(m => m.id !== e.id);
   _scriviParametri(s, { cash: sommaMovimentiCash(s.movimentiCash) });
-  o.stato = 'APERTA';
-  delete o.esito;
-  _scadenzeRimandate.add(o);
+  // Chiusa solo in parte: i contratti tornano nella riga rimasta aperta
+  const gemella = e.parte && _rigaGemella(s, o);
+  if (gemella) {
+    gemella.qta = Math.round((parseFloat(gemella.qta) + parseFloat(o.qta)) * 1e6) / 1e6;
+    s.opzioni.splice(idx, 1);
+  } else {
+    o.stato = 'APERTA';
+    delete o.esito;
+    if (!chiusa) _scadenzeRimandate.add(o);
+  }
   _ridisegnaDopoScadenze();
   mostraStatus('✓ ' + _nomeOpzione(o) + ' di nuovo aperta');
 }
 
 function _ridisegnaDopoScadenze() {
-  renderMovimenti('azioni');
+  if (stato.modalita === 'azioni') renderMovimenti('azioni');
   renderOpzioni();
   calcolaTutto();
 }
@@ -353,7 +369,7 @@ function mostraEsitoRiga(tr, opz, idx) {
   const e = opz.esito;
   tr.classList.remove('row-off');
   tr.classList.add('opz-registrata');
-  tr.title = 'Opzione chiusa alla scadenza: non entra in nessun calcolo, la riga resta come storico';
+  tr.title = 'Opzione chiusa' + (e.tipo === 'chiusa' ? '' : ' alla scadenza') + ': non entra in nessun calcolo, la riga resta come storico';
   tr.querySelectorAll('select, input').forEach(c => { c.disabled = true; c.classList.remove('input-warning'); });
   tr.querySelector('.btn-stato').disabled = true; // già fuori dai conteggi: l'occhio non serve
   const calcolate = [];
@@ -362,16 +378,17 @@ function mostraEsitoRiga(tr, opz, idx) {
   const td = document.createElement('td');
   td.className = 'td-esito';
   td.colSpan = calcolate.length;
-  const etichetta = e.tipo !== 'assegnata' ? 'SENZA VALORE' : (_eVenduta(opz) ? 'ASSEGNATA' : 'ESERCITATA');
+  const etichetta = MOTIVI_CASH[_motivoEsito(opz)];
   const cash = valoreNelCash(schedaAttiva(), e);
   td.innerHTML = `<div class="riga-esito"><span class="esito-tag">${etichetta}</span>
-    <span class="esito-testo">premio <b class="${cash > 0 ? 'green' : (cash < 0 ? 'red' : 'yellow')}">${formatDebCred(cash)}</b> nel Cash${e.tipo === 'assegnata'
+    <span class="esito-testo">${e.tipo === 'chiusa' ? `a <b>${_prezzoOpzione(e.px)}</b>, ` : 'premio '}<b class="${cash > 0 ? 'green' : (cash < 0 ? 'red' : 'yellow')}">${formatDebCred(cash)}</b> nel Cash${e.tipo === 'assegnata'
       ? `, <b>${e.dir === 'SHORT' ? 'SELL' : 'BUY'} ${e.q}</b> azioni a <b>${formatPrezzo(parseFloat(opz.strike))}</b>` : ''}</span></div>`;
   const annulla = document.createElement('button');
   annulla.type = 'button';
   annulla.className = 'esito-annulla';
   annulla.textContent = 'annulla';
-  annulla.title = 'L\'opzione torna aperta, il premio esce dal Cash e il movimento sulle azioni si toglie';
+  annulla.title = e.tipo === 'chiusa' ? 'L\'opzione torna aperta e il risultato esce dal Cash'
+    : 'L\'opzione torna aperta, il premio esce dal Cash e il movimento sulle azioni si toglie';
   annulla.addEventListener('click', () => annullaEsito(idx));
   td.firstChild.appendChild(annulla);
   tr.insertBefore(td, calcolate[0]);

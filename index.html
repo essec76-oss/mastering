@@ -243,6 +243,32 @@
     </div>
   </div>
 </div>
+<!-- Chiudere un'opzione prima della scadenza (js/chiusura.js) -->
+<div class="modal-overlay" id="modalChiusuraOverlay" style="display:none;" aria-hidden="true">
+  <div class="modal-strategie scadenza-dialog" role="dialog" aria-modal="true" aria-labelledby="modalChiusuraTitolo">
+    <div class="modal-header">
+      <h3 id="modalChiusuraTitolo">Chiudi opzione</h3>
+      <p class="modal-sub" id="modalChiusuraSub"></p>
+    </div>
+    <div class="scad-corpo" id="chiusuraCorpo">
+      <div class="scad-prezzo" id="chiusuraQtaRiga">
+        <label for="chiusuraQta">Contratti da chiudere<small id="chiusuraQtaDi"></small></label>
+        <input type="number" id="chiusuraQta" min="1" step="1" enterkeyhint="done">
+      </div>
+      <div class="scad-prezzo">
+        <label for="chiusuraPrezzo">Prezzo di chiusura<small id="chiusuraAttuale"></small></label>
+        <input type="number" id="chiusuraPrezzo" min="0" step="0.01" placeholder="—" enterkeyhint="done">
+      </div>
+      <label class="scad-premio" id="chiusuraPremioRiga">Premio mancante: scrivilo qui
+        <input type="number" id="chiusuraPremio" min="0" step="0.01" placeholder="—" enterkeyhint="done"></label>
+      <dl class="scad-effetti" id="chiusuraEffetti"></dl>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="chiusuraAnnulla">Annulla</button>
+      <button type="button" class="btn primary" id="chiusuraConferma">Chiudi opzione</button>
+    </div>
+  </div>
+</div>
 <!-- Modale note della strategia -->
 <div class="modal-overlay" id="modalNoteOverlay" style="display:none;" aria-hidden="true">
   <div class="modal-strategie note-dialog" role="dialog" aria-modal="true" aria-labelledby="modalNoteTitolo">
@@ -907,6 +933,7 @@
 <script src="js/eventi.js"></script>
 <script src="js/assegnazione.js"></script>
 <script src="js/cash.js"></script>
+<script src="js/chiusura.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
 <script src="js/target.js"></script>
