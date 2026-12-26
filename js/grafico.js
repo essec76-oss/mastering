@@ -941,7 +941,7 @@ let rotellaZoomAttiva = false;
       : (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dig, maximumFractionDigits: dig });
 
     // Cosa entra nel totale: opzioni e sottostante della modalità scelta (che pesa solo sul Delta)
-    const sottostante = { 'azioni': 'azioni', 'futures-indici': 'futures', 'futures-commodities': 'futures' }[stato.modalita] || 'sottostante';
+    const sottostante = { 'azioni': 'azioni', 'futures-indici': 'futures', 'futures-vix': 'futures', 'futures-commodities': 'futures' }[stato.modalita] || 'sottostante';
     set('rgGrecheNota', 'opzioni + ' + sottostante + ', allo spot', 0);
     // Movimento di prezzo a cui si riferiscono i dollari di Delta e Gamma (vedi passoPunto)
     set('rgDeltaL', testoPasso(passoPunto(spot)), 0);

@@ -32,10 +32,12 @@ Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprim
 | Modalità | Chiavi |
 |---|---|
 | Futures su indici | `front`, `front_2`, `back`, `back_2` |
+| Futures su indici: VIX | `front`, `back` |
 | Azioni | `azioni` |
 | Commodities | `commodities_front`, `commodities_back` |
 
-`NES`, `MES`, `ES`, `X` e i ticker delle commodities sono nomi di **strumento**, non di colonna.
+`NES`, `MES`, `ES`, `VIX`, `X` e i ticker delle commodities sono nomi di **strumento**, non di colonna.
+Il VIX ha una modalità sua perché ha un altro prezzo: 100 $ a punto (mini future VXM e opzioni sull'indice).
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
 

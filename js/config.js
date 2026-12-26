@@ -50,6 +50,8 @@ const MOLTIPLICATORI = {
   NES: 0.5, MES: 5, ES: 50, 
   // Azioni
   X: 1, 
+  // VIX: modalità a parte. 100 $ a punto, il future piccolo (VXM); quello grande (VX) vale 1000 $
+  VIX: 100,
   // Commodities
   ZM: 100,
   ZW: 50,
@@ -88,6 +90,7 @@ const MOLTIPLICATORI_OPZ = {
   MES: 5, 
   ES: 50, 
   AZIONI: 100,
+  VIX: 100,
   // Opzioni Commodities (stessi moltiplicatori dei futures)
   ZM: 100,
   ZW: 50,
@@ -152,7 +155,7 @@ const COLORE_CORRENTE   = '#22b8f0'; // azzurro
 const COLORE_PRECEDENTE = '#fb923c'; // ambra
 
 // Modalità globale della pagina (selettore padre in alto a sx)
-// 'azioni' | 'futures-indici' | 'futures-commodities'
+// 'azioni' | 'futures-indici' | 'futures-vix' | 'futures-commodities'
 const MODALITA_DEFAULT = 'azioni';
 
 // Una scheda = uno scenario completo (colonne futures + opzioni).
