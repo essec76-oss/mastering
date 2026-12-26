@@ -168,7 +168,10 @@ function _rigaMovimento(scheda, m) {
     nome = _nodo(idx >= 0 ? 'button' : 'span', 'cp-nome', m.nome);
     if (idx >= 0) {
       nome.title = 'Vai all\'opzione in tabella';
-      nome.addEventListener('click', () => _vaiAllaRiga(el('bodyOpzioni').querySelector('tr[data-idx="' + idx + '"]')));
+      nome.addEventListener('click', () => {
+        if (scheda.opzioniChiuseCompresse) comprimiOpzioniChiuse(false);
+        _vaiAllaRiga(el('bodyOpzioni').querySelector('tr[data-idx="' + idx + '"]'));
+      });
     }
   }
   riga.appendChild(nome);
@@ -189,7 +192,7 @@ function _rigaMovimento(scheda, m) {
   };
   inp.addEventListener('focus', () => { inp.value = m.v ? String(m.v) : ''; inp.select(); });
   inp.addEventListener('input', () => { m.v = _leggiImporto(inp.value); mostra(); _scriviCash(); });
-  inp.addEventListener('blur', () => { mostra(); if (!aMano) renderOpzioni(); });
+  inp.addEventListener('blur', () => { mostra(); if (!aMano) { renderOpzioni(); calcolaTutto(); } });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
   if (aMano) {
     // Il tastierino del telefono può non avere il meno
@@ -235,7 +238,7 @@ function _rigaMovimento(scheda, m) {
   if (!aMano) {
     sotto.appendChild(_nodo('span', '', 'calcolato ' + formatDebCred(m.calc)));
     const torna = _nodo('button', 'cp-link', 'ripristina');
-    torna.addEventListener('click', () => { m.v = m.calc; inp.value = formatDebCred(m.v); mostra(); _scriviCash(); renderOpzioni(); });
+    torna.addEventListener('click', () => { m.v = m.calc; inp.value = formatDebCred(m.v); mostra(); renderOpzioni(); _scriviCash(); });
     sotto.appendChild(torna);
     riga.appendChild(sotto);
   }

@@ -49,7 +49,8 @@ la finestra «Opzione scaduta» chiede il prezzo a scadenza e propone com'è fin
   put venduta comprano. Se c'è una posizione di verso contrario la chiude (FIFO), il resto apre.
 - **Senza valore** — il premio va nel Cash, nessun movimento.
 
-L'opzione resta in tabella `CHIUSA` con `opzione.esito`, che serve anche per «annulla». Il P&L totale
+L'opzione resta in tabella `CHIUSA` con `opzione.esito`, che serve anche per «annulla»: «Comprimi chiuse»
+la nasconde (solo a video), il cestino la elimina lasciando premio nel Cash e azioni. Il P&L totale
 della scheda non cambia. La Matrice, i futures e il giorno della scadenza (0 DTE) non sono toccati.
 
 ## Storico del Cash

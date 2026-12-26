@@ -755,6 +755,8 @@ function migraScheda(s) {
     soloAperte: !!s.soloAperte,
     // colonne futures da mostrare (solo visualizzazione); assente = valori predefiniti
     colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null,
+    // «Comprimi chiuse» della tabella opzioni
+    ...(s.opzioniChiuseCompresse ? { opzioniChiuseCompresse: true } : {}),
     // storico del Cash (cash.js): assente finché non serve, il numero è in par.cash
     ...(Array.isArray(s.movimentiCash) && s.movimentiCash.length
       ? { movimentiCash: s.movimentiCash.filter(m => m && typeof m === 'object').map(migraMovimentoCash) } : {})

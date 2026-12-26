@@ -81,6 +81,7 @@
     font-size:11px;
     padding:4px 10px;
   }
+  .compress-btn[hidden]{display:none;}
   .compress-btn.active{
     background:rgba(79,140,255,.22);
     border-color:var(--accent,#4f8cff);
@@ -676,6 +677,7 @@
         <option value="ES">ES</option>
         <option value="AZIONI">AZIONI</option>
       </select>
+      <button type="button" class="toggle-pill compress-btn" id="btnComprimiOpzioni" title="Nasconde le opzioni chiuse (assegnate o scadute): restano nella scheda, i conti non cambiano" hidden>Comprimi chiuse</button>
     </div>
   </div>
   <div id="avvisoVolFront" class="avviso-vol-back"></div>

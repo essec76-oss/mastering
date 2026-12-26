@@ -362,13 +362,35 @@
     setUsd('thetaUsd', tot.thetaUsd, unitaUsd.theta);
   }
 
+  // «Comprimi chiuse» delle opzioni: nasconde le righe CHIUSE (assegnate o scadute), che
+  // restano nella scheda. Solo visuale, come lo stesso pulsante delle colonne.
+  function comprimiOpzioniChiuse(si) {
+    schedaAttiva().opzioniChiuseCompresse = si;
+    renderOpzioni();
+    calcolaTutto(); // valori dello scenario di nuovo a video, e salvataggio
+  }
+
+  function aggiornaBtnComprimiOpzioni(chiuse, compresse) {
+    const btn = el('btnComprimiOpzioni');
+    btn.hidden = !chiuse;
+    btn.textContent = (compresse ? 'Espandi' : 'Comprimi') + ' chiuse (' + chiuse + ')';
+    btn.classList.toggle('active', compresse);
+    btn.setAttribute('aria-pressed', compresse ? 'true' : 'false');
+  }
+
   function renderOpzioni() {
     const tbody = el('bodyOpzioni');
     tbody.innerHTML = '';
     const strumentoSel = strumentoOpzSelezionato();
     const opzioniScheda = schedaAttiva().opzioni;
+    const compresse = !!schedaAttiva().opzioniChiuseCompresse;
+    let chiuse = 0;
     opzioniScheda.forEach((opz, idx) => {
       if ((opz.strumento || 'MES') !== strumentoSel) return;
+      if (opz.stato === 'CHIUSA') {
+        chiuse++;
+        if (compresse) return;
+      }
       const tr = document.createElement('tr');
       tr.dataset.idx = idx;
       if (opz.attivo === false) tr.classList.add('row-off');
@@ -649,6 +671,7 @@
 
       tbody.appendChild(tr);
     });
+    aggiornaBtnComprimiOpzioni(chiuse, compresse);
     buildFooterOpzioni();
     aggiornaPnlOpzioni();
   }

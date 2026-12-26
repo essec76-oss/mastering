@@ -1134,7 +1134,7 @@ input[type="number"] {
   gap: 10px;
   flex-wrap: wrap;
 }
-.options-header .title-wrap { display: flex; align-items: center; gap: 10px; }
+.options-header .title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .options-header .title {
   font-size: 13px;
   font-weight: 700;
