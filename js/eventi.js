@@ -347,7 +347,17 @@ function applicaModalita(mod) {
       s.tipoazioni = 'X';
       s.strumentoOpzioni = 'AZIONI';
     });
+    convertiOpzioniSpot('SPX', 'AZIONI');
     if (sub) sub.textContent = 'Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)';
+
+  } else if (stato.modalita === 'opzioni-spx') {
+    // Solo opzioni sull'indice, chiuse in contanti: niente azioni assegnate e niente colonne
+    [selFront, selBack].forEach(sel => _riempiSelectTipo(sel, [{ value: '-', label: '-' }], '-'));
+    _riempiSelectTipo(selOpz, [{ value: 'SPX', label: 'SPX (×' + MOLTIPLICATORI_OPZ.SPX + ')' }], 'SPX');
+    [selFront, selBack, selOpz].forEach(sel => { if (sel) sel.disabled = true; });
+    stato.schede.forEach(s => { s.strumentoOpzioni = 'SPX'; });
+    convertiOpzioniSpot('AZIONI', 'SPX');
+    if (sub) sub.textContent = 'SPX — opzioni sull\'indice S&P 500 (×' + MOLTIPLICATORI_OPZ.SPX + '), chiuse in contanti a scadenza';
 
   } else if (stato.modalita === 'futures-indici') {
     const optsIndici = [
@@ -417,8 +427,8 @@ function applicaModalita(mod) {
     if (sub) sub.textContent = descriviCommodity(curTicker);
   }
 
-  // Azioni: niente Front/Back — una sola colonna «Azioni» e opzioni normali
-  const azioni = stato.modalita === 'azioni';
+  // Azioni e SPX: niente Front/Back — una sola colonna «Azioni» (SPX nessuna) e opzioni normali
+  const azioni = modalitaSuSpot();
   document.body.classList.toggle('modo-azioni', azioni);
   if (azioni) opzioniAzioniTutteFront();
   if (el('rolefront')) el('rolefront').textContent = azioni ? 'Azioni' : 'Front';
@@ -430,7 +440,15 @@ function applicaModalita(mod) {
   calcolaTutto();
 }
 
-// Modalità Azioni: rende Front tutte le opzioni, in ogni scheda. Le righe delle colonne
+// Le opzioni su azioni e su SPX si calcolano allo stesso modo: passando da un asset all'altro
+// le righe restano, con gli stessi numeri
+function convertiOpzioniSpot(da, a) {
+  stato.schede.forEach(s => {
+    (s.opzioni || []).forEach(o => { if (o && o.strumento === da) o.strumento = a; });
+  });
+}
+
+// Modalità Azioni e SPX: rende Front tutte le opzioni, in ogni scheda. Le righe delle colonne
 // futures sono già state unite nella colonna «azioni» da portaSchedaInModalita
 // (il PMC da piattaforma si azzera dove le righe sono state unite).
 function opzioniAzioniTutteFront() {

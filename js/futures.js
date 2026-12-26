@@ -4,6 +4,7 @@
   // Colonne futures: ogni modalità ha le sue chiavi interne (scheda[chiave]).
   //   Futures indici : front, front_2, back, back_2
   //   VIX            : front, back
+  //   SPX            : nessuna, ci sono solo le opzioni
   //   Azioni         : azioni
   //   Commodities    : commodities_front, commodities_back
   // Ogni chiave porta le sue proprietà nella scheda: tipo<chiave>, comprimiChiuse<chiave>,
@@ -12,6 +13,7 @@
   const COLONNE_MODALITA = {
     'futures-indici': ['front', 'front_2', 'back', 'back_2'],
     'futures-vix': ['front', 'back'],
+    'opzioni-spx': [],
     'azioni': ['azioni'],
     'futures-commodities': ['commodities_front', 'commodities_back']
   };

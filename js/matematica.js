@@ -86,7 +86,7 @@
     if (!(spot > 0) || !(vol > 0) || !(T > 0)) return null;
     // Drift: risk-free per le azioni (S è spot), zero per i futures (S è già il forward)
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
-    const mu = (mondoAttivo() === 'AZIONI') ? rFree : 0;
+    const mu = suSpot(mondoAttivo()) ? rFree : 0;
 
     const bes = (breakevens || []).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
 
@@ -163,7 +163,7 @@
     }
     if (!(spot > 0) || !(vol > 0) || !(T > 0)) return null;
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
-    const mu = (mondoPop === 'AZIONI') ? rFree : 0;
+    const mu = suSpot(mondoPop) ? rFree : 0;
     return { vol, T, shift, spotDist: spot + shift, mu };
   }
 
@@ -645,7 +645,7 @@
     const vol = volPerOpzione(opz);
     const K = opz.strike || 0;
     if (!(T > 0) || !(vol > 0) || !(K > 0) || !(S > 0)) return null;
-    if ((opz.strumento || 'MES') === 'AZIONI') {
+    if (suSpot(opz.strumento)) {
       const q = (parseFloat(el('divYield') && el('divYield').value) || 0) / 100;
       return blackScholes(S, K, T, vol, tipo, r, q).price;
     }
@@ -666,9 +666,9 @@
       return { price: NaN, delta: NaN, gamma: NaN, vega: NaN, theta: NaN, intrinsic: NaN, T: T || 0 };
     }
     // T<=0 (scaduta) → intrinseco; vol=0 → intrinseco.
-    // Modello per strumento: AZIONI → Black-Scholes (r, q); MES/ES → Black-76
+    // Modello per strumento: azioni e SPX → Black-Scholes (r, q); futures → Black-76
     const q = (parseFloat(el('divYield') && el('divYield').value) || 0) / 100;
-    const modello = t => (opz.strumento || 'MES') === 'AZIONI'
+    const modello = t => suSpot(opz.strumento)
       ? blackScholes(spot, K, Math.max(0, t), vol, tipo, r, q)
       : black76(spot, K, Math.max(0, t), vol, tipo, r);
     const g = modello(T);

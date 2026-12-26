@@ -2,7 +2,8 @@
 // futures mostrare (Front, Front 2, Back, Back 2). Solo visualizzazione:
 // i calcoli includono sempre tutte le righe.
 // Regole:
-// - Futures indici: 4 colonne; Commodities: solo Front e Back; Azioni: la sola colonna «Azioni».
+// - Futures indici: 4 colonne; VIX e commodities: solo Front e Back; Azioni: la sola colonna
+//   «Azioni»; SPX: nessuna, e il pulsante non c'è.
 // - Struttura nuova (avvio o Reset): tutte le colonne chiuse (0/n), si aprono da qui.
 // - Una colonna con righe (aperte o chiuse) è bloccata 🔒 e non si nasconde:
 //   il suo P&L entra nei totali. Per toglierla: P&L in cash e righe cancellate.
@@ -111,12 +112,12 @@
   }
 
   // Opzioni aperte senza la Vol ATM del loro lato: bordo rosso e messaggio.
-  // Front → «Vol ATM %», Back → «Vol ATM back %» (le azioni hanno solo la prima).
+  // Front → «Vol ATM %», Back → «Vol ATM back %» (azioni e SPX hanno solo la prima).
   function controllaVolAtm() {
     const s = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
     if (!s) return;
     const aperte = (s.opzioni || []).filter(o => o && o.stato !== 'CHIUSA');
-    const azioni = stato.modalita === 'azioni';
+    const azioni = modalitaSuSpot();
     const coda = ', altrimenti il calcolo usa vol 0 dove la riga non ha una vol propria';
     segnalaVol('volAtm', 'avvisoVolFront', aperte.some(o => azioni || o.lato !== 'BACK'),
       (azioni ? '⚠ Ci sono opzioni ma la Vol ATM è vuota: inseriscila'

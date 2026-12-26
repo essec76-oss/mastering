@@ -33,11 +33,14 @@ Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprim
 |---|---|
 | Futures su indici | `front`, `front_2`, `back`, `back_2` |
 | Futures su indici: VIX | `front`, `back` |
+| Opzioni su indici: SPX | nessuna: solo opzioni |
 | Azioni | `azioni` |
 | Commodities | `commodities_front`, `commodities_back` |
 
 `NES`, `MES`, `ES`, `VIX`, `X` e i ticker delle commodities sono nomi di **strumento**, non di colonna.
 Il VIX ha una modalità sua perché ha un altro prezzo: 100 $ a punto (mini future VXM e opzioni sull'indice).
+Le opzioni SPX si calcolano come quelle su azioni (`suSpot`, config.js) ma si chiudono in contanti: niente
+assegnazione alla scadenza e nessuna colonna. Cambiando asset tra Azioni e SPX le righe restano.
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
 

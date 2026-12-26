@@ -67,7 +67,7 @@
     if (!input) return;
     const mancante = !(parseFloat(opz.vol) > 0);
     input.classList.toggle('input-warning', mancante);
-    const lato = stato.modalita === 'azioni' ? '' : (opzioneSuBack(opz) ? ' Back' : ' Front');
+    const lato = modalitaSuSpot() ? '' : (opzioneSuBack(opz) ? ' Back' : ' Front');
     input.title = mancante ? `Opzione${lato}: inserisci la vol di riga letta dalla piattaforma` : '';
   }
 
@@ -142,7 +142,7 @@
     const call = (opz.tipo || 'PUT').toLowerCase() === 'call';
     const be = call ? K + premio : K - premio;
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
-    const mu = ((opz.strumento || 'MES') === 'AZIONI') ? rFree : 0;
+    const mu = suSpot(opz.strumento) ? rFree : 0;
     const pSotto = be > 0 ? lognormalCDF(be, S0, vol, T, mu) : 0;
     // In profitto sopra il BE: call comprata, put venduta. Sotto il BE: put comprata, call venduta.
     const compra = opz.pos !== 'SELL';
