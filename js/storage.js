@@ -68,6 +68,7 @@ function carica() {
 function deduciModalita(schedaODati) {
   const s = schedaODati || {};
   const t = tipoColonnaPrincipale(s);
+  if (s.strumentoOpzioni === 'SPX') return 'opzioni-spx';
   // Tutti i ticker del catalogo commodities (non solo ZW): COMMODITIES è in eventi.js,
   // già caricato quando si apre un salvataggio
   if (t === 'custom' || (typeof COMMODITIES !== 'undefined' && COMMODITIES[t])) return 'futures-commodities';

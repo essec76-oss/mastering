@@ -3,13 +3,14 @@
 // v28 — delta a taglia relativa: vedi tipoRiferimentoFut / deltaInRiferimento
 //       in render-futures.js (caricato prima di questo file).
   // ============================================================
-  // MONDI SEPARATI: AZIONI vs FUTURES (NES/MES/ES)
+  // MONDI SEPARATI: AZIONI, SPX (solo opzioni) e FUTURES (NES/MES/ES, VIX, commodities)
   // ============================================================
   function mondoDiTipo(tipo) {
     return (tipo === 'X' || tipo === 'AZIONI') ? 'AZIONI' : 'FUT';
   }
   function mondoOpzione(opz) {
-    return (opz && (opz.strumento || 'MES')) === 'AZIONI' ? 'AZIONI' : 'FUT';
+    const strumento = opz && opz.strumento;
+    return suSpot(strumento) ? strumento : 'FUT';
   }
   // Le opzioni su MES (Back) hanno prezzi in unità Back:
   // per valutarle il sottostante va portato a S + basis.
@@ -26,7 +27,8 @@
     return opzioneSuBack(opz) ? k - basis : k;
   }
   function mondoAttivo() {
-    return strumentoOpzSelezionato() === 'AZIONI' ? 'AZIONI' : 'FUT';
+    const strumento = strumentoOpzSelezionato();
+    return suSpot(strumento) ? strumento : 'FUT';
   }
   function colonnaNelMondo(res) {
     if (!res || !res.tipo || res.tipo === '-') return false;
@@ -226,7 +228,7 @@
     const basis = parseFloat(scheda.basis) || 0;
     const r = (parseFloat(el('riskFree').value) || 0) / 100;
     const q = (parseFloat(el('divYield') && el('divYield').value) || 0) / 100;
-    const divLotto = (mondo === 'AZIONI') ? 100 : 1;
+    const divLotto = suSpot(mondo) ? 100 : 1;
     const tipoRif = (mondo === 'FUT') ? tipoRiferimentoFut(scheda) : null;
     const scala = (tipo) => {
       if (mondo !== 'FUT' || !tipoRif || !TAGLIA_FUT[tipo]) return 1;
@@ -254,8 +256,7 @@
       if (!(K > 0) || !(spot > 0) || T == null) return;
       const vol = volPerOpzione(opz);
       const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
-      const azione = (opz.strumento || 'MES') === 'AZIONI';
-      const modello = (t, v = vol) => azione
+      const modello = (t, v = vol) => suSpot(opz.strumento)
         ? blackScholes(spot, K, Math.max(0, t), v, tipo, r, q)
         : black76(spot, K, Math.max(0, t), v, tipo, r);
       const g = modello(T);
@@ -300,7 +301,7 @@
     if (T === null && haFuturiNelMondo(rc)) T = 30 / 365.25;
     if (!(T > 0)) return NaN;
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
-    const mu = (mondoAttivo() === 'AZIONI') ? rFree : 0;
+    const mu = suSpot(mondoAttivo()) ? rFree : 0;
     return (1 - lognormalCDF(K, partenza, volPct / 100, T, mu)) * 100;
   }
 
@@ -316,7 +317,7 @@
     const mondo = mondoAttivo();
 
     // Mondo AZIONI: 100 azioni = delta 1
-    const divLotto = (mondo === 'AZIONI') ? 100 : 1;
+    const divLotto = suSpot(mondo) ? 100 : 1;
 
     // Riferimento FUT: contratto di taglia maggiore presente nella scheda
     const tipoRif = (mondo === 'FUT') ? tipoRiferimentoFut(scheda) : null;
@@ -359,7 +360,7 @@
   // Il delta è nell'unità del contratto di riferimento: il P&L per punto
   // è delta × moltiplicatore di quel contratto (mondo AZIONI: lotto da 100).
   function moltiplicatoreDelta() {
-    if (mondoAttivo() === 'AZIONI') return 100;
+    if (suSpot(mondoAttivo())) return 100;
     // Indici: contratto di riferimento NES/MES/ES. Commodities: nessuna taglia
     // di riferimento, vale il moltiplicatore del ticker della scheda.
     const scheda = schedaAttiva();
@@ -942,7 +943,7 @@ let rotellaZoomAttiva = false;
 
     // Cosa entra nel totale: opzioni e sottostante della modalità scelta (che pesa solo sul Delta)
     const sottostante = { 'azioni': 'azioni', 'futures-indici': 'futures', 'futures-vix': 'futures', 'futures-commodities': 'futures' }[stato.modalita] || 'sottostante';
-    set('rgGrecheNota', 'opzioni + ' + sottostante + ', allo spot', 0);
+    set('rgGrecheNota', (stato.modalita === 'opzioni-spx' ? 'solo opzioni' : 'opzioni + ' + sottostante) + ', allo spot', 0);
     // Movimento di prezzo a cui si riferiscono i dollari di Delta e Gamma (vedi passoPunto)
     set('rgDeltaL', testoPasso(passoPunto(spot)), 0);
     set('rgGammaL', 'delta ' + testoPasso(passoPunto(spot)), 0);

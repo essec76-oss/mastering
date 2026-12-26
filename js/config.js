@@ -52,6 +52,8 @@ const MOLTIPLICATORI = {
   X: 1, 
   // VIX: modalità a parte. 100 $ a punto, il future piccolo (VXM); quello grande (VX) vale 1000 $
   VIX: 100,
+  // SPX: solo opzioni, l'indice non si compra. Il numero serve all'elenco delle strategie
+  SPX: 100,
   // Commodities
   ZM: 100,
   ZW: 50,
@@ -90,6 +92,7 @@ const MOLTIPLICATORI_OPZ = {
   MES: 5, 
   ES: 50, 
   AZIONI: 100,
+  SPX: 100,
   VIX: 100,
   // Opzioni Commodities (stessi moltiplicatori dei futures)
   ZM: 100,
@@ -117,6 +120,12 @@ const MOLTIPLICATORI_OPZ = {
 };
 
 function moltOpz(opz) { return MOLTIPLICATORI_OPZ[(opz && opz.strumento) || 'MES']; }
+
+// Opzioni sul prezzo spot (Black-Scholes con tasso e dividendo, lotto da 100): azioni e indice SPX.
+// Tutte le altre sono su futures (Black-76)
+function suSpot(strumento) { return strumento === 'AZIONI' || strumento === 'SPX'; }
+// Asset senza Front e Back
+function modalitaSuSpot() { return stato.modalita === 'azioni' || stato.modalita === 'opzioni-spx'; }
 
 function commissioniAttive() {
   // v27 — il toggle "Commissioni (solo NES)" è stato rimosso: le fee
@@ -155,7 +164,7 @@ const COLORE_CORRENTE   = '#22b8f0'; // azzurro
 const COLORE_PRECEDENTE = '#fb923c'; // ambra
 
 // Modalità globale della pagina (selettore padre in alto a sx)
-// 'azioni' | 'futures-indici' | 'futures-vix' | 'futures-commodities'
+// 'azioni' | 'futures-indici' | 'futures-vix' | 'opzioni-spx' | 'futures-commodities'
 const MODALITA_DEFAULT = 'azioni';
 
 // Una scheda = uno scenario completo (colonne futures + opzioni).
