@@ -31,7 +31,9 @@ const COMMODITIES = {
   KC: { nome: 'Coffee', molt: 375 },
   CT: { nome: 'Cotton', molt: 500 },
   OJ: { nome: 'Orange Juice', molt: 150 },
-  SB: { nome: 'Sugar', molt: 1120 }
+  SB: { nome: 'Sugar', molt: 1120 },
+  // Volatilità (non è una commodity, ma funziona allo stesso modo: un ticker, un moltiplicatore)
+  VIX: { nome: 'Mini VIX', molt: 100 }
 };
 
 // Popola MOLTIPLICATORI (definito in config.js) con i ticker commodities
