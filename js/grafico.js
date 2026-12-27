@@ -254,7 +254,7 @@
       const spot = (opz.lato === 'BACK') ? S + basis : S;
       const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
       if (!(K > 0) || !(spot > 0) || T == null) return;
-      const vol = volPerOpzione(opz);
+      const vol = volPerOpzione(opz, spot, T);
       const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
       const modello = (t, v = vol) => suSpot(opz.strumento)
         ? blackScholes(spot, K, Math.max(0, t), v, tipo, r, q)
@@ -461,10 +461,17 @@ let rotellaZoomAttiva = false;
   function strikeAperti(scheda) { return lineeStrike(scheda).map(l => l.x); }
 
   // Strike della scheda attiva e, se le sue curve sono accese, della comparazione
-  // precedente: «Centra» li inquadra tutti
+  // precedente, più il prezzo dello scenario: «Centra» li inquadra tutti
   function strikeDaInquadrare() {
     const precAccesa = ['showExpiryPrecedente', 'showNowPrecedente'].some(id => el(id) && el(id).checked);
-    return strikeAperti(schedaAttiva()).concat(precAccesa ? strikeAperti(schedaPrecedente()) : []);
+    return strikeAperti(schedaAttiva()).concat(precAccesa ? strikeAperti(schedaPrecedente()) : [], prezzoScenario() || []);
+  }
+
+  // Prezzo del sottostante nello scenario acceso (null = nessun movimento di prezzo)
+  function prezzoScenario() {
+    const sd = window.scenarioDatiAttivo ? window.scenarioDatiAttivo() : null;
+    const spot = spotSenzaScenario > 0 ? spotSenzaScenario : (parseFloat(el('prezzoSpot').value) || 0);
+    return (sd && (sd.pct || sd.pt) && spot > 0) ? window.spotScenarioDati(sd, spot) : null;
   }
 
   function defaultChartRange(spot) {
@@ -853,7 +860,7 @@ let rotellaZoomAttiva = false;
     if (v == null || !isFinite(v) || !(spot > 0)) return null;
     const volBase = parseFloat(el('volAtm') && el('volAtm').value) || 0;
     // Dati con lo scenario: + variazione VI ATM, come la POP
-    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + dvAtmScenario(false)) : volBase;
     const vol = volPct / 100;
     if (!(vol > 0)) return null;
     let T = nearestOptionYears(schedaAttiva());
@@ -1264,6 +1271,13 @@ let rotellaZoomAttiva = false;
       chartView.baseMin = centered.minS;
       chartView.baseMax = centered.maxS;
     }
+    // Prezzo dello scenario fuori dal grafico: la vista si allarga quanto basta per vederlo
+    const sSc = prezzoScenario();
+    if (sSc) {
+      const aria = (chartView.xMax - chartView.xMin) * 0.08;
+      if (sSc < chartView.xMin) chartView.xMin = Math.max(prezzoMinimoAsse(spot), sSc - aria);
+      if (sSc > chartView.xMax) chartView.xMax = sSc + aria;
+    }
 
     const showExpiryC = el('showExpiryCorrente')   ? el('showExpiryCorrente').checked   : true;
     const showNowC    = el('showNowCorrente')      ? el('showNowCorrente').checked      : true;
@@ -1345,6 +1359,7 @@ let rotellaZoomAttiva = false;
     const pts = corrente ? corrente.pts : [];
     if (!pts.length) {
       chartGeom = null;
+      if (window.allineaCursorePrezzo) window.allineaCursorePrezzo(null);
       svg.innerHTML = `<text x="${W/2}" y="${H/2}" fill="#8b93a7" font-size="13" text-anchor="middle">Inserisci una posizione per vedere il payoff</text>`;
       return;
     }
@@ -1388,7 +1403,8 @@ let rotellaZoomAttiva = false;
       ? window.whatIfAttivi().map(sc => window.conScenarioWhatIf(sc, () => {
           // Curve proprie solo se cambiano davvero: VI (strike) o tempo. VI ATM e prezzo
           // non spostano la P&L Now: cambiano il POP (e il prezzo ha il suo segno sul grafico).
-          const curva = !!(sc.dvStrike || sc.giorni > 0);
+          // Con la vol automatica cambia sempre: ogni prezzo della curva ha la sua VI.
+          const curva = !!(sc.dvStrike || sc.giorni > 0 || sc.auto);
           let sPrezzo = null;
           if (sc.dPrezzo) {
             // Nuovo prezzo: spot × (1 + %) + punti (anche con più scenari sommati)
@@ -1686,7 +1702,8 @@ let rotellaZoomAttiva = false;
       svgContent += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#0d1117" stroke="${corrente.colore}" stroke-width="2"/>`;
       const aDestra = px < padL + plotW * 0.6;
       const segno = sc.pnlPrezzo >= 0 ? '+' : '';
-      const testo = `${sc.nome} · ${formatPrezzo(sc.sPrezzo)} · P&amp;L ${segno}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      // Su schermi stretti solo il P&L: prezzo e tempo si leggono nella barra sopra il grafico
+      const testo = `${stretto ? '' : sc.nome + ' · ' + formatPrezzo(sc.sPrezzo) + ' · '}P&amp;L ${segno}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       svgContent += `<text x="${(aDestra ? px + 7 : px - 7).toFixed(1)}" y="${(py - 9).toFixed(1)}" fill="${corrente.colore}" font-size="11" font-weight="600" text-anchor="${aDestra ? 'start' : 'end'}" stroke="#0d1117" stroke-width="3" paint-order="stroke">${testo}</text>`;
     });
 
@@ -1720,6 +1737,7 @@ let rotellaZoomAttiva = false;
       scenari,
       payoffVisibile
     };
+    if (window.allineaCursorePrezzo) window.allineaCursorePrezzo(chartGeom);
 
     // Legenda degli scenari accesi: tratteggio dello scenario (colori: quelli del P&L Now
     // e delle greche) e POP dello scenario, che non dipende dal cursore (accanto il POP attuale).

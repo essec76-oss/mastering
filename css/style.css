@@ -472,11 +472,56 @@ select:focus {
 .wi-anteprima.spenta { color: var(--muted); }
 .wi-anteprima:empty { display: none; }
 .wi-form .wi-anteprima { grid-column: 2; text-align: left; padding: 0; margin-top: -4px; }
+/* Sposta il prezzo: barra sopra il grafico, con il cursore allineato all'asse dei prezzi */
+.sim-barra { --pomello: 24px; margin-bottom: 2px; }
+.sim-barra[hidden], .sim-barra .toggle-pill[hidden] { display: none; }
+.sim-comandi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; font-size: 13px; }
+.sim-campo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sim-campo > label:first-child:not(.toggle-pill) { font-weight: 600; color: var(--text); }
+.sim-barra .wi-step button { width: 34px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel-2); color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; }
+.sim-barra .wi-step button:hover { border-color: var(--accent); }
+.sim-barra .wi-step input { width: 64px; height: 32px; font-size: 16px; }
+.sim-barra .wi-step select { height: 32px; }
+.sim-barra .wi-unita { width: auto; }
+.sim-esito { color: var(--yellow); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-atm { color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sim-barra.variazione .sim-atm, .sim-atm.manca { color: var(--yellow); }
+.sim-barra .sim-atm.spenta { color: var(--muted); font-size: 12px; font-weight: 400; }
+.sim-pista { position: relative; height: 34px; }
+.sim-pista input[type=range] { position: absolute; top: 0; margin: 0; padding: 0; height: 34px; background: none; border: 0;
+  -webkit-appearance: none; appearance: none; cursor: grab; touch-action: pan-y; }
+.sim-pista input[type=range]:active { cursor: grabbing; }
+.sim-pista input[type=range] { --riga: linear-gradient(90deg, transparent calc(var(--pomello) / 2), var(--border-strong) 0 calc(100% - var(--pomello) / 2), transparent 0); }
+.sim-pista input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--riga); }
+.sim-pista input[type=range]::-moz-range-track { height: 4px; background: var(--riga); }
+.sim-pista input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: var(--pomello); height: var(--pomello);
+  margin-top: calc(2px - var(--pomello) / 2); border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
+.sim-pista input[type=range]::-moz-range-thumb { box-sizing: border-box; width: var(--pomello); height: var(--pomello);
+  border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
+.sim-barra.variazione input[type=range]::-webkit-slider-thumb { background: var(--yellow); }
+.sim-barra.variazione input[type=range]::-moz-range-thumb { background: var(--yellow); }
+.sim-pista input[type=range]:focus-visible { outline: 1px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
+/* Quanto cambia ogni opzione aperta, sotto il grafico */
+.sim-opzioni { width: 100%; max-width: 640px; margin: 10px 0 4px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sim-opzioni[hidden] { display: none; }
+.sim-opzioni th { padding: 4px 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
+.sim-opzioni td { padding: 6px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.sim-opzioni th:first-child, .sim-opzioni td:first-child { text-align: left; padding-left: 0; }
+.sim-opzioni td.green { color: var(--green); }
+.sim-opzioni td.red { color: var(--red); }
+@media (max-width: 480px) {
+  .sim-opzioni { font-size: 12px; }
+  .sim-opzioni th, .sim-opzioni td { padding-left: 3px; padding-right: 3px; }
+}
 /* Schermi stretti: il menu occupa tutta la riga dei comandi del grafico */
 @media (max-width: 900px) {
   .chart-controls.zoom-riga { position: relative; }
   .whatif-wrap { position: static; }
   .whatif-menu { left: 0; right: 0; width: auto; max-width: none; }
+  /* «Variazione in corso»: va a capo, non esce dal riquadro */
+  .whatif-btn { flex-wrap: wrap; row-gap: 6px; }
+  .whatif-stato { white-space: normal; margin-left: 0; }
 }
 h1 {
   font-size: 22px;

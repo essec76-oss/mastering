@@ -69,7 +69,7 @@
     const idVol = soloBack ? 'volAtmBack' : 'volAtm';
     const volBase = parseFloat(el(idVol) && el(idVol).value) || 0;
     // Scenario what-if: + variazione VI ATM in punti assoluti
-    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + dvAtmScenario(soloBack)) : volBase;
     const vol = volPct / 100;
     // Distribuzione lognormale sullo spot del lato scelto; le soglie (in unità Front) vanno portate a quel lato
     const shift = soloBack ? (parseFloat(scheda.basis) || 0) : 0;
@@ -153,7 +153,7 @@
     const soloBack = haBack && !haFront;
     const idVol = soloBack ? 'volAtmBack' : 'volAtm';
     const volBase = parseFloat(el(idVol) && el(idVol).value) || 0;
-    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + dvAtmScenario(soloBack)) : volBase;
     const vol = volPct / 100;
     const shift = soloBack ? (parseFloat(scheda.basis) || 0) : 0;
     let T = nearestOptionYears(scheda);
@@ -321,7 +321,7 @@
   function sigmaBandsAt(spot, rc) {
     const volBase = parseFloat(el('volAtm') && el('volAtm').value) || 0;
     // Dati con lo scenario: + variazione VI ATM, come la POP (fuori dallo scenario resta la casella)
-    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + dvAtmScenario(false)) : volBase;
     const vol = volPct / 100;
     let T = nearestOptionYears();
     if (T === null) {
@@ -485,18 +485,120 @@
   function volAtmPerLato(opz) {
     const v = volAtmBasePerLato(opz);
     if (!scenarioWhatIf || !(v > 0)) return v;
-    return Math.max(0.0001, v + (scenarioWhatIf.dvAtm || 0) / 100);
+    return Math.max(0.0001, v + dvAtmScenario(!!opz && opz.lato === 'BACK') / 100);
   }
 
   // Vol effettiva di una riga, in frazione.
   // Priorità: vol letta dalla piattaforma sulla riga (opz.vol).
   // Fallback: Vol ATM del lato (vedi volAtmPerLato).
-  // Scenario what-if: + variazione VI strike in punti assoluti (pesa su prezzi, P&L e greche)
-  function volPerOpzione(opz) {
+  // Scenario what-if: + variazione VI strike in punti assoluti (pesa su prezzi, P&L e greche),
+  // oppure vol automatica: la VI che lo strike avrebbe col sottostante a S e T anni alla scadenza
+  function volPerOpzione(opz, S, T) {
     const vRiga = parseFloat(opz && opz.vol) || 0;
     const v = vRiga > 0 ? vRiga / 100 : volAtmBasePerLato(opz);
     if (!scenarioWhatIf || !(v > 0)) return v;
+    const auto = viAutomatica(opz, v * 100, S, T);
+    if (auto !== null) return auto / 100;
     return Math.max(0.0001, v + (scenarioWhatIf.dvStrike || 0) / 100);
+  }
+
+  // ============================================================
+  // VOL AUTOMATICA DELLO SCENARIO (solo S&P 500: NES, MES, ES, SPX)
+  // Si parte dal movimento di prezzo e dal tempo in cui avviene: ne esce la variazione
+  // della vol ATM e da quella, con la curva degli strike, la VI di ogni opzione. Ogni
+  // punto della curva P&L Now dello scenario ha quindi la vol di quel prezzo.
+  // Sono stime: regola prezzo → vol tarata su S&P 500 e VIX dal 2000 (movimenti da 1 a 10
+  // sedute), curva degli strike sulle opzioni SPX e su 72 letture reali di MES ed ES.
+  // ============================================================
+  function volAutomaticaPossibile() {
+    return stato.modalita === 'futures-indici' || stato.modalita === 'opzioni-spx';
+  }
+
+  // Punti di vol ATM a 30 giorni per un movimento di pct % in gg giorni di calendario, partendo
+  // da una vol ATM atm (%). Nei cali sale più che in proporzione, di più se il calo è rapido e
+  // il mercato era calmo; nei rialzi scende, e sempre meno man mano che il rialzo cresce.
+  function dvAtm30(pct, atm, gg) {
+    const a = Math.abs(pct);
+    if (!(a > 0) || !(atm > 0)) return 0;
+    if (pct > 0) return -a * (0.501 + 0.038 * atm) / (1 + 0.249 * a);
+    const sedute = Math.max(1, gg * 5 / 7);
+    const d = a * (0.51 + 8.55 * a / (atm * Math.pow(sedute, 0.56)));
+    const spazio = Math.max(1, 80 - atm); // nei crolli rallenta verso 80, il massimo toccato dal VIX
+    return spazio * (1 - Math.exp(-d / spazio));
+  }
+
+  // Vol ATM (%) di una scadenza a dte giorni dopo quel movimento: le scadenze vicine si
+  // muovono più di quelle lontane (a 90 giorni circa il 63% del movimento a 30 giorni)
+  function volAtmDopo(atm, pct, gg, dte) {
+    const d = dvAtm30(pct, atm, gg) * Math.pow(30 / Math.max(dte, 3), 0.42);
+    return Math.max(Math.min(atm, 5), atm + d);
+  }
+
+  // Curva degli strike: VI (%) dello strike K con il sottostante a S, vol ATM atm (%) e dte giorni.
+  // x = distanza dello strike in deviazioni standard: a sinistra dell'ATM la VI sale, a destra
+  // scende e poi risale. Con la vol alta il lato put si appiattisce; a pochi giorni dalla
+  // scadenza la distanza conta meno.
+  function viDaCurva(S, K, atm, dte) {
+    const gg = Math.max(dte, 1);
+    const x = Math.log(K / S) / (atm / 100 * Math.sqrt(gg / 365));
+    const q = Math.min(x, 3), arco = Math.max(q, 0); // oltre 3 le call proseguono in linea retta
+    const put = -0.31 * Math.pow(atm / 13, -0.2) * x;
+    const call = Math.pow(atm / 13, 0.3) * (-0.31 * q + 0.12 * arco * arco + 0.41 * (x - q));
+    const forma = put + (call - put) / (1 + Math.exp(-x / 0.2)); // passaggio graduale sull'ATM
+    return atm * (1 + (1 - Math.exp(-gg / 3)) * forma);
+  }
+
+  // Dati di partenza della vol automatica, letti una volta sola prima dello scenario
+  // (conScenarioWhatIf): spot reale, vol ATM dei due lati e loro variazione al prezzo simulato.
+  // null se manca lo spot o la vol ATM.
+  function preparaVolAutomatica(sc) {
+    const num = id => parseFloat(el(id) && el(id).value) || 0;
+    const spot = spotSenzaScenario > 0 ? spotSenzaScenario : num('prezzoSpot');
+    const atm = num('volAtm'), atmBack = num('volAtmBack') || atm;
+    if (!(spot > 0) || !(atm > 0 || atmBack > 0)) return null;
+    const mondo = mondoAttivo();
+    const opzioni = (schedaAttiva().opzioni || []).filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA'
+      && o.scadenza && mondoOpzione(o) === mondo);
+    const pct = (window.spotScenarioDati(sc, spot) / spot - 1) * 100;
+    // Variazione della Vol ATM scritta in alto: vale per la scadenza più vicina del suo lato
+    const variazione = (base, back) => {
+      if (!(base > 0)) return 0;
+      const dte = opzioni.filter(o => (o.lato === 'BACK') === back)
+        .map(o => anniAllaScadenza(o.scadenza) * 365).filter(d => d > 0);
+      return volAtmDopo(base, pct, sc.giorni || 0, dte.length ? Math.min(...dte) : 30) - base;
+    };
+    return {
+      spot, atm, atmBack, giorni: sc.giorni || 0,
+      basis: parseFloat(schedaAttiva().basis) || 0,
+      dvAtm: variazione(atm, false), dvAtmBack: variazione(atmBack, true),
+      strike: !sc.dvStrike,   // VI scritta a mano nello scenario: vince sull'automatica
+      dte: {}                 // giorni alla scadenza prima dello scenario, per data
+    };
+  }
+
+  // Variazione della vol ATM nello scenario, in punti: scritta a mano o ricavata dal prezzo
+  function dvAtmScenario(back) {
+    const sc = scenarioWhatIf;
+    if (!sc) return 0;
+    if (sc.dvAtm || !sc.auto) return sc.dvAtm || 0;
+    return back ? sc.auto.dvAtmBack : sc.auto.dvAtm;
+  }
+
+  // VI (%) di un'opzione nello scenario: quella della riga più la differenza tra la curva dopo e
+  // prima del movimento, così con prezzo e tempo fermi resta la VI inserita. S nell'unità del suo
+  // lato (Back = spot + basis), T anni residui. null = vol automatica non applicabile.
+  function viAutomatica(opz, vi, S, T) {
+    const a = scenarioWhatIf.auto;
+    const K = parseFloat(opz && opz.strike) || 0;
+    if (!a || !a.strike || !(S > 0) || !(K > 0) || !(T > 0) || !opz.scadenza) return null;
+    const back = opz.lato === 'BACK';
+    const atm = back ? a.atmBack : a.atm;
+    const S0 = a.spot + (back ? a.basis : 0);
+    if (!(atm > 0) || !(S0 > 0)) return null;
+    if (a.dte[opz.scadenza] === undefined) a.dte[opz.scadenza] = anniAllaScadenza(opz.scadenza) * 365 + a.giorni;
+    const dtePrima = a.dte[opz.scadenza], dteDopo = T * 365;
+    const atmDopo = volAtmDopo(atm, (S / S0 - 1) * 100, dtePrima - dteDopo, dtePrima);
+    return Math.max(1, vi + viDaCurva(S, K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
   }
 
   // Moneyness: ATM solo se S === K, altrimenti puro ITM/OTM
@@ -642,7 +744,7 @@
   // Ritorna null se gli input non bastano (chiamante: fallback intrinseco).
   function modelPrice(S, opz, T, tipo) {
     const r = (parseFloat(el('riskFree').value) || 0) / 100;
-    const vol = volPerOpzione(opz);
+    const vol = volPerOpzione(opz, S, T);
     const K = opz.strike || 0;
     if (!(T > 0) || !(vol > 0) || !(K > 0) || !(S > 0)) return null;
     if (suSpot(opz.strumento)) {
@@ -657,10 +759,10 @@
   function calcolaGrecheOpzione(opz) {
     const spot = spotOpzione(opz);
     const r = (parseFloat(el('riskFree').value) || 0) / 100;
-    const vol = volPerOpzione(opz);
     const K = parseFloat(opz.strike) || 0;
     const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
     const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
+    const vol = volPerOpzione(opz, spot, T);
     if (!(K > 0) || !(spot > 0) || T == null) {
       // input incompleti: '—' a video (NaN) invece di falsi 0,00
       return { price: NaN, delta: NaN, gamma: NaN, vega: NaN, theta: NaN, intrinsic: NaN, T: T || 0 };

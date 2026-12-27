@@ -6,6 +6,10 @@
 // - variazione vol storica: + punti assoluti alla «Vol. storica %» (curva POP del grafico);
 // - movimento di prezzo (% o punti): segna il nuovo prezzo sul grafico con il P&L Now
 //   in quel punto e calcola il POP partendo da lì (la curva P&L non dipende dallo spot).
+// - vol automatica (solo S&P 500): con un movimento di prezzo o di tempo la vol ATM e la VI di
+//   ogni strike si ricavano dal movimento (matematica.js) e ogni punto della P&L Now ha la vol
+//   di quel prezzo. Le variazioni di VI scritte a mano vincono su quelle automatiche.
+// «Prezzo» e «Tempo» si comandano anche dalla barra sopra il grafico (cursore del prezzo).
 // Curve e segni dello scenario hanno lo stesso colore del P&L Now e delle greche originali
 // (che restano continue) e sono tratteggiati. Con più scenari accesi si disegna sempre
 // UNA sola curva con le variazioni sommate, la stessa usata per i dati del riepilogo.
@@ -57,7 +61,7 @@
     };
   }
 
-  let stato_wi = { lista: predefiniti(), attivi: [] };
+  let stato_wi = { lista: predefiniti(), attivi: [], auto: true };
   try {
     const salvato = JSON.parse(localStorage.getItem(CHIAVE) || 'null');
     if (salvato && Array.isArray(salvato.lista)) {
@@ -67,7 +71,7 @@
         return v ? Object.assign(normalizza(v), { preset: true, dim: d.dim, stile: d.stile }) : d;
       });
       const pers = salvato.lista.filter(s => s && !s.preset).map(normalizza);
-      stato_wi = { lista: base.concat(pers), attivi: Array.isArray(salvato.attivi) ? salvato.attivi : [] };
+      stato_wi = { lista: base.concat(pers), attivi: Array.isArray(salvato.attivi) ? salvato.attivi : [], auto: salvato.auto !== false };
     } else {
       // Prima apertura: voci fisse + personalizzati creati nelle anteprime precedenti
       for (const k of CHIAVI_VECCHIE) {
@@ -95,7 +99,7 @@
 
   function salva() {
     // Le voci accese sono per scheda e non si salvano (all'avvio lo scenario è spento)
-    try { localStorage.setItem(CHIAVE, JSON.stringify({ lista: stato_wi.lista, attivi: [] })); } catch (e) { /* memoria piena o non disponibile */ }
+    try { localStorage.setItem(CHIAVE, JSON.stringify({ lista: stato_wi.lista, attivi: [], auto: stato_wi.auto })); } catch (e) { /* memoria piena o non disponibile */ }
   }
 
   // ---- SCENARIO PER SCHEDA ----
@@ -166,6 +170,11 @@
     return parti.length ? parti.join(', ') : 'Nessuna variazione';
   }
 
+  // Vol automatica in corso: accesa, su S&P 500 e con un movimento di prezzo o di tempo
+  function volAuto(tot) {
+    return !!(stato_wi.auto && volAutomaticaPossibile() && (tot.giorni || tot.pct || tot.pt));
+  }
+
   // Scenari accesi, pronti per il grafico: sempre UNA sola curva. Con più scenari
   // accesi le variazioni si sommano (tempo, VI, VI ATM, prezzo in % e in punti),
   // come i dati del riepilogo (scenarioDatiAttivo).
@@ -184,6 +193,7 @@
     const nome = acc.length === 1 ? nomeScenario(acc[0])
       : (conVar.length ? conVar.map(nomeScenario).join(' + ') : nomeScenario(acc[0]));
     return [Object.assign(tot, {
+      auto: volAuto(tot),
       dPrezzo: (tot.pct || tot.pt) ? 1 : 0,   // c'è un movimento di prezzo (spot: spotScenarioDati)
       nome,
       dash: acc.length === 1 ? (TRATTI[acc[0].stile] || TRATTI.tratteggio) : TRATTI.tratteggio
@@ -193,8 +203,11 @@
   // Esegue fn con lo scenario attivo; dopo, l'app torna a calcolare normalmente
   window.conScenarioWhatIf = function (sc, fn) {
     const prima = scenarioWhatIf;
+    // Vol automatica: i valori di partenza si leggono senza scenario
+    scenarioWhatIf = null;
+    const auto = (sc && sc.auto) ? preparaVolAutomatica(sc) : null;
     // sc null: calcolo senza scenario (es. premio di carico delle opzioni senza premio)
-    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0, dvStorica: sc.dvStorica || 0 } : null;
+    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0, dvStorica: sc.dvStorica || 0, auto } : null;
     try { return fn(); } finally { scenarioWhatIf = prima; }
   };
 
@@ -237,6 +250,7 @@
       sd.dvStorica += s.dvStorica || 0;
       if (s.dPrezzo) { if (s.unitaPrezzo === 'pt') sd.pt += s.dPrezzo; else sd.pct += s.dPrezzo; }
     });
+    sd.auto = volAuto(sd);
     return sd;
   };
   // Spot dello scenario: spot × (1 + %) + punti
@@ -376,6 +390,161 @@
       return '→ ' + data + ' · ' + (min >= 0 ? min + ' DTE' : 'scaduta');
     }
     return '';
+  }
+
+  // ---- SPOSTA IL PREZZO: barra sopra il grafico ----
+  // Comanda le voci «Prezzo» e «Tempo» dello Scenario sulla scheda attiva (menu e barra
+  // mostrano sempre gli stessi valori). Il cursore è allineato all'asse dei prezzi: lo si
+  // trascina sopra il prezzo voluto e la curva, il punto e le opzioni seguono.
+  const numero = id => parseFloat(el(id) && el(id).value) || 0;
+  const voceFissa = id => stato_wi.lista.find(s => s.id === id);
+  // Imposta una voce fissa sulla scheda attiva; a zero la spegne (nessuna variazione)
+  function impostaVoce(id, valori) {
+    const s = voceFissa(id), v = valori[DIM[s.dim].campo];
+    if (!v) { spegni(id); return; }
+    Object.assign(s, valori);
+    accendi(s);
+    Object.assign(corrente().valori[id], valori);
+  }
+  const unitaBarra = () => eff(voceFissa('p-prezzo')).unitaPrezzo === 'pt' ? 'pt' : 'pct';
+  // Decimali dei punti secondo il prezzo: 7490 → interi, 170 → 0.1, 3.16 → 0.001
+  const decimaliPunti = spot => Math.max(0, 3 - Math.floor(Math.log10(spot)));
+
+  function spostaPrezzo(v, unita) {
+    if (!isFinite(v)) return;
+    const u = unita || unitaBarra();
+    impostaVoce('p-prezzo', { dPrezzo: Math.round(v * 1000) / 1000, unitaPrezzo: u });
+    voceFissa('p-prezzo').unitaPrezzo = u;
+  }
+
+  // Trascinando il cursore si ridisegna solo il grafico; tabelle e riepilogo seguono
+  // appena ci si ferma, così il movimento resta fluido anche sul telefono
+  let trascina = false, quadro = 0, fermata = 0;
+  function muoviCursore() {
+    const spot = numero('prezzoSpot'), cur = el('simCursore');
+    if (!(spot > 0)) return;
+    trascina = true;
+    let S = parseFloat(cur.value);
+    if (Math.abs(S - spot) < (cur.max - cur.min) * 0.006) S = spot;   // vicino allo spot si aggancia
+    // Altri scenari di prezzo accesi (personalizzati): il cursore porta comunque a S
+    const altri = { pct: 0, pt: 0 };
+    accesiScheda().forEach(s => {
+      if (s.id !== 'p-prezzo' && s.dPrezzo) altri[s.unitaPrezzo === 'pt' ? 'pt' : 'pct'] += s.dPrezzo;
+    });
+    if (unitaBarra() === 'pt') {
+      const dec = Math.pow(10, decimaliPunti(spot));
+      spostaPrezzo(Math.round((S - spot * (1 + altri.pct / 100) - altri.pt) * dec) / dec);
+    } else {
+      spostaPrezzo(Math.round((((S - altri.pt) / spot - 1) * 100 - altri.pct) * 100) / 100);
+    }
+    aggiornaPulsante();
+    if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; redrawChartFromView(); window.aggiornaSimulazione(); });
+    clearTimeout(fermata);
+    fermata = setTimeout(() => { trascina = false; ridisegna(); }, 150);
+  }
+
+  // Cursore largo quanto l'area del grafico (geometria g dell'ultimo disegno, null = grafico
+  // vuoto): il centro del pomello, --pomello in style.css, sta esattamente sul prezzo
+  window.allineaCursorePrezzo = function (g) {
+    const cur = el('simCursore');
+    const ctm = g && el('payoffChart').getScreenCTM();
+    el('simBarra').hidden = !ctm;
+    if (!ctm) return;
+    const pista = el('simPista').getBoundingClientRect();
+    const perc = px => (px / pista.width * 100).toFixed(3) + '%';
+    cur.style.left = 'calc(' + perc(ctm.a * g.padL + ctm.e - pista.left) + ' - var(--pomello) / 2)';
+    cur.style.width = 'calc(' + perc(ctm.a * g.plotW) + ' + var(--pomello))';
+    if (trascina) return;
+    cur.min = g.xMin; cur.max = g.xMax;
+    const spot = numero('prezzoSpot'), S = prezzoScenario() || spot;
+    cur.value = S;
+    cur.setAttribute('aria-valuetext', formatPrezzo(S));
+  };
+
+  // Valori della barra e tabella «quanto cambia ogni opzione» (a ogni ricalcolo)
+  window.aggiornaSimulazione = function () {
+    // Se la casella dice già quel numero non si riscrive: mentre si digita («-», «3.») resta com'è
+    const metti = (id, v) => { if (document.activeElement !== el(id) || numero(id) !== v) el(id).value = v; };
+    const accesa = id => eAccesa(id) ? eff(voceFissa(id)) : null;
+    const pr = accesa('p-prezzo'), te = accesa('p-tempo');
+    metti('simPrezzo', pr ? pr.dPrezzo : 0);
+    el('simUnita').value = unitaBarra();
+    metti('simGiorni', te ? te.giorni : 0);
+    const S = prezzoScenario();
+    el('simPrezzoEsito').textContent = S ? '→ ' + formatPrezzo(S) : '';
+    el('simGiorniEsito').textContent = te ? testoAnteprima('tempo', te.giorni) : '';
+    el('simGiorniUnita').textContent = te && te.giorni === 1 ? 'giorno' : 'giorni';
+    el('simBarra').classList.toggle('variazione', !!(S || (te && te.giorni)));
+
+    // Vol ATM prima e dopo; fuori dall'S&P 500 la vol resta quella inserita
+    const possibile = volAutomaticaPossibile();
+    el('simVolAuto').checked = stato_wi.auto;
+    el('simVolAuto').parentElement.hidden = !possibile;
+    const sd = window.scenarioDatiAttivo();
+    const f = numero('volAtm'), b = document.body.classList.contains('modo-azioni') ? 0 : numero('volAtmBack');
+    const manca = possibile && stato_wi.auto && !(f > 0 || b > 0);
+    const testo = (v, lato) => {
+      const dopo = sd ? window.conDatiScenario(() => volAtmPerLato({ lato })) * 100 : v;
+      return v.toFixed(1) + (Math.abs(dopo - v) >= 0.05 ? ' → ' + dopo.toFixed(1) : '');
+    };
+    el('simAtm').textContent = !possibile ? 'Vol automatica solo sull\'S&P 500'
+      : manca ? 'scrivi la Vol ATM % per calcolarla'
+      : [f > 0 ? 'Vol ATM ' + testo(f, 'FRONT') : '', b > 0 ? 'back ' + testo(b, 'BACK') : ''].filter(Boolean).join(' · ');
+    el('simAtm').className = 'sim-atm' + (manca ? ' manca' : (possibile ? '' : ' spenta'));
+    tabellaOpzioni();
+  };
+
+  // Una riga per opzione aperta: VI, prezzo teorico e valore in $ prima e dopo lo scenario
+  function tabellaOpzioni() {
+    const sd = window.scenarioDatiAttivo(), corpo = el('simOpzioniCorpo');
+    const mondo = mondoAttivo();
+    const opzioni = (sd && (sd.pct || sd.pt || sd.giorni)) ? (schedaAttiva().opzioni || []).filter(o => o && o.attivo !== false
+      && o.stato !== 'CHIUSA' && mondoOpzione(o) === mondo && o.qta > 0 && o.strike > 0 && o.scadenza) : [];
+    el('simOpzioni').hidden = !opzioni.length;
+    corpo.textContent = '';
+    if (!opzioni.length) return;
+    const foto = () => opzioni.map(o => {
+      const T = anniAllaScadenza(o.scadenza);
+      return { vi: T > 0 ? volPerOpzione(o, spotOpzione(o), T) * 100 : NaN, prezzo: calcolaGrecheOpzione(o).price };
+    });
+    const prima = window.conScenarioWhatIf(null, foto), dopo = window.conDatiScenario(foto);
+    const dec = v => isFinite(v) ? v.toFixed(1) : '—';
+    opzioni.forEach((o, i) => {
+      const tr = corpo.insertRow();
+      const cella = (testo, classe) => { const td = tr.insertCell(); td.textContent = testo; if (classe) td.className = classe; };
+      cella((o.pos === 'SELL' ? 'SELL ' : 'BUY ') + (o.qta > 1 ? o.qta + '× ' : '') + ((o.tipo || 'PUT').toUpperCase() === 'CALL' ? 'CALL ' : 'PUT ') + o.strike
+        + (o.lato === 'BACK' ? ' back' : ''));
+      cella(dec(prima[i].vi) + ' → ' + dec(dopo[i].vi));
+      cella(formatPrezzo(prima[i].prezzo) + ' → ' + formatPrezzo(dopo[i].prezzo));
+      const usd = (dopo[i].prezzo - prima[i].prezzo) * (o.pos === 'SELL' ? -1 : 1) * o.qta * moltOpz(o);
+      cella(Math.abs(usd) < 0.005 ? '$0.00' : formatDollari(usd), usd >= 0.005 ? 'green' : (usd <= -0.005 ? 'red' : ''));
+    });
+  }
+
+  function collegaBarra() {
+    el('simCursore').addEventListener('input', muoviCursore);
+    const passoPrezzo = () => unitaBarra() === 'pt' ? DIM.prezzo.passoPunti : DIM.prezzo.passo;
+    const prezzoOra = () => eAccesa('p-prezzo') ? (eff(voceFissa('p-prezzo')).dPrezzo || 0) : 0;
+    const giorniOra = () => eAccesa('p-tempo') ? (eff(voceFissa('p-tempo')).giorni || 0) : 0;
+    const prezzo = v => { spostaPrezzo(v); ridisegna(); };
+    const giorni = v => { if (isFinite(v)) { impostaVoce('p-tempo', { giorni: Math.max(0, Math.round(v)) }); ridisegna(); } };
+    el('simPrezzo').addEventListener('input', () => prezzo(parseFloat(el('simPrezzo').value || 0)));
+    el('simPrezzoMeno').addEventListener('click', () => prezzo(prezzoOra() - passoPrezzo()));
+    el('simPrezzoPiu').addEventListener('click', () => prezzo(prezzoOra() + passoPrezzo()));
+    el('simGiorni').addEventListener('input', () => giorni(parseFloat(el('simGiorni').value || 0)));
+    // Uscendo da una casella si rilegge il valore applicato (es. casella svuotata = 0)
+    ['simPrezzo', 'simGiorni'].forEach(id => el(id).addEventListener('blur', () => window.aggiornaSimulazione()));
+    el('simGiorniMeno').addEventListener('click', () => giorni(giorniOra() - 1));
+    el('simGiorniPiu').addEventListener('click', () => giorni(giorniOra() + 1));
+    // Cambio di unità: resta lo stesso prezzo simulato
+    el('simUnita').addEventListener('change', () => {
+      const spot = numero('prezzoSpot'), u = el('simUnita').value, v = prezzoOra();
+      const dec = Math.pow(10, spot > 0 ? decimaliPunti(spot) : 2);
+      spostaPrezzo(!(spot > 0) || u === unitaBarra() ? v
+        : (u === 'pt' ? Math.round(v * spot / 100 * dec) / dec : Math.round(v / spot * 1e4) / 100), u);
+      ridisegna();
+    });
+    el('simVolAuto').addEventListener('change', () => { stato_wi.auto = el('simVolAuto').checked; ridisegna(); });
   }
 
   function voce(s) {
@@ -610,5 +779,6 @@
     if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') salvaDialogo();
   });
 
+  collegaBarra();
   aggiornaPulsante();
 })();

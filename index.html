@@ -909,7 +909,43 @@
       <button type="button" class="btn" id="btnZoomIn" title="Zoom +" style="padding:6px 12px;font-size:16px;">+</button>
     </span>
   </div>
+  <!-- Sposta il prezzo: comanda «Prezzo» e «Tempo» dello Scenario (js/what-if.js).
+       Il cursore è allineato all'asse dei prezzi del grafico. -->
+  <div class="sim-barra" id="simBarra" hidden>
+    <div class="sim-comandi">
+      <span class="sim-campo">
+        <label for="simPrezzo">Prezzo</label>
+        <span class="wi-step">
+          <button type="button" id="simPrezzoMeno" aria-label="Abbassa il prezzo">−</button>
+          <input type="number" lang="en-US" id="simPrezzo" step="0.5" value="0">
+          <button type="button" id="simPrezzoPiu" aria-label="Alza il prezzo">+</button>
+          <select id="simUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select>
+        </span>
+        <b class="sim-esito" id="simPrezzoEsito"></b>
+      </span>
+      <span class="sim-campo">
+        <label for="simGiorni">In</label>
+        <span class="wi-step">
+          <button type="button" id="simGiorniMeno" aria-label="Meno giorni">−</button>
+          <input type="number" lang="en-US" id="simGiorni" min="0" step="1" value="0">
+          <button type="button" id="simGiorniPiu" aria-label="Più giorni">+</button>
+          <span class="wi-unita" id="simGiorniUnita">giorni</span>
+        </span>
+        <b class="sim-esito" id="simGiorniEsito"></b>
+      </span>
+      <span class="sim-campo">
+        <label class="toggle-pill" data-tip="VOL AUTOMATICA — solo S&amp;P 500 (NES, MES, ES, SPX)&#10;Sposti il prezzo e scegli in quanti giorni: la Vol ATM e la VI di ogni strike si ricavano da sole e la P&amp;L Now tratteggiata usa, a ogni prezzo, la vol di quel prezzo.&#10;0 giorni = movimento di oggi. Lo stesso calo in meno giorni fa salire di più la vol.&#10;Sono stime, tarate su S&amp;P 500 e VIX dal 2000: nei crolli di oltre il 4% in un giorno la vol può salire anche il doppio.&#10;Spenta: la vol resta quella inserita, salvo le variazioni a mano del menu Scenario."><input type="checkbox" id="simVolAuto" checked> Vol automatica</label>
+        <span class="sim-atm" id="simAtm"></span>
+      </span>
+    </div>
+    <div class="sim-pista" id="simPista"><input type="range" id="simCursore" step="any" aria-label="Sposta il prezzo del sottostante"></div>
+  </div>
   <svg id="payoffChart" viewBox="0 0 920 570" preserveAspectRatio="xMidYMid meet" style="cursor:crosshair;touch-action:none;width:100%;"></svg>
+  <!-- Quanto cambia ogni opzione aperta con lo scenario di prezzo o di tempo (js/what-if.js) -->
+  <table class="sim-opzioni" id="simOpzioni" hidden>
+    <thead><tr><th scope="col">Opzione</th><th scope="col">Vol%</th><th scope="col">Prezzo att.</th><th scope="col">Variazione</th></tr></thead>
+    <tbody id="simOpzioniCorpo"></tbody>
+  </table>
   <div class="chart-legend">
     <span id="legendSchede" style="display:contents;"></span>
     <span id="legendWhatIf" style="display:contents;"></span>

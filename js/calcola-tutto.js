@@ -97,6 +97,8 @@ function calcolaTutto() {
   // Avviso nel riepilogo quando i dati seguono uno scenario
   aggiornaAvvisoScenarioDati();
   aggiornaIndicatoriScenario();
+  // Barra del prezzo sopra il grafico e variazione delle opzioni sotto
+  if (window.aggiornaSimulazione) window.aggiornaSimulazione();
 
   // Autosave (debounce): ogni modifica viene comunque persistita
   autosalva();
@@ -117,6 +119,7 @@ function aggiornaAvvisoScenarioDati() {
     ? ' · spot ' + formatPrezzo(spot) + ' → ' + formatPrezzo(spotSc)
     : '';
   box.textContent = 'Dati calcolati con lo scenario: ' + sd.nomi.join(' + ') + prezzo +
+    (sd.auto ? '. Volatilità ricavata dal movimento di prezzo' : '') +
     '. Il grafico mostra l\'originale (linea continua) e lo scenario (linea tratteggiata).';
   box.hidden = false;
 }
@@ -149,12 +152,16 @@ function aggiornaIndicatoriScenario() {
     aggiungi(inS, formatPrezzo(spotSc), 'Prezzo usato dallo scenario. La casella resta il tuo valore.');
   }
 
-  // Vol ATM front e back (variazione VI ATM, punti assoluti)
-  if (sd.dvAtm) {
-    ['volAtm', 'volAtmBack'].forEach(id => {
+  // Vol ATM front e back (variazione VI ATM in punti assoluti, o vol automatica)
+  const auto1 = v => fmt1(Math.round(v * 10) / 10);
+  const titoloAuto = 'stimata dal movimento di prezzo (vol automatica). La casella resta il tuo valore.';
+  if (sd.dvAtm || sd.auto) {
+    [['volAtm', 'FRONT'], ['volAtmBack', 'BACK']].forEach(([id, lato]) => {
       const inp = el(id);
       const v = parseFloat(inp && inp.value) || 0;
-      if (v > 0) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvAtm)), 'Vol ATM usata dallo scenario (' + (sd.dvAtm > 0 ? '+' : '') + sd.dvAtm + ' punti). La casella resta il tuo valore.');
+      if (!(v > 0)) return;
+      if (sd.dvAtm) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvAtm)), 'Vol ATM usata dallo scenario (' + (sd.dvAtm > 0 ? '+' : '') + sd.dvAtm + ' punti). La casella resta il tuo valore.');
+      else aggiungi(inp, auto1(window.conDatiScenario(() => volAtmPerLato({ lato })) * 100), 'Vol ATM ' + titoloAuto);
     });
   }
 
@@ -165,8 +172,8 @@ function aggiornaIndicatoriScenario() {
     if (v > 0) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvStorica)), 'Vol storica usata dallo scenario (' + (sd.dvStorica > 0 ? '+' : '') + sd.dvStorica + ' punti) per la curva POP del grafico. La casella resta il tuo valore.');
   }
 
-  // Vol% di riga (variazione VI strike, punti assoluti); riga senza vol → Vol ATM del lato
-  if (sd.dvStrike) {
+  // Vol% di riga (variazione VI strike in punti assoluti, o vol automatica); riga senza vol → Vol ATM del lato
+  if (sd.dvStrike || sd.auto) {
     const scheda = schedaAttiva();
     document.querySelectorAll('#bodyOpzioni tr[data-idx]').forEach(tr => {
       const opz = scheda && scheda.opzioni ? scheda.opzioni[Number(tr.dataset.idx)] : null;
@@ -174,7 +181,11 @@ function aggiornaIndicatoriScenario() {
       if (!opz || !inp || opz.stato === 'CHIUSA') return;
       const vRiga = parseFloat(opz.vol) || 0;
       const base = vRiga > 0 ? vRiga : (parseFloat(el(opz.lato === 'BACK' ? 'volAtmBack' : 'volAtm').value) || 0);
-      if (base > 0) aggiungi(inp, fmt1(Math.max(0.01, base + sd.dvStrike)), 'Vol usata dallo scenario (' + (sd.dvStrike > 0 ? '+' : '') + sd.dvStrike + ' punti). La casella resta il tuo valore.');
+      if (!(base > 0)) return;
+      if (!sd.dvStrike) {
+        const vi = window.conDatiScenario(() => volPerOpzione(opz, spotOpzione(opz), opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0));
+        aggiungi(inp, auto1(vi * 100), 'Vol ' + titoloAuto);
+      } else aggiungi(inp, fmt1(Math.max(0.01, base + sd.dvStrike)), 'Vol usata dallo scenario (' + (sd.dvStrike > 0 ? '+' : '') + sd.dvStrike + ' punti). La casella resta il tuo valore.');
     });
   }
 }

@@ -78,6 +78,28 @@ Vale per azioni, indici e commodities.
   colonna: il pannello le mostra a parte, con il totale incassato.
 - Ogni comparazione ha il suo elenco: eredita quello della scheda di partenza.
 
+## Scenario: sposta il prezzo, la vol si ricalcola
+
+Sopra il grafico c'è la barra «Prezzo … in … giorni», con un cursore allineato all'asse dei prezzi.
+Comanda le voci «Prezzo» e «Tempo» dello Scenario sulla scheda attiva (`js/what-if.js`); sotto il
+grafico una tabella mostra vol, prezzo e valore di ogni opzione prima e dopo.
+
+Con «Vol automatica» accesa, su NES, MES, ES e SPX, la vol segue il movimento (`js/matematica.js`):
+
+1. `dvAtm30` — dal movimento in %, dai giorni e dalla Vol ATM di partenza, i punti di vol ATM a 30 giorni.
+2. `volAtmDopo` — la stessa variazione portata alla scadenza dell'opzione, con `(30 / DTE)^0.42`.
+3. `viDaCurva` — la VI dello strike dalla vol ATM, dalla distanza in deviazioni standard e dai giorni.
+   Alla VI inserita si somma solo la differenza tra curva dopo e curva prima: a prezzo e tempo fermi
+   non cambia niente.
+
+Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo. Le variazioni di VI e Vol ATM scritte a
+mano nel menu Scenario vincono su quelle automatiche. Negli altri asset la vol resta quella inserita.
+
+Sono stime. Regola del prezzo: S&P 500 e VIX dal 2000, movimenti da 1 a 10 sedute; curva degli strike:
+opzioni SPX e 72 letture reali di MES ed ES. Su 18 variazioni reali l'errore tipico sul prezzo
+dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI ferma). Un calo di oltre il
+4% in un giorno partendo da un mercato calmo ha un solo precedente, e lì la vol salì il doppio della stima.
+
 ## Strategie nel cloud e accesso
 
 Le strategie salvate stanno nella tabella `strategie` di Supabase e si aprono solo dopo il login
