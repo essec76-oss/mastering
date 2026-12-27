@@ -443,16 +443,22 @@ let rotellaZoomAttiva = false;
     return Math.max(baseW * 6, spot * 2);
   }
 
-  // Strike delle opzioni aperte di una scheda (su asse Front)
-  function strikeAperti(scheda) {
+  // Strike delle opzioni aperte di una scheda, uno per linea: x = prezzo sull'asse (Front),
+  // testo = numero scritto nella riga (con basis, un'opzione Back sta a strike − basis)
+  function lineeStrike(scheda) {
     if (!scheda) return [];
     const mondo = mondoAttivo();
     const shift = parseFloat(scheda.basis) || 0;
-    return (scheda.opzioni || [])
-      .filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA' && mondoOpzione(o) === mondo)
-      .map(o => strikeInFront(o, shift))
-      .filter(k => isFinite(k) && k > 0);
+    const linee = new Map();
+    (scheda.opzioni || []).forEach(o => {
+      if (!o || o.attivo === false || o.stato === 'CHIUSA' || mondoOpzione(o) !== mondo) return;
+      const x = strikeInFront(o, shift), k = parseFloat(o.strike);
+      if (!isFinite(x) || !(x > 0)) return;
+      linee.set(x, (linee.get(x) || new Set()).add(k + (x !== k ? ' back' : '')));
+    });
+    return [...linee].map(([x, testi]) => ({ x, testo: [...testi].join(' · ') })).sort((a, b) => a.x - b.x);
   }
+  function strikeAperti(scheda) { return lineeStrike(scheda).map(l => l.x); }
 
   // Strike della scheda attiva e, se le sue curve sono accese, della comparazione
   // precedente: «Centra» li inquadra tutti
@@ -1282,6 +1288,32 @@ let rotellaZoomAttiva = false;
   }
 
   // ← MODIFICATO: rimosso il parametro attivaIdx (non utilizzato nel corpo)
+  // Scritte su una riga sola, in ordine: ognuna al suo posto (c = centro voluto, larg) oppure,
+  // se si accavallano, affiancate e centrate sul loro gruppo. Scrive in x il centro finale.
+  // Più scritte di quante ne entrano: via quella più attaccata alla precedente.
+  function affianca(voci, aria, min, max) {
+    const quanto = v => v.reduce((t, a) => t + a.larg + aria, -aria);
+    while (voci.length > 1 && quanto(voci) > max - min) {
+      let i = 1;
+      for (let j = 2; j < voci.length; j++) if (voci[j].c - voci[j - 1].c < voci[i].c - voci[i - 1].c) i = j;
+      voci.splice(i, 1);
+    }
+    const gruppi = [];
+    voci.forEach(voce => {
+      let g = [voce], prima;
+      const posa = v => {
+        let da = 0, somma = 0;
+        v.forEach(a => { somma += a.c - da - a.larg / 2; da += a.larg + aria; });
+        return Math.max(min, Math.min(max - quanto(v), somma / v.length));
+      };
+      while ((prima = gruppi[gruppi.length - 1]) && posa(prima) + quanto(prima) + aria > posa(g)) g = gruppi.pop().concat(g);
+      gruppi.push(g);
+      let da = posa(g);
+      g.forEach(a => { a.x = da + a.larg / 2; da += a.larg + aria; });
+    });
+    return voci;
+  }
+
   function drawPayoffChart(curveSets, spot, flags, breakevens, sigma) {
     const svg = el('payoffChart');
     if (!svg) return;
@@ -1603,12 +1635,27 @@ let rotellaZoomAttiva = false;
         }
       });
     }
+    // Strike delle opzioni aperte: linee sotto a quelle di BE e spot. Il numero sta sotto l'asse
+    // dei prezzi: lì non copre le curve e le altre scritte
+    const conStrike = !!(el('showStrike') && el('showStrike').checked);
+    if (conStrike) {
+      const voci = lineeStrike(corrente.scheda).filter(l => l.x >= xMin && l.x <= xMax)
+        .map(l => ({ testo: l.testo, c: xPix(l.x), larg: largTesto(l.testo, 10) }));
+      voci.forEach(v => {
+        svgContent += `<line x1="${v.c}" y1="${padT}" x2="${v.c}" y2="${H - padB}" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5,3" stroke-opacity="0.9"/>`;
+      });
+      affianca(voci, 6, 2, W - 2).forEach(v => {
+        svgContent += `<text x="${v.x.toFixed(1)}" y="${H - 5}" fill="#c084fc" font-size="10" font-weight="700" text-anchor="middle">${v.testo}</text>`;
+      });
+    }
+    // Con gli strike accesi una linea può passare sulla scritta del BE: contorno scuro
+    const contorno = conStrike ? ' stroke="#0c0e12" stroke-width="3" paint-order="stroke"' : '';
     const showBEFlag = el('showBE') ? el('showBE').checked : true;
     if (showBEFlag) breakevens.forEach((be) => {
       if (be < xMin || be > xMax) return;
       const bx = xPix(be);
       svgContent += `<line x1="${bx}" y1="${padT}" x2="${bx}" y2="${H - padB}" stroke="#f1c40f" stroke-width="1.4" stroke-dasharray="5,3" stroke-opacity="0.9"/>`;
-      svgContent += `<text x="${bx + 3}" y="${H - padB - 6}" fill="#f1c40f" font-size="10" text-anchor="start">BE ${etichettaPrezzo(be)}</text>`;
+      svgContent += `<text x="${bx + 3}" y="${H - padB - 6}" fill="#f1c40f" font-size="10" text-anchor="start"${contorno}>BE ${etichettaPrezzo(be)}</text>`;
     });
 
     if (spot >= xMin && spot <= xMax) {

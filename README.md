@@ -1,7 +1,7 @@
 # Mastering
 
 Gestione simultanea di futures NES / MES / ES / X e opzioni (MES, ES, AZIONI) — metodo prezzo medio (IBKR):
-payoff combinato a scadenza e Now, breakeven, POP, bande sigma, greche di posizione e schede multi-scenario (Matrice + comparazioni).
+payoff combinato a scadenza e Now, breakeven, strike, POP, bande sigma, greche di posizione e schede multi-scenario (Matrice + comparazioni).
 
 ## Struttura
 

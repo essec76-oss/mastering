@@ -1344,6 +1344,8 @@ table.greche-usd th.th-greca::after { content: ' $'; }
 }
 .chart-controls label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .chart-controls input[type="checkbox"] { width: auto; cursor: pointer; }
+/* Pulsante con la sua tendina (Dev. std e quante): vanno a capo insieme */
+.chart-controls .con-numero { display: inline-flex; align-items: center; gap: inherit; }
 
 .chart-controls .ctrl-group {
   display: inline-flex;

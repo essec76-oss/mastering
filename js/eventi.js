@@ -165,6 +165,7 @@ VISIONI_GRAFICO.forEach(v => {
 });
 window.aggiornaEtichetteVisioni();
 if (el('showBE'))     el('showBE').addEventListener('change', () => redrawChartFromView());
+if (el('showStrike')) el('showStrike').addEventListener('change', () => redrawChartFromView());
 if (el('showSigma'))  el('showSigma').addEventListener('change', () => redrawChartFromView());
 if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFromView());
 ['showGrecaDelta','showGrecaGamma','showGrecaVega','showGrecaTheta','showGrecaVanna','showGrecaCharm','showGrecaPop'].forEach(id => {

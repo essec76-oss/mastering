@@ -896,10 +896,10 @@ function reset(senzaConferma) {
     chartView._sig = null;
   }
   // Nuova operazione da zero: nessuno scenario acceso e comandi del grafico
-  // come all'apertura dell'app (greche, breakeven, Dev. std spenti; curve P&L accese)
+  // come all'apertura dell'app (greche, breakeven, strike, Dev. std spenti; curve P&L accese)
   if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
   ['showExpiryCorrente', 'showNowCorrente', 'showExpiryPrecedente', 'showNowPrecedente',
-   'showBE', 'showSigmaUI', 'showGrecaDelta', 'showGrecaGamma', 'showGrecaVega',
+   'showBE', 'showStrike', 'showSigmaUI', 'showGrecaDelta', 'showGrecaGamma', 'showGrecaVega',
    'showGrecaTheta', 'showGrecaVanna', 'showGrecaCharm', 'showGrecaPop', 'showGrecheDollari'].forEach(id => {
     const c = el(id);
     if (c) c.checked = c.defaultChecked;
