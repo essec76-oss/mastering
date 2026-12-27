@@ -528,9 +528,9 @@
   }
 
   // Vol ATM (%) di una scadenza a dte giorni dopo quel movimento: le scadenze vicine si
-  // muovono più di quelle lontane (a 90 giorni circa il 63% del movimento a 30 giorni)
+  // muovono più di quelle lontane (a 9 giorni una volta e mezza il movimento a 30, a 90 due terzi)
   function volAtmDopo(atm, pct, gg, dte) {
-    const d = dvAtm30(pct, atm, gg) * Math.pow(30 / Math.max(dte, 3), 0.42);
+    const d = dvAtm30(pct, atm, gg) * Math.pow(33 / (Math.max(dte, 0) + 3), 0.42);
     return Math.max(Math.min(atm, 5), atm + d);
   }
 

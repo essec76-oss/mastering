@@ -511,8 +511,12 @@ select:focus {
 .sim-opzioni td.green { color: var(--green); }
 .sim-opzioni td.red { color: var(--red); }
 @media (max-width: 480px) {
+  .sim-campo { column-gap: 6px; }
+  .sim-barra .wi-step button { width: 32px; }
+  .sim-barra .wi-step input, .sim-barra .wi-step select { width: 54px; }
   .sim-opzioni { font-size: 12px; }
-  .sim-opzioni th, .sim-opzioni td { padding-left: 3px; padding-right: 3px; }
+  .sim-opzioni th, .sim-opzioni td { padding-left: 6px; padding-right: 0; }
+  .sim-opzioni td:first-child { white-space: normal; }
 }
 /* Schermi stretti: il menu occupa tutta la riga dei comandi del grafico */
 @media (max-width: 900px) {

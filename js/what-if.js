@@ -517,7 +517,10 @@
       cella(dec(prima[i].vi) + ' → ' + dec(dopo[i].vi));
       cella(formatPrezzo(prima[i].prezzo) + ' → ' + formatPrezzo(dopo[i].prezzo));
       const usd = (dopo[i].prezzo - prima[i].prezzo) * (o.pos === 'SELL' ? -1 : 1) * o.qta * moltOpz(o);
-      cella(Math.abs(usd) < 0.005 ? '$0.00' : formatDollari(usd), usd >= 0.005 ? 'green' : (usd <= -0.005 ? 'red' : ''));
+      // Sopra i 100 $ senza centesimi: è una stima, e la riga sta anche sul telefono
+      const testo = Math.abs(usd) < 0.005 ? '$0' : (Math.abs(usd) < 100 ? formatDollari(usd)
+        : (usd > 0 ? '+$' : '−$') + Math.round(Math.abs(usd)).toLocaleString('en-US'));
+      cella(testo, usd >= 0.005 ? 'green' : (usd <= -0.005 ? 'red' : ''));
     });
   }
 

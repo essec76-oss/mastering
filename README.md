@@ -87,7 +87,8 @@ grafico una tabella mostra vol, prezzo e valore di ogni opzione prima e dopo.
 Con «Vol automatica» accesa, su NES, MES, ES e SPX, la vol segue il movimento (`js/matematica.js`):
 
 1. `dvAtm30` — dal movimento in %, dai giorni e dalla Vol ATM di partenza, i punti di vol ATM a 30 giorni.
-2. `volAtmDopo` — la stessa variazione portata alla scadenza dell'opzione, con `(30 / DTE)^0.42`.
+2. `volAtmDopo` — la stessa variazione portata alla scadenza dell'opzione, con `(33 / (DTE + 3))^0.42`:
+   a 9 giorni una volta e mezza il movimento a 30, a 90 due terzi.
 3. `viDaCurva` — la VI dello strike dalla vol ATM, dalla distanza in deviazioni standard e dai giorni.
    Alla VI inserita si somma solo la differenza tra curva dopo e curva prima: a prezzo e tempo fermi
    non cambia niente.
