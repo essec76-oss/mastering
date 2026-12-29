@@ -8,6 +8,7 @@ payoff combinato a scadenza e Now, breakeven, strike, POP, bande sigma, greche d
 - `index.html` — interfaccia e ordine di caricamento degli script
 - `css/style.css` — stili
 - `js/` — moduli JavaScript (nessun bundler: script classici caricati in ordine da `index.html`)
+- `manifest.webmanifest`, `icone/` — app installabile sulla Home del telefono (nome, colori, icone)
 
 ## Moduli (ordine di caricamento)
 
