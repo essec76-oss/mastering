@@ -56,7 +56,9 @@
       back: 'commodities_back', back_2: 'commodities_back',
       azioni: 'commodities_front', commodities_front: 'commodities_front', commodities_back: 'commodities_back' }
   };
-  const PREFISSI_COLONNA = ['tipo', 'comprimiChiuse', 'comprimiAperte'];
+  // CAMBIO + chiave della compressione: la scelta è stata fatta proprio in quella scheda (impostaCompressione, schede.js)
+  const CAMBIO = 'cambio_';
+  const PREFISSI_COLONNA = ['tipo', 'comprimiChiuse', 'comprimiAperte', CAMBIO + 'comprimiChiuse', CAMBIO + 'comprimiAperte'];
   // Porta le colonne di una scheda sulle chiavi della modalità `mod` (righe, tipo, compressioni,
   // visibilità, PMC) e crea quelle mancanti. Con più righe unite il PMC da piattaforma si azzera.
   function portaSchedaInModalita(s, mod) {

@@ -110,7 +110,7 @@
   // Si confronta con com'era all'ultima apertura o salvataggio. Non contano Prezzo Spot e Vol ATM
   // (si cambiano di continuo per guardare) e ciò che riguarda solo la visualizzazione.
   const CHIAVE_SALVATA = 'mastering_vista_salvata';
-  const NON_CONTANO = /^(popUltima|colonneVisibili|toggleBackView|soloAperte|opzioniChiuseCompresse|comprimi(Chiuse|Aperte).*)$/;
+  const NON_CONTANO = /^(popUltima|colonneVisibili|toggleBackView|soloAperte|opzioniChiuseCompresse|comprimi(Chiuse|Aperte).*|cambio_.*)$/;
   function impronta() {
     const schede = JSON.parse(JSON.stringify(stato.schede)).map(migraScheda);
     schede.forEach(s => {

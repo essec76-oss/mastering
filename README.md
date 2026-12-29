@@ -59,6 +59,13 @@ assegnazione alla scadenza e nessuna colonna. Cambiando asset tra Azioni e SPX l
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
 
+## Comprimi chiuse / aperte tra le schede
+
+Ogni comparazione segue la scheda precedente: la scelta fatta in una scheda vale per lei e per quelle dopo,
+fino alla prima che ha un cambio suo, e da lì in avanti vale quello (`impostaCompressione`, schede.js). Riguarda
+«Comprimi chiuse» delle opzioni e «Comprimi chiuse / aperte» delle colonne. In ogni scheda è salvato il valore da
+mostrare; `cambio_<chiave>` segna le schede in cui la scelta è stata fatta. «Solo aperte» invece resta di ogni scheda.
+
 ## Opzioni su azioni scadute
 
 `js/assegnazione.js`: quando una comparazione ha la data dopo la scadenza di un'opzione ancora aperta,

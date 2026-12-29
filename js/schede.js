@@ -138,6 +138,7 @@ function creaComparazione() {
 
   const clone = JSON.parse(JSON.stringify(origine));
   delete clone.popUltima;
+  Object.keys(clone).forEach(k => { if (k.startsWith(CAMBIO)) delete clone[k]; }); // segue la precedente
   clone.nome = 'Comparazione ' + stato.schede.length;
 
   // Usa la funzione unificata da calcola-tutto.js (senza argomento)
@@ -187,6 +188,22 @@ function creaComparazione() {
   } else {
     aggiungi();
   }
+}
+
+// Compressione delle righe (opzioni chiuse, futures/azioni chiuse e aperte): ogni scheda segue la
+// precedente. La scelta fatta nella scheda attiva passa a quelle dopo e si ferma alla prima che
+// ha un cambio suo; da lì in avanti vale quello. In ogni scheda c'è sempre il valore da mostrare.
+function impostaCompressione(chiave, valore) {
+  const schede = stato.schede, i = stato.attiva, segno = CAMBIO + chiave;
+  const vale = j => !!schede[j][chiave];
+  let fine = i + 1;
+  while (fine < schede.length && !schede[fine][segno] && vale(fine) === vale(fine - 1)) fine++;
+  // Già diversa dalla precedente (salvataggi di prima, o comparazione in mezzo rimossa): è un cambio
+  if (fine < schede.length) schede[fine][segno] = true;
+  for (let j = i; j < fine; j++) schede[j][chiave] = valore;
+  // Tornata uguale alla precedente non è più un cambio: riprende a seguirla
+  if (i > 0 && valore !== vale(i - 1)) schede[i][segno] = true;
+  else delete schede[i][segno];
 }
 
 // Le comparazioni si rimuovono, la Matrice mai.
