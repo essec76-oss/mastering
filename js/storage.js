@@ -771,6 +771,8 @@ function migraScheda(s) {
     colonneVisibili: (s.colonneVisibili && typeof s.colonneVisibili === 'object') ? { ...s.colonneVisibili } : null,
     // «Comprimi chiuse» della tabella opzioni
     ...(s.opzioniChiuseCompresse ? { opzioniChiuseCompresse: true } : {}),
+    // compressioni cambiate proprio in questa scheda: le altre seguono la precedente (schede.js)
+    ...Object.fromEntries(Object.keys(s).filter(k => k.startsWith(CAMBIO) && s[k]).map(k => [k, true])),
     // storico del Cash (cash.js): assente finché non serve, il numero è in par.cash
     ...(Array.isArray(s.movimentiCash) && s.movimentiCash.length
       ? { movimentiCash: s.movimentiCash.filter(m => m && typeof m === 'object').map(migraMovimentoCash) } : {})

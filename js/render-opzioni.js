@@ -365,7 +365,7 @@
   // «Comprimi chiuse» delle opzioni: nasconde le righe CHIUSE (assegnate o scadute), che
   // restano nella scheda. Solo visuale, come lo stesso pulsante delle colonne.
   function comprimiOpzioniChiuse(si) {
-    schedaAttiva().opzioniChiuseCompresse = si;
+    impostaCompressione('opzioniChiuseCompresse', si); // vale anche per le comparazioni dopo
     renderOpzioni();
     calcolaTutto(); // valori dello scenario di nuovo a video, e salvataggio
   }
