@@ -576,6 +576,7 @@ async function caricaSalvato(nome) {
         scriviSalvatiLocal(map);
         if (el('nomeStrategia')) el('nomeStrategia').value = nome;
         renderTabs(); renderScheda();
+        if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento();
         await renderListaSalvate();
         mostraStatus('✓ "' + nome + '" caricata dal cloud');
         return;
@@ -590,6 +591,7 @@ async function caricaSalvato(nome) {
   applicaDati(entry.dati);
   if (el('nomeStrategia')) el('nomeStrategia').value = nome;
   renderTabs(); renderScheda();
+  if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento();
   await renderListaSalvate();
   mostraStatus('✓ "' + nome + '" caricata');
 }
@@ -655,6 +657,7 @@ function importaDaJson(testo) {
   applicaDati(dati);
   if (el('nomeStrategia') && obj && obj.nome) el('nomeStrategia').value = obj.nome;
   renderTabs(); renderScheda(); renderListaSalvate();
+  if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento();
   mostraStatus('✓ Strategia importata');
 }
 
