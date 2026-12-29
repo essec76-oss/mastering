@@ -29,7 +29,9 @@ function aggiornaUtente() {
   const prima = utenteCloud ? utenteCloud.id : '';
   utenteCloud = utenteSalvato();
   aggiornaPulsanteAccesso();
-  if ((utenteCloud ? utenteCloud.id : '') !== prima && window.targetMensile) window.targetMensile.ricarica();
+  if ((utenteCloud ? utenteCloud.id : '') === prima) return;
+  if (window.targetMensile) window.targetMensile.ricarica();
+  if (typeof window.ricaricaElencoVista === 'function') window.ricaricaElencoVista(); // telefono (viste.js)
 }
 
 function testoErroreAccesso(e) {

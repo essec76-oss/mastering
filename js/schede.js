@@ -38,6 +38,7 @@ function renderTabs() {
   });
   if (btnComp) wrap.appendChild(btnComp);
   aggiornaPulsanteComparazione();
+  if (typeof window.aggiornaTestaVista === 'function') window.aggiornaTestaVista(); // telefono (viste.js)
 }
 
 // La comparazione si crea solo dall'ultima scheda (Matrice se è l'unica).

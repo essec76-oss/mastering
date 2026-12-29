@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mastering</title>
+<!-- App installabile: icona sulla Home, schermo intero, barra di stato del colore dello sfondo -->
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="icone/icona.svg" type="image/svg+xml">
+<link rel="icon" href="icone/icona-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icone/icona-apple.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mastering">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/fix-riepilogo.css">
 <style>
@@ -91,8 +101,17 @@
   /* Pulsante "Salva in cloud": usa la classe .btn.success del Design System
      (definita in css/style.css). Nessun override inline necessario. */
 </style>
+<!-- Solo telefono (dita + schermo stretto, anche girato in orizzontale): PC e tablet non lo leggono -->
+<link rel="stylesheet" id="cssTelefono" href="css/telefono.css" media="(pointer: coarse) and (max-width: 800px), (pointer: coarse) and (max-height: 500px)">
 </head>
-<body>
+<body data-vista="grafico">
+<!-- Telefono: barra in basso, una vista alla volta (js/viste.js, css/telefono.css). Sul PC non c'è -->
+<nav class="barra-viste" id="barraViste" aria-label="Viste">
+  <button type="button" data-vai="grafico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M3 16l5-9 4 5 4-7 5 9"/></svg>Grafico</button>
+  <button type="button" data-vai="riepilogo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Riepilogo</button>
+  <button type="button" data-vai="posizioni"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4z"/></svg>Posizioni</button>
+  <button type="button" data-vai="strategie"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5h6l2 2.5h10v10.5H3z"/></svg>Strategie</button>
+</nav>
 <div class="top-bar">
   <div>
     <div class="top-riga">
@@ -140,7 +159,7 @@
       </div>
     </div>
     </div>
-    <h1>Mastering <span class="badge-conto" id="badgeConto" hidden></span><span class="badge-target" id="badgeTarget" hidden title="Questa strategia reale conta nel target mensile (si cambia da «Salva in cloud»)">TARGET</span></h1>
+    <h1><span class="nome-vista" id="nomeVista"></span>Mastering <span class="badge-conto" id="badgeConto" hidden></span><span class="badge-target" id="badgeTarget" hidden title="Questa strategia reale conta nel target mensile (si cambia da «Salva in cloud»)">TARGET</span></h1>
     <div class="subtitle" id="subtitle">Azioni — simulatore azioni + opzioni su azioni — metodo prezzo medio (IBKR)</div>
   </div>
   <div class="actions">
@@ -169,6 +188,12 @@
   <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
   <button class="btn btn-note" id="btnNote" title="Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia">Note</button>
 </div>
+<!-- Telefono: strategie salvate direttamente nella vista Strategie (js/viste.js). Sul PC c'è «Carica da cloud» -->
+<section class="elenco-strategie" id="elencoStrategie" aria-label="Strategie salvate">
+  <div class="conto-tabs" id="elencoConti" role="tablist" aria-label="Conto"></div>
+  <input type="text" id="elencoCerca" class="modal-search" placeholder="Cerca per nome…" autocomplete="off" enterkeyhint="done">
+  <div class="elenco-righe" id="elencoLista"></div>
+</section>
 <!-- Accesso alle strategie nel cloud (js/accesso.js) -->
 <div class="modal-overlay" id="modalAccessoOverlay" style="display:none;" aria-hidden="true">
   <form class="modal-strategie accesso-dialog" id="formAccesso" role="dialog" aria-modal="true" aria-labelledby="modalAccessoTitolo" novalidate>
@@ -943,6 +968,7 @@
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
 <script src="js/target.js"></script>
+<script src="js/viste.js"></script>
 <script src="js/main.js"></script>
 <script>
   /* Ponte toggle Dev. std: la UI usa logica diretta (spuntato = visibile),
