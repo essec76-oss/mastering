@@ -34,6 +34,11 @@ basso: Grafico, Riepilogo, Posizioni, Strategie. `js/viste.js` scrive la vista a
 su PC (anche con la finestra stretta) e tablet non si applica e la pagina resta intera.
 Un blocco nuovo della pagina va assegnato alla sua vista in `css/telefono.css`, altrimenti si vede in tutte.
 
+In Strategie c'è l'elenco delle strategie salvate (stesso disegno della finestra: `disegnaListaSalvate` in
+`storage.js`): un tocco apre la strategia sul Grafico. Se il foglio ha modifiche non salvate nel cloud si chiede
+prima; non contano Prezzo Spot, Vol ATM e le scelte di sola visualizzazione. L'elenco si rilegge entrando nella
+vista, se ha più di un minuto.
+
 ## Chiavi interne delle colonne futures
 
 Ogni modalità ha le sue chiavi (`scheda[chiave]`, più `tipo<chiave>`, `comprimiChiuse<chiave>`,

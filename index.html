@@ -188,6 +188,12 @@
   <input type="file" id="fileImporta" accept="application/json,.json" style="display:none;">
   <button class="btn btn-note" id="btnNote" title="Appunti della strategia (profitto, margine, idee…): si salvano insieme alla strategia">Note</button>
 </div>
+<!-- Telefono: strategie salvate direttamente nella vista Strategie (js/viste.js). Sul PC c'è «Carica da cloud» -->
+<section class="elenco-strategie" id="elencoStrategie" aria-label="Strategie salvate">
+  <div class="conto-tabs" id="elencoConti" role="tablist" aria-label="Conto"></div>
+  <input type="text" id="elencoCerca" class="modal-search" placeholder="Cerca per nome…" autocomplete="off" enterkeyhint="done">
+  <div class="elenco-righe" id="elencoLista"></div>
+</section>
 <!-- Accesso alle strategie nel cloud (js/accesso.js) -->
 <div class="modal-overlay" id="modalAccessoOverlay" style="display:none;" aria-hidden="true">
   <form class="modal-strategie accesso-dialog" id="formAccesso" role="dialog" aria-modal="true" aria-labelledby="modalAccessoTitolo" novalidate>

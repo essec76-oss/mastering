@@ -27,7 +27,7 @@ body { overflow: visible; overflow-x: clip; padding-top: 8px; padding-bottom: ca
 .barra-viste button[aria-current] { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
 
 /* ---------- Cosa si vede in ogni vista ---------- */
-body:not([data-vista="strategie"]) :is(.top-riga, .subtitle, .btn-accesso, .salvati-bar),
+body:not([data-vista="strategie"]) :is(.top-riga, .subtitle, .btn-accesso, .salvati-bar, .elenco-strategie),
 body:not([data-vista="posizioni"]) :is(.colonne-bar, .columns, .options-header, .avviso-vol-back, .options-card > .movimenti),
 body:not([data-vista="riepilogo"]) .riepilogo,
 body:not([data-vista="grafico"]) .chart-panel,
@@ -74,6 +74,18 @@ body:is([data-vista="grafico"], [data-vista="riepilogo"]) .price-bar #volAtm { w
 
 /* ---------- Strategie: via la lineetta tra i pulsanti, qui vanno a capo ---------- */
 .salvati-bar > span { display: none; }
+/* Strategie salvate in elenco: si toccano per aprirle, quindi «Carica da cloud» qui non serve */
+.elenco-strategie { display: block; }
+#btnCaricaSalvato { display: none; }
+.elenco-strategie .conto-tabs { padding: 0; margin: 4px 0 10px; }
+.elenco-strategie .conto-tab { min-height: 36px; }
+.elenco-strategie .modal-search { width: 100%; margin: 0 0 10px; font-size: 16px; }
+.elenco-strategie.senza-accesso :is(.conto-tabs, .modal-search) { display: none; }
+.elenco-righe { display: flex; flex-direction: column; gap: 8px; }
+.elenco-righe .strategia-row { width: 100%; min-height: 60px; box-sizing: border-box; touch-action: manipulation; }
+.elenco-righe .strategia-row.aperta { border-color: var(--accent); border-left-color: var(--accent); background: rgba(79, 140, 255, .12); }
+.elenco-righe .strategia-row.in-apertura { opacity: .5; }
+.elenco-righe .strategia-empty .btn { margin-top: 14px; }
 /* Il riquadro del Target spinge giù la pagina invece di coprirla: si legge tutto scorrendo */
 .tg-pannello { position: static; width: 100%; max-width: none; margin-top: 8px; }
 

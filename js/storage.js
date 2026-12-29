@@ -409,19 +409,25 @@ function contrattiStrategia(dati) {
 
 async function renderListaSalvate(filtro) {
   const nomi = await listaSalvate();
-  const f = (filtro || '').trim().toLowerCase();
   // Dati scaricati una sola volta: servono al conto di ogni strategia e alle anteprime
   const datiPerNome = nomi.length ? await mappaSalvatiDati() : {};
+  contoLista = disegnaListaSalvate(nomi, datiPerNome, filtro, contoLista, el('modalContoTabs'), el('modalListaStrategie'));
+  if (typeof window.aggiornaElencoVista === 'function') window.aggiornaElencoVista(nomi, datiPerNome); // telefono (viste.js)
+}
+
+// Schede Reali / Demo / Da classificare e righe delle strategie: per la finestra «Carica / Elimina»
+// e, sul telefono, per la vista Strategie. Restituisce il conto mostrato
+function disegnaListaSalvate(nomi, datiPerNome, filtro, conto, tabs, box) {
+  const f = (filtro || '').trim().toLowerCase();
   const conteggi = { reale: 0, demo: 0, nc: 0 };
   nomi.forEach(n => { conteggi[contoDi(datiPerNome[n])]++; });
   // La scheda «Da classificare» compare solo se contiene qualcosa
-  if (contoLista === 'nc' && !conteggi.nc) contoLista = 'reale';
-  const tabs = el('modalContoTabs');
+  if (conto === 'nc' && !conteggi.nc) conto = 'reale';
   if (tabs) {
     tabs.innerHTML = '';
     CONTI_LISTA.forEach(c => {
       if (c.id === 'nc' && !conteggi.nc) return;
-      const attiva = c.id === contoLista;
+      const attiva = c.id === conto;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'conto-tab conto-tab-' + c.id + (attiva ? ' attiva' : '');
@@ -432,10 +438,9 @@ async function renderListaSalvate(filtro) {
       tabs.appendChild(b);
     });
   }
-  const voce = CONTI_LISTA.find(c => c.id === contoLista) || CONTI_LISTA[0];
-  const visibili = nomi.filter(n => contoDi(datiPerNome[n]) === contoLista && (!f || n.toLowerCase().includes(f)));
+  const voce = CONTI_LISTA.find(c => c.id === conto) || CONTI_LISTA[0];
+  const visibili = nomi.filter(n => contoDi(datiPerNome[n]) === conto && (!f || n.toLowerCase().includes(f)));
 
-  const box = el('modalListaStrategie');
   if (box) {
     box.innerHTML = '';
     if (!visibili.length) {
@@ -489,6 +494,7 @@ async function renderListaSalvate(filtro) {
       });
     }
   }
+  return conto;
 }
 
 // conto: 'reale' | 'demo' scelto nella finestra di salvataggio; assente = apre la finestra
@@ -548,6 +554,7 @@ async function salvaConNome(nome, conto, inTarget) {
       if (error) throw error;
       if (!data.length) throw new Error('nessuna riga salvata');
       mostraStatus('✓ "' + nome + '" salvata nel cloud · ' + nomeConto);
+      if (typeof window.segnaSalvata === 'function') window.segnaSalvata(); // telefono (viste.js)
     } catch (e) {
       mostraStatus('Salvata in locale; cloud non raggiungibile', true);
     }
@@ -576,7 +583,7 @@ async function caricaSalvato(nome) {
         scriviSalvatiLocal(map);
         if (el('nomeStrategia')) el('nomeStrategia').value = nome;
         renderTabs(); renderScheda();
-        if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento();
+        if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento(true);
         await renderListaSalvate();
         mostraStatus('✓ "' + nome + '" caricata dal cloud');
         return;
@@ -591,7 +598,7 @@ async function caricaSalvato(nome) {
   applicaDati(entry.dati);
   if (el('nomeStrategia')) el('nomeStrategia').value = nome;
   renderTabs(); renderScheda();
-  if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento();
+  if (typeof window.vistaDopoCaricamento === 'function') window.vistaDopoCaricamento(true);
   await renderListaSalvate();
   mostraStatus('✓ "' + nome + '" caricata');
 }

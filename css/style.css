@@ -2797,4 +2797,4 @@ body.dati-scenario #footOpzioni td[data-tot] {
 /* ============================================================
    VISTE DEL TELEFONO — barra in basso e nome in testa: solo in css/telefono.css
    ============================================================ */
-.barra-viste, .nome-vista { display: none; }
+.barra-viste, .nome-vista, .elenco-strategie { display: none; }
