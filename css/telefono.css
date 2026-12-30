@@ -115,5 +115,9 @@ body:not([data-vista="posizioni"]) .options-card { border: 0; background: none; 
   body[data-vista="grafico"] :is(.schede-bar, .price-bar, h1) { display: none !important; }
   body[data-vista="grafico"] .top-bar { margin: 0; }
   .chart-panel { padding: 4px 8px; }
-  .chart-panel #payoffChart { --altezza-adattiva: 1; aspect-ratio: auto; height: calc(100svh - var(--barra) - 72px) !important; }
+  .chart-panel #payoffChart { --altezza-adattiva: 1; aspect-ratio: auto; height: calc(100svh - var(--barra) - 86px) !important; }
+  /* Barra «Prezzo … in … giorni» su una riga sola: prezzo e data simulati si leggono già sul grafico */
+  .sim-comandi { column-gap: 12px; }
+  .sim-barra .wi-step input { width: 54px; }
+  .sim-barra .sim-esito { display: none; }
 }
