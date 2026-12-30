@@ -971,6 +971,26 @@
     <thead><tr><th scope="col">Opzione</th><th scope="col">Vol%</th><th scope="col">Prezzo att.</th><th scope="col">Variazione</th></tr></thead>
     <tbody id="simOpzioniCorpo"></tbody>
   </table>
+  <!-- Copertura VIX: una strategia VIX salvata accanto a questa, con lo stesso scenario (js/copertura.js) -->
+  <div class="copertura" id="copertura" hidden>
+    <div class="sim-comandi">
+      <span class="sim-campo">
+        <label for="copStrategia">Copertura VIX</label>
+        <select id="copStrategia"></select>
+        <button type="button" class="btn btn-sm" id="copAccedi" hidden>Accedi</button>
+      </span>
+      <span class="sim-campo" id="copPrezzoGruppo" hidden>
+        <label for="copPrezzo">Future VIX</label>
+        <input type="number" lang="en-US" id="copPrezzo" step="0.05" min="0">
+        <b class="sim-esito" id="copPrezzoEsito"></b>
+      </span>
+    </div>
+    <table class="sim-opzioni" id="copTabella" hidden>
+      <thead><tr><th scope="col">Opzione</th><th scope="col">Vol%</th><th scope="col">Prezzo att.</th><th scope="col">Variazione</th></tr></thead>
+      <tbody id="copCorpo"></tbody>
+    </table>
+    <p class="cop-nota" id="copNota"></p>
+  </div>
   <div class="chart-legend">
     <span id="legendSchede" style="display:contents;"></span>
     <span id="legendWhatIf" style="display:contents;"></span>
@@ -1003,6 +1023,7 @@
 <script src="js/chiusura.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/copertura.js"></script>
 <script src="js/target.js"></script>
 <script src="js/viste.js"></script>
 <script src="js/main.js"></script>

@@ -118,7 +118,9 @@
       COLONNE_FUT.forEach(c => { if (!(s[c] || []).length) delete s['tipo' + c]; }); // colonna vuota: il ticker non dice niente
     });
     // Numeri come testo e voci in ordine alfabetico: la stessa strategia dà sempre la stessa impronta
-    return JSON.stringify({ schede, note: stato.note || '' }, (k, v) => {
+    // Copertura VIX solo se c'è: le impronte già salvate restano valide
+    const cop = stato.coperturaVix ? { cop: stato.coperturaVix } : {};
+    return JSON.stringify({ schede, note: stato.note || '', ...cop }, (k, v) => {
       if (NON_CONTANO.test(k)) return undefined;
       if (typeof v === 'number') return String(v);
       return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v;

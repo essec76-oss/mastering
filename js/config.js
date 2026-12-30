@@ -198,6 +198,7 @@ const stato = {
   cashEscluso: false,
   note: '',     // appunti liberi della strategia (pulsante «Note»)
   conto: '',    // 'reale' | 'demo' — scelto al salvataggio; '' = non ancora scelto
+  coperturaVix: '', // nome della strategia VIX salvata che copre questa (copertura.js)
   target: false, // «Conta nel target mensile» (spunta nella finestra di salvataggio, solo conto Reale)
   modalita: ''  // vuoto = nessuna scelta; UI bloccata fino a selezione
 };

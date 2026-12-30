@@ -1,0 +1,167 @@
+// copertura.js — COPERTURA VIX dello Scenario (solo S&P 500: NES, MES, ES, SPX).
+// Con uno scenario di prezzo o di tempo, sotto la tabella delle opzioni si affianca alla
+// strategia aperta una strategia VIX salvata: dal movimento dell'S&P 500 si stima il future
+// del VIX (matematica.js, futureVixDopo) e si vede quanto guadagnano o perdono insieme.
+// La strategia VIX resta a parte: qui si legge soltanto, nell'ultima scheda salvata.
+// La VI delle sue opzioni resta quella inserita. Il nome scelto si salva con la strategia
+// aperta (stato.coperturaVix); il prezzo del future si può correggere, vale finché l'app è aperta.
+(function () {
+  let salvate = null;        // nome → ultima scheda di ogni strategia VIX salvata; null = non ancora lette
+  const prezzi = new Map();  // nome → prezzo del future corretto a mano
+  const DTE_FUTURE = 30;     // giorni alla scadenza di un lato senza opzioni (futures VXM: la scadenza non è salvata)
+
+  const numero = id => parseFloat(el(id) && el(id).value) || 0;
+  const eVix = d => d && Array.isArray(d.schede) && d.schede.length
+    && (d.modalitaGlobale || deduciModalita(d.schede[d.schede.length - 1])) === 'futures-vix';
+
+  // Strategie appena lette dal cloud (target.js: all'avvio, dopo l'accesso, un salvataggio, un'eliminazione)
+  function strategie(tutte) {
+    salvate = {};
+    Object.keys(tutte).sort((a, b) => a.localeCompare(b)).forEach(nome => {
+      const d = tutte[nome];
+      if (!eVix(d)) return;
+      const s = migraScheda(JSON.parse(JSON.stringify(d.schede[d.schede.length - 1])));
+      const spot = parseFloat(s.par && s.par.spot);
+      salvate[nome] = {
+        s, spot: spot > 0 ? spot : (parseFloat(d.prezzoSpot) || 0),
+        riskFree: (s.par && s.par.riskFree) || d.riskFree || 0,
+        volAtm: (s.par && s.par.volAtm) || d.volAtm || '',
+        basis: parseFloat(s.basis) || 0
+      };
+    });
+    aggiorna();
+  }
+
+  const aperta = o => o && o.attivo !== false && o.stato !== 'CHIUSA' && o.qta > 0 && o.strike > 0 && o.scadenza;
+
+  // P&L Now e prezzo di ogni opzione della strategia VIX con il Front a F e il Back a F + basis.
+  // Contesto temporaneo: la pagina e la strategia aperta non cambiano. La data è quella della scheda aperta.
+  function foto(v, F, basis, giorni, F0) {
+    const bk = { schede: stato.schede, attiva: stato.attiva, cash: stato.cash, spotSS: spotSenzaScenario, basis: v.s.basis };
+    const ripristini = [];
+    try {
+      [['prezzoSpot', F], ['basisInput', basis], ['riskFree', v.riskFree], ['volAtm', v.volAtm],
+        ['volAtmBack', v.s.volAtmBack], ['strumentoOpzioni', 'VIX']]
+        .forEach(([id, x]) => { const e = el(id); if (e) ripristini.push(valoreTemporaneo(e, x)); });
+      stato.schede = [v.s]; stato.attiva = 0; stato.cash = 0;
+      v.s.basis = basis;
+      spotSenzaScenario = F0;   // premio vuoto = teorico al prezzo di partenza
+      return window.conScenarioWhatIf(giorni ? { giorni } : null, () => ({
+        pnl: pnlCombinatoAt(v.s, F, 'now', calcolaTutteLeColonne(v.s)),
+        opzioni: (v.s.opzioni || []).filter(aperta).map(o => {
+          const T = anniAllaScadenza(o.scadenza);
+          return { o, vi: T > 0 ? volPerOpzione(o) * 100 : NaN, prezzo: calcolaGrecheOpzione(o).price };
+        })
+      }));
+    } finally {
+      ripristini.reverse().forEach(r => r());
+      v.s.basis = bk.basis;
+      stato.schede = bk.schede; stato.attiva = bk.attiva; stato.cash = bk.cash; spotSenzaScenario = bk.spotSS;
+    }
+  }
+
+  function calcola(v, F0, pct, giorni) {
+    const opzioni = (v.s.opzioni || []).filter(aperta);
+    // Ogni lato segue la sua scadenza più vicina
+    const dopo = (F, back) => {
+      const dte = opzioni.filter(o => (o.lato === 'BACK') === back)
+        .map(o => anniAllaScadenza(o.scadenza) * 365).filter(d => d > 0);
+      return futureVixDopo(F, pct, giorni, dte.length ? Math.min(...dte) : DTE_FUTURE);
+    };
+    const front = dopo(F0, false), back = dopo(F0 + v.basis, true);
+    const prima = foto(v, F0, v.basis, 0, F0);
+    const poi = foto(v, front.F, back.F - front.F, giorni, F0);
+    return { prima, poi, soloBack: opzioni.length > 0 && opzioni.every(o => o.lato === 'BACK'), front, back };
+  }
+
+  // Variazione del P&L Now della strategia aperta (opzioni e futures) con lo scenario
+  function variazioneAperta() {
+    const calc = () => pnlCombinatoAt(schedaAttiva(), numero('prezzoSpot'), 'now', calcolaTutteLeColonne(schedaAttiva()));
+    return window.conDatiScenario(calc) - window.conScenarioWhatIf(null, calc);
+  }
+
+  function menu() {
+    const sel = el('copStrategia'), scelta = stato.coperturaVix || '';
+    const nomi = Object.keys(salvate || {});
+    const voci = [['', nomi.length ? 'Nessuna' : 'Nessuna strategia VIX salvata']].concat(nomi.map(n => [n, n]));
+    if (scelta && !nomi.includes(scelta)) voci.push([scelta, scelta + (salvate ? ' (non trovata)' : '')]);
+    const firma = JSON.stringify(voci);
+    if (sel.dataset.firma !== firma) {
+      sel.dataset.firma = firma;
+      sel.textContent = '';
+      voci.forEach(([v, t]) => sel.add(new Option(t, v)));
+    }
+    sel.value = scelta;
+  }
+
+  // A ogni ricalcolo (what-if.js, aggiornaSimulazione)
+  function aggiorna() {
+    const sd = window.scenarioDatiAttivo(), spot = numero('prezzoSpot');
+    const visibile = !!(stato.modalita && volAutomaticaPossibile() && sd && (sd.pct || sd.pt || sd.giorni) && spot > 0);
+    el('copertura').hidden = !visibile;
+    if (!visibile) return;
+    const accesso = serveAccesso();
+    el('copAccedi').hidden = !accesso;
+    el('copStrategia').hidden = accesso;
+    menu();
+    const nome = stato.coperturaVix, v = !accesso && salvate && salvate[nome];
+    const F0 = v ? (prezzi.get(nome) || v.spot) : 0;
+    el('copPrezzoGruppo').hidden = !v;
+    el('copTabella').hidden = true;
+    el('copNota').textContent = '';
+    if (!v) return;
+    if (document.activeElement !== el('copPrezzo')) el('copPrezzo').value = F0 || '';
+    el('copPrezzoEsito').textContent = '';
+    if (!(F0 > 0)) { el('copNota').textContent = 'Scrivi il prezzo del future VIX per calcolarla.'; return; }
+
+    const pct = (window.spotScenarioDati(sd, spot) / spot - 1) * 100;
+    const c = calcola(v, F0, pct, sd.giorni || 0);
+    // Con sole opzioni Back si mostra il future del Back, quello che le muove
+    const m = c.soloBack ? c.back : c.front;
+    el('copPrezzoEsito').textContent = '→ ' + (c.soloBack ? 'back ' : '') + m.F.toFixed(2);
+    el('copNota').textContent = 'Stima: una volta su due il future finisce tra ' + m.basso.toFixed(1) + ' e ' + m.alto.toFixed(1)
+      + '. La vol delle opzioni VIX resta quella inserita.';
+
+    const corpo = el('copCorpo');
+    corpo.textContent = '';
+    const cella = (tr, testo, classe, larga) => {
+      const td = tr.insertCell();
+      td.textContent = testo;
+      if (classe) td.className = classe;
+      if (larga) td.colSpan = larga;
+    };
+    const dollari = (tr, usd) => cella(tr, window.testoVariazione(usd), usd >= 0.005 ? 'green' : (usd <= -0.005 ? 'red' : ''));
+    const dec = x => isFinite(x) ? x.toFixed(1) : '—';
+    c.prima.opzioni.forEach((p, i) => {
+      const o = p.o, d = c.poi.opzioni[i], tr = corpo.insertRow();
+      cella(tr, (o.pos === 'SELL' ? 'SELL ' : 'BUY ') + (o.qta > 1 ? o.qta + '× ' : '') + (o.tipo || 'PUT').toUpperCase() + ' ' + o.strike
+        + ' VIX' + (o.lato === 'BACK' ? ' back' : ''));
+      cella(tr, dec(p.vi));   // non cambia: resta quella inserita
+      cella(tr, formatPrezzo(p.prezzo) + ' → ' + formatPrezzo(d.prezzo));
+      dollari(tr, (d.prezzo - p.prezzo) * (o.pos === 'SELL' ? -1 : 1) * o.qta * moltOpz(o));
+    });
+    const questa = variazioneAperta(), vix = c.poi.pnl - c.prima.pnl;
+    [['Questa strategia', questa], ['Copertura VIX', vix], ['Insieme', questa + vix]].forEach(([testo, usd], i) => {
+      const tr = corpo.insertRow();
+      tr.className = i === 2 ? 'cop-totale insieme' : 'cop-totale';
+      cella(tr, testo, '', 3);
+      dollari(tr, usd);
+    });
+    el('copTabella').hidden = false;
+  }
+
+  el('copStrategia').addEventListener('change', e => {
+    stato.coperturaVix = e.target.value;
+    autosalva();
+    aggiorna();
+  });
+  el('copPrezzo').addEventListener('input', e => {
+    const x = parseFloat(e.target.value);
+    if (x > 0) prezzi.set(stato.coperturaVix, x); else prezzi.delete(stato.coperturaVix);
+    aggiorna();
+  });
+  el('copPrezzo').addEventListener('blur', aggiorna);   // vuota: torna il prezzo salvato con la strategia
+  el('copAccedi').addEventListener('click', () => richiediAccesso());
+
+  window.copertura = { strategie, aggiorna };
+})();

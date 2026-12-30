@@ -510,6 +510,16 @@ select:focus {
 .sim-opzioni th:first-child, .sim-opzioni td:first-child { text-align: left; padding-left: 0; }
 .sim-opzioni td.green { color: var(--green); }
 .sim-opzioni td.red { color: var(--red); }
+/* Copertura VIX: strategia VIX affiancata, con il totale delle due */
+.copertura { max-width: 640px; margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.copertura[hidden], .copertura [hidden] { display: none; }
+.copertura select { max-width: 260px; height: 32px; }
+.copertura #copPrezzo { width: 76px; height: 32px; box-sizing: border-box; font-size: 16px; }
+.copertura .sim-opzioni { max-width: none; }
+.cop-totale td { font-weight: 600; }
+.cop-totale.insieme td { border-top-color: var(--border-strong); font-size: 14px; }
+.cop-nota { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.cop-nota:empty { display: none; }
 @media (max-width: 480px) {
   .sim-campo { column-gap: 6px; }
   .sim-barra .wi-step button { width: 32px; }

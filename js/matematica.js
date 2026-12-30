@@ -601,6 +601,30 @@
     return Math.max(1, vi + viDaCurva(S, K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
   }
 
+  // Future del VIX dopo un movimento dell'S&P 500 di pct % in gg giorni, partendo da F con dte
+  // giorni alla scadenza (copertura.js). Il future si muove meno dell'indice VIX, e tanto meno
+  // quanto più la scadenza è lontana; nei cali sale più che in proporzione. I giorni che passano
+  // tolgono circa 0.03 punti l'uno a 30 giorni dalla scadenza (il future scende verso l'indice).
+  // Tarata su S&P 500 e future VIX dal 2007, movimenti da 1 a 21 sedute.
+  // basso e alto: tra questi prezzi cade una volta su due il future reale.
+  function futureVixDopo(F, pct, gg, dte) {
+    const a = Math.abs(pct), g = Math.min(gg, dte);
+    let d;
+    if (pct < 0) {
+      const spazio = Math.max(1, 80 - F);
+      d = spazio * (1 - Math.exp(-a * (0.66 + a / F) / spazio));
+    } else d = -a * (0.24 + 0.025 * F) / (1 + 0.08 * a);
+    const scadenza = 90 / (dte + 60);
+    d = d * scadenza - 0.05 * g * Math.exp(-dte / 75);
+    const fermo = 0.15 * Math.sqrt(Math.max(g, 1)) * scadenza * F / 18;   // oscilla anche a S&P fermo
+    const minimo = Math.min(F, 10);
+    return {
+      F: Math.max(minimo, F + d),
+      basso: Math.max(minimo, F + d - Math.hypot(0.4 * d, fermo)),
+      alto: Math.max(minimo, F + d + Math.hypot(0.5 * d, fermo))
+    };
+  }
+
   // Moneyness: ATM solo se S === K, altrimenti puro ITM/OTM
   function moneynessOpzione(opz) {
     const S = spotOpzione(opz);

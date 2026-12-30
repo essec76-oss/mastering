@@ -492,7 +492,12 @@
       : [f > 0 ? 'Vol ATM ' + testo(f, 'FRONT') : '', b > 0 ? 'back ' + testo(b, 'BACK') : ''].filter(Boolean).join(' · ');
     el('simAtm').className = 'sim-atm' + (manca ? ' manca' : (possibile ? '' : ' spenta'));
     tabellaOpzioni();
+    if (window.copertura) window.copertura.aggiorna();
   };
+
+  // Variazione in $. Sopra i 100 $ senza centesimi: è una stima, e la riga sta anche sul telefono
+  window.testoVariazione = usd => Math.abs(usd) < 0.005 ? '$0' : (Math.abs(usd) < 100 ? formatDollari(usd)
+    : (usd > 0 ? '+$' : '−$') + Math.round(Math.abs(usd)).toLocaleString('en-US'));
 
   // Una riga per opzione aperta: VI, prezzo teorico e valore in $ prima e dopo lo scenario
   function tabellaOpzioni() {
@@ -517,10 +522,7 @@
       cella(dec(prima[i].vi) + ' → ' + dec(dopo[i].vi));
       cella(formatPrezzo(prima[i].prezzo) + ' → ' + formatPrezzo(dopo[i].prezzo));
       const usd = (dopo[i].prezzo - prima[i].prezzo) * (o.pos === 'SELL' ? -1 : 1) * o.qta * moltOpz(o);
-      // Sopra i 100 $ senza centesimi: è una stima, e la riga sta anche sul telefono
-      const testo = Math.abs(usd) < 0.005 ? '$0' : (Math.abs(usd) < 100 ? formatDollari(usd)
-        : (usd > 0 ? '+$' : '−$') + Math.round(Math.abs(usd)).toLocaleString('en-US'));
-      cella(testo, usd >= 0.005 ? 'green' : (usd <= -0.005 ? 'red' : ''));
+      cella(window.testoVariazione(usd), usd >= 0.005 ? 'green' : (usd <= -0.005 ? 'red' : ''));
     });
   }
 

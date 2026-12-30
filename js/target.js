@@ -206,6 +206,7 @@
     let tutte = {};
     try { tutte = await mappaSalvatiDati(); } catch (e) { tutte = {}; }
     if (mio !== seqCalcolo) return;
+    if (window.copertura) window.copertura.strategie(tutte);   // strategie VIX per la copertura dello Scenario
     const dentro = [], chiuse = [], escluse = [];
     Object.keys(tutte).sort((a, b) => a.localeCompare(b)).forEach(nome => {
       const d = tutte[nome];

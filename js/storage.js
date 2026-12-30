@@ -36,6 +36,8 @@ function raccogliDati() {
     conto: stato.conto || '',
     // Target mensile: spunta «Conta nel target mensile» (solo conto Reale)
     target: !!stato.target,
+    // Copertura VIX dello Scenario: nome della strategia VIX affiancata ('' = nessuna)
+    coperturaVix: stato.coperturaVix || '',
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -107,6 +109,7 @@ function applicaDati(dati) {
     stato.conto = (dati.conto === 'reale' || dati.conto === 'demo') ? dati.conto : '';
     // Target mensile: assente nei salvataggi precedenti = non conta
     stato.target = dati.target === true;
+    stato.coperturaVix = (typeof dati.coperturaVix === 'string') ? dati.coperturaVix : '';
     if (typeof aggiornaConto === 'function') aggiornaConto();
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
@@ -896,6 +899,7 @@ function reset(senzaConferma) {
   if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
   stato.conto = '';
   stato.target = false;
+  stato.coperturaVix = '';
   if (typeof aggiornaConto === 'function') aggiornaConto();
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;

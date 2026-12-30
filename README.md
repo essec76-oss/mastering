@@ -123,6 +123,21 @@ opzioni SPX e 72 letture reali di MES ed ES. Su 18 variazioni reali l'errore tip
 dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI ferma). Un calo di oltre il
 4% in un giorno partendo da un mercato calmo ha un solo precedente, e lì la vol salì il doppio della stima.
 
+### Copertura VIX
+
+Con uno scenario in corso su NES, MES, ES o SPX, sotto la tabella delle opzioni si sceglie una strategia
+VIX salvata (`js/copertura.js`): la barra sposta l'S&P 500 e si vede la variazione della strategia aperta,
+della copertura e delle due insieme. La strategia VIX si legge soltanto. Il nome scelto si salva con la
+strategia aperta (`coperturaVix`); il prezzo del future si può aggiornare lì, senza toccare quella salvata.
+
+`futureVixDopo` (`js/matematica.js`) stima il future VIX da movimento, giorni, prezzo di partenza e scadenza
+dell'opzione. Tarata su S&P 500 e future VIX da aprile 2007 a settembre 2026, movimenti da 1 a 21 sedute.
+Rifacendo la taratura solo fino al 2017 e provandola sugli anni dopo, nei cali dal 3 al 5% la stima mediana
+è +1.5 / +2.0 punti contro +1.6 / +2.0 reali; sul singolo caso l'errore tipico è poco meno della metà del
+movimento, per questo si mostra la fascia in cui cade una volta su due. In due crolli improvvisi da un
+mercato calmo (febbraio 2018, agosto 2024) il future è salito 3-4 volte la stima. La VI delle opzioni VIX
+resta quella inserita: per la vol del VIX non ci sono dati con cui tararla.
+
 ## Strategie nel cloud e accesso
 
 Le strategie salvate stanno nella tabella `strategie` di Supabase e si aprono solo dopo il login
