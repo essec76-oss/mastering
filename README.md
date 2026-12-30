@@ -8,6 +8,8 @@ payoff combinato a scadenza e Now, breakeven, strike, POP, bande sigma, greche d
 - `index.html` — interfaccia e ordine di caricamento degli script
 - `css/style.css` — stili
 - `js/` — moduli JavaScript (nessun bundler: script classici caricati in ordine da `index.html`)
+- `css/telefono.css` — solo telefono: una vista alla volta con la barra in basso
+- `manifest.webmanifest`, `icone/` — app installabile sulla Home del telefono (nome, colori, icone)
 
 ## Moduli (ordine di caricamento)
 
@@ -23,6 +25,19 @@ payoff combinato a scadenza e Now, breakeven, strike, POP, bande sigma, greche d
 10. `storage.js` — persistenza localStorage, migrazioni e stato di salvataggio
 11. `eventi.js` — binding degli eventi interfaccia
 12. `main.js` — avvio: valori di default e primo render
+
+## Telefono: una vista alla volta
+
+Sul telefono (dita e schermo stretto, anche girato) la pagina lunga diventa quattro viste con la barra in
+basso: Grafico, Riepilogo, Posizioni, Strategie. `js/viste.js` scrive la vista aperta in `body[data-vista]`,
+`css/telefono.css` decide cosa mostra ognuna. Quando vale lo dice il `media` di quel foglio in `index.html`:
+su PC (anche con la finestra stretta) e tablet non si applica e la pagina resta intera.
+Un blocco nuovo della pagina va assegnato alla sua vista in `css/telefono.css`, altrimenti si vede in tutte.
+
+In Strategie c'è l'elenco delle strategie salvate (stesso disegno della finestra: `disegnaListaSalvate` in
+`storage.js`): un tocco apre la strategia sul Grafico. Se il foglio ha modifiche non salvate nel cloud si chiede
+prima; non contano Prezzo Spot, Vol ATM e le scelte di sola visualizzazione. L'elenco si rilegge entrando nella
+vista, se ha più di un minuto.
 
 ## Chiavi interne delle colonne futures
 
@@ -43,6 +58,13 @@ Le opzioni SPX si calcolano come quelle su azioni (`suSpot`, config.js) ma si ch
 assegnazione alla scadenza e nessuna colonna. Cambiando asset tra Azioni e SPX le righe restano.
 Cambiando asset, `portaSchedaInModalita` (futures.js) porta le colonne di ogni scheda sulle chiavi
 della nuova modalità. I salvataggi vecchi (colonne `NES` e `MES`) si convertono al caricamento (`migraScheda`).
+
+## Comprimi chiuse / aperte tra le schede
+
+Ogni comparazione segue la scheda precedente: la scelta fatta in una scheda vale per lei e per quelle dopo,
+fino alla prima che ha un cambio suo, e da lì in avanti vale quello (`impostaCompressione`, schede.js). Riguarda
+«Comprimi chiuse» delle opzioni e «Comprimi chiuse / aperte» delle colonne. In ogni scheda è salvato il valore da
+mostrare; `cambio_<chiave>` segna le schede in cui la scelta è stata fatta. «Solo aperte» invece resta di ogni scheda.
 
 ## Opzioni su azioni scadute
 

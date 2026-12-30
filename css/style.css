@@ -2842,3 +2842,8 @@ body.dati-scenario #footOpzioni td[data-tot] {
   background-color: rgba(241, 196, 15, 0.16);
   box-shadow: inset 0 -2px 0 rgba(241, 196, 15, 0.55);
 }
+
+/* ============================================================
+   VISTE DEL TELEFONO — barra in basso e nome in testa: solo in css/telefono.css
+   ============================================================ */
+.barra-viste, .nome-vista, .elenco-strategie { display: none; }

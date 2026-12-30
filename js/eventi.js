@@ -591,7 +591,7 @@ document.querySelectorAll('.compress-btn[data-col]').forEach(btn => {
     const col = chiaveDaPagina(btn.dataset.col); // il pulsante porta la colonna della pagina
     const kind = btn.dataset.kind; // 'chiuse' | 'aperte'
     const key = (kind === 'chiuse' ? 'comprimiChiuse' : 'comprimiAperte') + col;
-    scheda[key] = !scheda[key];
+    impostaCompressione(key, !scheda[key]); // vale anche per le comparazioni dopo
     renderMovimenti(col);
     // Nessun ricalcolo necessario: è solo visuale (ma va salvato)
     autosalva();
