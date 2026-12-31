@@ -125,11 +125,25 @@ dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI fe
 5 novembre 2026 (S&P 500 −4.4%) il VIX salì di 11.6 punti contro i 10.9 della regola.
 
 VIX e future VIX a due mesi, facoltativi, sotto la tabella delle opzioni: con entrambi inseriti i rialzi
-usano una regola che riporta la vol verso un livello legato al future (`dvAtm30`, parametro `rapporto`).
-Tarata sul VIX al posto della vol ATM fino al 2017 e provata dal 2018 a dicembre 2026: nei rialzi oltre
-l'1% l'errore tipico passa da 1.06 a 0.95 punti, e con il VIX sopra il future di almeno il 5% da 3.0 a 2.2.
-Resta prudente: nei rimbalzi più violenti la vol scende ancora di più. I due valori sono della scheda
+usano una regola che parte dal livello del VIX e dal suo rapporto con il future (`dvAtm30`, parametri
+`rapporto` e `vix`). Tarata su S&P 500 e VIX dal 2007 a settembre 2026, movimenti da 1 a 10 sedute; ottobre-
+dicembre 2026 è rimasto fuori per la prova. Errore tipico nei rialzi oltre l'1%, in punti di VIX:
+
+| Periodo | Senza i due valori | Regola di prima | Regola di adesso |
+|---|---|---|---|
+| 2007 - settembre 2026 | 1.46 | 1.32 | 1.20 |
+| ottobre - dicembre 2026 (prova) | 3.33 | 2.57 | 1.59 |
+
+Provata anche sulle opzioni MES vere di dicembre 2026 (scadenze 29 gennaio e 19 marzo, dato orario di TWS),
+mai usate per tararla: nei rialzi oltre l'1% l'errore sul prezzo dell'opzione passa dal 20% al 12% del
+movimento, contro il 14% a VI ferma. Con la regola di prima la VI dello strike saliva di mezzo punto, mentre
+quella vera scendeva di uno: a VI ferma si sbagliava meno. Nei cali le stime non cambiano (12%, 11% a VI ferma).
+Resta prudente: a fine 2026 la vol nei rialzi è scesa ancora di più. I due valori sono della scheda
 (`vixOggi`, `vixFuturo`) e una nuova comparazione parte senza, perché valgono per quel giorno.
+
+La distribuzione tra le scadenze `(33 / (DTE + 3))^0.42` è confermata: rispetto al VIX l'indice a 9 giorni si
+muove 1.4-1.5 volte (regola 1.53), a tre mesi 0.65 (0.64), a sei mesi 0.48 (0.49); tra le MES del 29 gennaio e
+del 19 marzo il rapporto vero è 1.29, quello della regola 1.35.
 
 ### Copertura VIX
 
