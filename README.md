@@ -138,12 +138,26 @@ Provata anche sulle opzioni MES vere di dicembre 2026 (scadenze 29 gennaio e 19 
 mai usate per tararla: nei rialzi oltre l'1% l'errore sul prezzo dell'opzione passa dal 20% al 12% del
 movimento, contro il 14% a VI ferma. Con la regola di prima la VI dello strike saliva di mezzo punto, mentre
 quella vera scendeva di uno: a VI ferma si sbagliava meno. Nei cali le stime non cambiano (12%, 11% a VI ferma).
-Resta prudente: a fine 2026 la vol nei rialzi è scesa ancora di più. I due valori sono della scheda
-(`vixOggi`, `vixFuturo`) e una nuova comparazione parte senza, perché valgono per quel giorno.
+I due valori sono della scheda (`vixOggi`, `vixFuturo`) e una nuova comparazione parte senza, perché
+valgono per quel giorno.
+
+Verifica più ampia, sulle opzioni ES dal 5 ottobre al 31 dicembre 2026 (stessa vol delle MES, dato orario di
+TWS, scadenze 29 gennaio, 26 febbraio, 19 marzo e 17 giugno, movimenti oltre l'1% in 1-10 sedute). Errore sul
+prezzo dell'opzione, in % del movimento:
+
+| | A VI ferma | Regola di prima | Regola di adesso |
+|---|---|---|---|
+| Rialzi | 24 | 23 | 17.5 |
+| Cali | 15 | 13 | 13 |
+
+Limiti noti: nei rialzi la stima resta prudente (a fine 2026 la vol è scesa ancora di più); nei crolli oltre il
+3% in una sola seduta esagera. Il 5 novembre la vol ATM di gennaio salì di 3.3 punti contro i 6.1 stimati,
+perché in un crollo le opzioni si muovono meno del VIX. Con due soli casi la regola non è stata cambiata.
 
 La distribuzione tra le scadenze `(33 / (DTE + 3))^0.42` è confermata: rispetto al VIX l'indice a 9 giorni si
-muove 1.4-1.5 volte (regola 1.53), a tre mesi 0.65 (0.64), a sei mesi 0.48 (0.49); tra le MES del 29 gennaio e
-del 19 marzo il rapporto vero è 1.29, quello della regola 1.35.
+muove 1.4-1.5 volte (regola 1.53), a tre mesi 0.65 (0.64), a sei mesi 0.48 (0.49). Sulle ES le quattro
+scadenze, riportate a 30 giorni con questa regola, danno lo stesso movimento (+5.1, +5.1, +5.2 e +5.0 punti nei
+cali dal 3 al 5%).
 
 ### Copertura VIX
 
@@ -158,7 +172,12 @@ Rifacendo la taratura solo fino al 2017 e provandola sugli anni dopo, nei cali d
 è +1.5 / +2.0 punti contro +1.6 / +2.0 reali; sul singolo caso l'errore tipico è poco meno della metà del
 movimento, per questo si mostra la fascia in cui cade una volta su due. In due crolli improvvisi da un
 mercato calmo (febbraio 2018, agosto 2024) il future è salito 3-4 volte la stima. La VI delle opzioni VIX
-resta quella inserita: per la vol del VIX non ci sono dati con cui tararla.
+resta quella inserita, ed è la scelta giusta: quando il VIX sale la sua vol cresce, ma il future si avvicina allo
+strike, dove la vol è più bassa, e i due effetti quasi si annullano. Verificato su 24 call VIX (scadenze 20
+gennaio, 17 febbraio e 17 marzo, strike da 16 a 45) dal 5 novembre al 31 dicembre 2026: per gli strike da 18 a 35
+la VI cambia in media di 1-3 punti e l'errore sul prezzo è l'11% del movimento; nessuna delle regole provate
+scende sotto il 10%. Pesa molto di più la stima del future: nello stesso periodo nei cali è stata centrata
+(+1.30 punti contro +1.35 veri, febbraio), nei rialzi prudente (-1.4 contro -2.0).
 
 ## Strategie nel cloud e accesso
 
