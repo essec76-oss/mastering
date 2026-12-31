@@ -120,8 +120,16 @@ mano nel menu Scenario vincono su quelle automatiche. Negli altri asset la vol r
 
 Sono stime. Regola del prezzo: S&P 500 e VIX dal 2000, movimenti da 1 a 10 sedute; curva degli strike:
 opzioni SPX e 72 letture reali di MES ed ES. Su 18 variazioni reali l'errore tipico sul prezzo
-dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI ferma). Un calo di oltre il
-4% in un giorno partendo da un mercato calmo ha un solo precedente, e lì la vol salì il doppio della stima.
+dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI ferma). I cali di oltre il
+4% in un giorno partendo da un mercato calmo sono rarissimi: in uno la vol salì il doppio della stima, il
+5 novembre 2026 (S&P 500 −4.4%) il VIX salì di 11.6 punti contro i 10.9 della regola.
+
+VIX e future VIX a due mesi, facoltativi, sotto la tabella delle opzioni: con entrambi inseriti i rialzi
+usano una regola che riporta la vol verso un livello legato al future (`dvAtm30`, parametro `rapporto`).
+Tarata sul VIX al posto della vol ATM fino al 2017 e provata dal 2018 a dicembre 2026: nei rialzi oltre
+l'1% l'errore tipico passa da 1.06 a 0.95 punti, e con il VIX sopra il future di almeno il 5% da 3.0 a 2.2.
+Resta prudente: nei rimbalzi più violenti la vol scende ancora di più. I due valori sono della scheda
+(`vixOggi`, `vixFuturo`) e una nuova comparazione parte senza, perché valgono per quel giorno.
 
 ### Copertura VIX
 

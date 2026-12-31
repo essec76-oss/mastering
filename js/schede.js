@@ -138,6 +138,8 @@ function creaComparazione() {
 
   const clone = JSON.parse(JSON.stringify(origine));
   delete clone.popUltima;
+  delete clone.vixOggi;     // VIX e future valgono per il giorno della scheda di partenza
+  delete clone.vixFuturo;
   Object.keys(clone).forEach(k => { if (k.startsWith(CAMBIO)) delete clone[k]; }); // segue la precedente
   clone.nome = 'Comparazione ' + stato.schede.length;
 

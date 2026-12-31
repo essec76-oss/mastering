@@ -761,6 +761,9 @@ function migraScheda(s) {
     pmcOverride: (s.pmcOverride && typeof s.pmcOverride === 'object') ? { ...s.pmcOverride } : {},
     // parametri di mercato della scheda (spot, vol, tassi, cash, date)
     par: (s.par && typeof s.par === 'object') ? { ...s.par } : null,
+    // VIX e future VIX a due mesi del giorno della scheda, solo se inseriti (copertura.js)
+    ...(s.vixOggi > 0 ? { vixOggi: Number(s.vixOggi) } : {}),
+    ...(s.vixFuturo > 0 ? { vixFuturo: Number(s.vixFuturo) } : {}),
     // POP calcolata l'ultima volta che la scheda era attiva: serve al confronto
     // «vs <precedente>» della comparazione anche dopo aver riaperto la strategia
     popUltima: (typeof s.popUltima === 'number' && isFinite(s.popUltima)) ? s.popUltima : null,

@@ -514,7 +514,7 @@ select:focus {
 .copertura { max-width: 640px; margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
 .copertura[hidden], .copertura [hidden] { display: none; }
 .copertura select { max-width: 260px; height: 32px; }
-.copertura #copPrezzo { width: 76px; height: 32px; box-sizing: border-box; font-size: 16px; }
+.copertura input[type=number] { width: 76px; height: 32px; box-sizing: border-box; font-size: 16px; }
 .copertura .sim-opzioni { max-width: none; }
 .cop-totale td { font-weight: 600; }
 .cop-totale.insieme td { border-top-color: var(--border-strong); font-size: 14px; }

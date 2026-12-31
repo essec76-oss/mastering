@@ -5,6 +5,8 @@
 // La strategia VIX resta a parte: qui si legge soltanto, nell'ultima scheda salvata.
 // La VI delle sue opzioni resta quella inserita. Il nome scelto si salva con la strategia
 // aperta (stato.coperturaVix); il prezzo del future si può correggere, vale finché l'app è aperta.
+// Sopra ci sono anche VIX e future VIX a due mesi, facoltativi: dicono alla vol automatica se il
+// mercato arriva da uno spavento (dvAtm30). Sono della scheda e non passano alla comparazione dopo.
 (function () {
   let salvate = null;        // nome → ultima scheda di ogni strategia VIX salvata; null = non ancora lette
   const prezzi = new Map();  // nome → prezzo del future corretto a mano
@@ -94,10 +96,50 @@
     sel.value = scelta;
   }
 
+  // Mese del secondo future VIX in scadenza dopo una data: ogni future scade 30 giorni prima del
+  // terzo venerdì del mese seguente
+  function meseFuturoVix(iso) {
+    const giorno = 864e5, d = new Date((iso || dataOggiIso()) + 'T00:00:00Z');
+    for (let i = 0, n = 0; i < 5; i++) {
+      const dopo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i + 1, 1));
+      const venerdi3 = dopo.getTime() + ((5 - dopo.getUTCDay() + 7) % 7 + 14) * giorno;
+      if (venerdi3 - 30 * giorno > d.getTime() && ++n === 2) {
+        return new Date(venerdi3 - 30 * giorno).toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' });
+      }
+    }
+    return 'a 2 mesi';
+  }
+
+  // VIX e future VIX: valori della scheda, e nei rialzi quanto cambiano la vol ATM stimata
+  function aggiornaRimbalzo(sd, visibile) {
+    const mostra = visibile && el('simVolAuto').checked && (numero('volAtm') > 0 || numero('volAtmBack') > 0);
+    el('rimbalzo').hidden = !mostra;
+    if (!mostra) return;
+    const s = schedaAttiva();
+    ['vixOggi', 'vixFuturo'].forEach(id => { if (document.activeElement !== el(id)) el(id).value = s[id] || ''; });
+    el('vixFuturoNome').textContent = 'Future VIX ' + meseFuturoVix(el('dataAnalisi').value);
+    const r = rapportoVix(s);
+    const rialzo = window.spotScenarioDati(sd, numero('prezzoSpot')) > numero('prezzoSpot');
+    let esito = '';
+    if (r && rialzo) {
+      const lato = numero('volAtm') > 0 ? 'FRONT' : 'BACK';
+      const atm = () => (window.conDatiScenario(() => volAtmPerLato({ lato })) * 100).toFixed(1);
+      const con = atm(), vix = s.vixOggi;
+      s.vixOggi = 0;                       // la stessa stima senza i due valori
+      try { esito = 'Vol ATM ' + con + ' invece di ' + atm(); } finally { s.vixOggi = vix; }
+    }
+    el('rimbalzoEsito').textContent = esito;
+    el('rimbalzoNota').textContent = !r ? 'Facoltativi: con questi due valori la vol dei rialzi è stimata meglio.'
+      : (r < 0.95 ? 'VIX sopra il future: dopo uno spavento, nei rialzi la vol scende di più.'
+        : r > 1.05 ? 'VIX sotto il future: mercato calmo, nei rialzi la vol scende poco.'
+          : 'VIX e future quasi alla pari.') + (rialzo ? '' : ' Contano solo se il prezzo sale.');
+  }
+
   // A ogni ricalcolo (what-if.js, aggiornaSimulazione)
   function aggiorna() {
     const sd = window.scenarioDatiAttivo(), spot = numero('prezzoSpot');
     const visibile = !!(stato.modalita && volAutomaticaPossibile() && sd && (sd.pct || sd.pt || sd.giorni) && spot > 0);
+    aggiornaRimbalzo(sd, visibile);
     el('copertura').hidden = !visibile;
     if (!visibile) return;
     const accesso = serveAccesso();
@@ -161,6 +203,12 @@
     aggiorna();
   });
   el('copPrezzo').addEventListener('blur', aggiorna);   // vuota: torna il prezzo salvato con la strategia
+  ['vixOggi', 'vixFuturo'].forEach(id => el(id).addEventListener('input', e => {
+    const x = parseFloat(e.target.value);
+    if (x > 0) schedaAttiva()[id] = x; else delete schedaAttiva()[id];
+    calcolaTutto();
+    autosalva();
+  }));
   el('copAccedi').addEventListener('click', () => richiediAccesso());
 
   window.copertura = { strategie, aggiorna };

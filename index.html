@@ -971,6 +971,21 @@
     <thead><tr><th scope="col">Opzione</th><th scope="col">Vol%</th><th scope="col">Prezzo att.</th><th scope="col">Variazione</th></tr></thead>
     <tbody id="simOpzioniCorpo"></tbody>
   </table>
+  <!-- VIX e future VIX a due mesi, facoltativi: correggono la vol automatica nei rialzi (js/copertura.js) -->
+  <div class="copertura" id="rimbalzo" hidden>
+    <div class="sim-comandi">
+      <span class="sim-campo">
+        <label for="vixOggi">VIX</label>
+        <input type="number" lang="en-US" id="vixOggi" step="0.05" min="0" placeholder="—">
+      </span>
+      <span class="sim-campo">
+        <label for="vixFuturo" id="vixFuturoNome">Future VIX a 2 mesi</label>
+        <input type="number" lang="en-US" id="vixFuturo" step="0.05" min="0" placeholder="—">
+      </span>
+      <b class="sim-esito" id="rimbalzoEsito"></b>
+    </div>
+    <p class="cop-nota" id="rimbalzoNota"></p>
+  </div>
   <!-- Copertura VIX: una strategia VIX salvata accanto a questa, con lo stesso scenario (js/copertura.js) -->
   <div class="copertura" id="copertura" hidden>
     <div class="sim-comandi">
@@ -980,7 +995,7 @@
         <button type="button" class="btn btn-sm" id="copAccedi" hidden>Accedi</button>
       </span>
       <span class="sim-campo" id="copPrezzoGruppo" hidden>
-        <label for="copPrezzo">Future VIX</label>
+        <label for="copPrezzo">Prezzo future</label>
         <input type="number" lang="en-US" id="copPrezzo" step="0.05" min="0">
         <b class="sim-esito" id="copPrezzoEsito"></b>
       </span>
