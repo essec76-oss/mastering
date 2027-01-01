@@ -135,6 +135,11 @@ Con «Automatica», su NES, MES, ES e SPX, la vol segue il movimento (`js/matema
    Alla VI inserita si somma solo la differenza tra curva dopo e curva prima: a prezzo e tempo fermi
    non cambia niente.
 
+Fino al 10% conta il movimento vero; oltre, `movimentoPerVol` lo rallenta e non lo fa mai superare il 20%: più in là
+la regola non è tarata (in 10 sedute l'S&P 500 non ci è quasi mai arrivato) e a prezzi lontanissimi dava VI
+impossibili, con la P&L Now a onde e anche sotto il P&L a scadenza. Così ai bordi del grafico le due linee si
+ricongiungono.
+
 Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo. Negli altri asset la vol resta quella
 inserita, salvo le variazioni scritte a mano.
 

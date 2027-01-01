@@ -527,6 +527,15 @@
     return stato.modalita === 'futures-indici' || stato.modalita === 'opzioni-spx';
   }
 
+  // Movimento (%) che conta per la vol. Fino al 10% è quello vero; oltre rallenta e non supera mai il 20%, così
+  // a prezzi lontanissimi ogni strike tiene la VI raggiunta. Dal 2007 l'S&P 500 non si è mai mosso del 20% in 5
+  // sedute, e in 10 quasi mai: più in là la regola non è tarata, dava VI di centinaia di punti e la scadenza
+  // vicina finiva per valere più di quella lontana (onde nella P&L Now, anche sotto il P&L a scadenza)
+  function movimentoPerVol(pct) {
+    const a = Math.abs(pct);
+    return a <= 10 ? pct : Math.sign(pct) * (20 - 10 * Math.exp(1 - a / 10));
+  }
+
   // Punti di vol ATM a 30 giorni per un movimento di pct % in gg giorni di calendario, partendo
   // da una vol ATM atm (%). Nei cali sale più che in proporzione, di più se il calo è rapido e
   // il mercato era calmo; nei rialzi scende, e sempre meno man mano che il rialzo cresce.
@@ -587,7 +596,7 @@
     const mondo = mondoAttivo();
     const opzioni = (schedaAttiva().opzioni || []).filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA'
       && o.scadenza && mondoOpzione(o) === mondo);
-    const pct = (window.spotScenarioDati(sc, spot) / spot - 1) * 100;
+    const pct = movimentoPerVol((window.spotScenarioDati(sc, spot) / spot - 1) * 100);
     const rapporto = rapportoVix(schedaAttiva()), vix = schedaAttiva().vixOggi;
     // Variazione della Vol ATM scritta in alto: vale per la scadenza più vicina del suo lato
     const variazione = (base, back) => {
@@ -626,8 +635,9 @@
     if (!(atm > 0) || !(S0 > 0)) return null;
     if (a.dte[opz.scadenza] === undefined) a.dte[opz.scadenza] = anniAllaScadenza(opz.scadenza) * 365 + a.giorni;
     const dtePrima = a.dte[opz.scadenza], dteDopo = T * 365;
-    const atmDopo = volAtmDopo(atm, (S / S0 - 1) * 100, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix);
-    return Math.max(1, vi + viDaCurva(S, K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
+    const pct = movimentoPerVol((S / S0 - 1) * 100);
+    const atmDopo = volAtmDopo(atm, pct, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix);
+    return Math.max(1, vi + viDaCurva(S0 * (1 + pct / 100), K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
   }
 
   // Future del VIX dopo un movimento dell'S&P 500 di pct % in gg giorni, partendo da F con dte
