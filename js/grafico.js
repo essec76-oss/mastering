@@ -102,7 +102,10 @@
     if (mode === 'expiry') {
       if (firstExpiry && opz.scadenza && opz.scadenza > firstExpiry) {
         const Tres = yearsBetween(firstExpiry, opz.scadenza);
-        const teo = modelPrice(S, opz, Tres, tipo);
+        // Anche nello Scenario vale la VI inserita: la linea a scadenza, e con lei i breakeven, non si sposta
+        // con prezzo, giorni e volatilità della prova. Cambia solo quando i giorni superano una scadenza
+        const prezzo = () => modelPrice(S, opz, Tres, tipo);
+        const teo = scenarioWhatIf ? window.conScenarioWhatIf(null, prezzo) : prezzo();
         valoreOpzione = teo === null ? intrinseco : teo;
       } else {
         valoreOpzione = intrinseco;
@@ -840,14 +843,7 @@ let rotellaZoomAttiva = false;
     if (!(hi > lo)) return [];
     let bes = [];
     const pnl = S => pnlCombinatoAt(scheda, S, 'expiry', rc);
-    // Vol automatica dello scenario: a prezzi lontanissimi la stima non vale e darebbe breakeven finti
-    // (es. 2,911 con lo spot a 7,246). Quanto allargare l'intervallo lo dicono i breakeven dei dati veri
-    const stimata = !!(scenarioWhatIf && scenarioWhatIf.auto);
-    if (stimata) {
-      window.conScenarioWhatIf(null, () => findBreakevensRobust(scheda, spot, minS, maxS, rc))
-        .forEach(b => { lo = Math.min(lo, b * 0.9); hi = Math.max(hi, b * 1.1); });
-    }
-    for (let iter = 0; iter < (stimata ? 1 : 6); iter++) {
+    for (let iter = 0; iter < 6; iter++) {
       const pts = buildPayoffPointsDense(scheda, lo, hi, rc);
       bes = findBreakevens(pts, pnl);
       const p0 = pts[0], p1 = pts[1], pN = pts[pts.length - 1], pN1 = pts[pts.length - 2];

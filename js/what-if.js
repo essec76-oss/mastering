@@ -16,6 +16,8 @@
 // I calcoli usano scenarioWhatIf (config.js), letto da anniAllaScadenza,
 // volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js) e da volStoricaGrafico (grafico.js), solo dentro
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
+// La linea a scadenza e i breakeven restano quelli dei dati veri, qualunque sia la prova: cambiano solo se
+// i giorni superano una scadenza e ne resta un'altra (calendar, diagonali).
 // Ogni scheda (Matrice, comparazioni) ha la sua prova: cambiando scheda con Scenario aperto non la
 // segue, e la scheda precedente si confronta sempre con i dati reali.
 (function () {
@@ -219,6 +221,8 @@
   };
   // Vol con i decimali inseriti (fino a 3), e con il segno dove serve
   const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+  // «24 dic»; con l'anno se non è quello della data di analisi
+  const dataBreve = d => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === dataAnalisiDate().getFullYear() ? undefined : 'numeric' });
   const conSegno = (v, dec) => (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 2 });
 
   // Accanto a ogni campo il valore che ne esce, calcolato sui dati veri della scheda: in grigio
@@ -238,13 +242,13 @@
     el('scUnita').value = p.unita;
     esito('scPrezzoEsito', spot > 0 ? formatPrezzo(window.spotScenarioDati(sd, spot)) : '', p.dPrezzo);
     const data = giorni => {
-      const oggi = dataAnalisiDate(), d = new Date(oggi);
+      const d = new Date(dataAnalisiDate());
       d.setDate(d.getDate() + giorni);
-      return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === oggi.getFullYear() ? undefined : 'numeric' });
+      return dataBreve(d);
     };
-    const dte = aperte().map(giorniResiduiOpzione).filter(x => x !== null && isFinite(x));   // conta la scadenza più vicina
-    const resta = Math.min(...dte) - p.giorni;
-    esito('scGiorniEsito', data(p.giorni) + (dte.length ? ' · ' + (resta >= 0 ? resta + ' DTE' : 'scaduta') : ''), p.giorni);
+    const dte = aperte().map(giorniResiduiOpzione).filter(x => x !== null && isFinite(x));
+    const resta = dte.map(x => x - p.giorni).filter(x => x >= 0);   // conta la scadenza più vicina tra quelle davanti
+    esito('scGiorniEsito', data(p.giorni) + (dte.length ? ' · ' + (resta.length ? Math.min(...resta) + ' DTE' : 'scaduta') : ''), p.giorni);
     // Barra dei giorni: senza una scadenza davanti (solo futures, 0DTE) non c'è
     const fine = Math.min(...dte.filter(x => x > 0)), barra = el('scTempoBarra');
     el('scTempo').hidden = !isFinite(fine);
@@ -286,13 +290,14 @@
   }
 
   // ---- LA PAGINA: COSA SUCCEDE ----
-  // Dati della strategia com'è adesso o, dentro conDatiScenario, come sarebbe: gli stessi del riepilogo
-  function foto(tutto) {
+  // Dati della strategia com'è adesso o, dentro conDatiScenario, come sarebbe: gli stessi del riepilogo.
+  // adesso = la foto di partenza: finché la prima scadenza è la stessa, i breakeven sono i suoi
+  function foto(tutto, adesso) {
     const s = schedaAttiva(), S = numero('prezzoSpot'), rc = calcolaTutteLeColonne(s);
-    const f = { S, now: S > 0 ? pnlCombinatoAt(s, S, 'now', rc) : NaN };
+    const f = { S, now: S > 0 ? pnlCombinatoAt(s, S, 'now', rc) : NaN, scadenza: firstExpiryOpzioni(s) };
     if (!tutto || !(S > 0)) return f;
     const { minS, maxS } = scanRangeForBE(S);
-    f.bes = findBreakevensRobust(s, S, minS, maxS, rc);
+    f.bes = adesso && adesso.scadenza === f.scadenza ? adesso.bes : findBreakevensRobust(s, S, minS, maxS, rc);
     const pop = calcolaPOP(s, S, f.bes, rc, minS, maxS);
     f.pop = pop ? pop.total : NaN;
     f.scad = pnlCombinatoAt(s, S, 'expiry', rc);
@@ -345,12 +350,15 @@
     const riga = (nome, testo, colore) => {
       const tr = corpo.insertRow();
       cella(tr, nome); cella(tr, testo(prima)); cella(tr, testo(dopo), colore(dopo));
+      return tr;
     };
     riga('P&L a scadenza', f => conSegno(f.scad, 2), f => segno(f.scad));
     riga('Prob. di profitto', f => isFinite(f.pop) ? (f.pop * 100).toFixed(1) + '%' : '—', f => isFinite(f.pop) ? (f.pop >= 0.5 ? 'green' : 'red') : '');
-    // I breakeven solo se si spostano (es. calendar: dipendono dalla vol e dal tempo)
-    const be = f => f.bes.map(formatPrezzo).join(' · ') || '—';
-    if (be(prima) !== be(dopo)) riga('Breakeven', be, () => '');
+    // I breakeven non si spostano con la prova, salvo oltre una scadenza (vedi foto)
+    const be = f => f.bes.map(formatPrezzo).join(' · ') || '—', fermo = be(prima) === be(dopo);
+    if (prima.bes.length || dopo.bes.length) {
+      riga('Breakeven', f => f === dopo && fermo ? 'uguale' : be(f), () => fermo ? 'sc-prima' : '').className = 'a-capo';
+    }
     const usd = grecheDollariAccese();
     ['Delta', 'Gamma', 'Vega', 'Theta'].forEach(nome => {
       const k = nome.toLowerCase();
@@ -359,10 +367,15 @@
     });
   }
 
-  function nota(sd) {
+  function nota(sd, prima, dopo) {
     const spot = numero('prezzoSpot');
     if (!(spot > 0)) return 'Scrivi il Prezzo Spot per provare uno scenario.';
     if (!sd) return 'Cambia prezzo, giorni o volatilità e vedi qui cosa accadrebbe. I dati veri non si toccano.';
+    // Superata la prima scadenza, quello che resta guarda alla successiva
+    if (dopo.scadenza && dopo.scadenza !== prima.scadenza) {
+      return 'Scadenza ' + dataBreve(parseDataLocal(prima.scadenza)) + ' superata: P&L a scadenza, probabilità e breakeven ora guardano alla prossima, '
+        + dataBreve(parseDataLocal(dopo.scadenza)) + '.';
+    }
     if (!sd.auto) return '';
     if (!(numero('volAtm') > 0 || numero('volAtmBack') > 0)) return 'Per stimare la volatilità serve la Vol ATM %, accanto al Prezzo Spot.';
     return window.spotScenarioDati(sd, spot) / spot < 0.97 && sd.giorni <= 1
@@ -376,14 +389,14 @@
     const sd = window.scenarioDatiAttivo(), tutto = !trascina;
     el('scPartenza').textContent = schedaAttiva().nome;
     campi(sd);
-    const prima = foto(tutto), dopo = sd ? window.conDatiScenario(() => foto(tutto)) : null;
+    const prima = foto(tutto), dopo = sd ? window.conDatiScenario(() => foto(tutto, prima)) : null;
     const diff = dopo ? dopo.now - prima.now : 0;
     const euro = v => isFinite(v) ? conSegno(v, 2) : '—';
     el('scPnlPrima').textContent = dopo ? euro(prima.now) + ' →' : '';
     el('scPnlDopo').textContent = euro((dopo || prima).now);
     el('scPnlDopo').className = segno((dopo || prima).now);
     el('scPnlDiff').textContent = dopo && isFinite(diff) ? '(' + conSegno(diff, 2) + ')' : '';
-    el('scNota').textContent = nota(sd);
+    el('scNota').textContent = nota(sd, prima, dopo);
     tabellaOpzioni(sd, diff);
     if (!tutto) return;
     tabellaDati(prima, dopo);
