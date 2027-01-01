@@ -707,15 +707,27 @@ let rotellaZoomAttiva = false;
     return sets;
   }
 
-  function findBreakevens(pts) {
+  // Prezzi dove il P&L a scadenza passa per lo zero. pnl (facoltativo) = P&L a scadenza a un prezzo:
+  // con quello il punto si cerca per bisezione tra i due campioni. Con le curve (calendar, diagonali) la
+  // retta tra campioni distanti sbagliava di qualche punto, e di decine se l'intervallo era largo.
+  function findBreakevens(pts, pnl) {
     const out = [];
+    const passaggio = (da, a, valoreDa) => {
+      for (let k = 0; k < 50 && a - da > 1e-6; k++) {
+        const m = (da + a) / 2, v = pnl(m);
+        if (!isFinite(v)) break;
+        if ((v > 0) === (valoreDa > 0)) da = m; else a = m;
+      }
+      return (da + a) / 2;
+    };
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1].pnlExpiry;
       const b = pts[i].pnlExpiry;
       if (!isFinite(a) || !isFinite(b)) continue;
       if ((a <= 0 && b > 0) || (a >= 0 && b < 0)) {
         const frac = a === b ? 0 : (0 - a) / (b - a);
-        out.push(pts[i - 1].S + frac * (pts[i].S - pts[i - 1].S));
+        out.push(pnl && a !== 0 && b !== 0 ? passaggio(pts[i - 1].S, pts[i].S, a)
+          : pts[i - 1].S + frac * (pts[i].S - pts[i - 1].S));
       }
       if (b === 0 && i + 1 < pts.length) {
         const c = pts[i + 1].pnlExpiry;
@@ -827,9 +839,13 @@ let rotellaZoomAttiva = false;
     let hi = Math.max(maxS, spot * 1.45);
     if (!(hi > lo)) return [];
     let bes = [];
-    for (let iter = 0; iter < 6; iter++) {
+    const pnl = S => pnlCombinatoAt(scheda, S, 'expiry', rc);
+    // Vol automatica dello scenario: a prezzi lontanissimi la stima non vale, e l'intervallo non si
+    // allarga a cercare breakeven laggiù (es. 2,911 con lo spot a 7,246)
+    const giri = (scenarioWhatIf && scenarioWhatIf.auto) ? 1 : 6;
+    for (let iter = 0; iter < giri; iter++) {
       const pts = buildPayoffPointsDense(scheda, lo, hi, rc);
-      bes = findBreakevens(pts);
+      bes = findBreakevens(pts, pnl);
       const p0 = pts[0], p1 = pts[1], pN = pts[pts.length - 1], pN1 = pts[pts.length - 2];
       let expLo = false, expHi = false, newLo = lo, newHi = hi;
       if (p0 && p1 && isFinite(p0.pnlExpiry) && isFinite(p1.pnlExpiry) && p1.S > p0.S) {
