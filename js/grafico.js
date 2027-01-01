@@ -1700,11 +1700,28 @@ let rotellaZoomAttiva = false;
       const px = xPix(sc.sPrezzo), py = Math.max(padT, Math.min(H - padB, yPix(sc.pnlPrezzo)));
       svgContent += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="${corrente.colore}" stroke-width="1.2" stroke-dasharray="${sc.dash}" opacity="0.8"/>`;
       svgContent += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#0d1117" stroke="${corrente.colore}" stroke-width="2"/>`;
-      const aDestra = px < padL + plotW * 0.6;
       const segno = sc.pnlPrezzo >= 0 ? '+' : '';
       // Su schermi stretti solo il P&L: prezzo e tempo si leggono nella barra sopra il grafico
       const testo = `${stretto ? '' : sc.nome + ' · ' + formatPrezzo(sc.sPrezzo) + ' · '}P&amp;L ${segno}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      svgContent += `<text x="${(aDestra ? px + 7 : px - 7).toFixed(1)}" y="${(py - 9).toFixed(1)}" fill="${corrente.colore}" font-size="11" font-weight="600" text-anchor="${aDestra ? 'start' : 'end'}" stroke="#0d1117" stroke-width="3" paint-order="stroke">${testo}</text>`;
+      // La scritta va dove non passano le curve: sopra o sotto il punto, prima dal lato con più spazio
+      const larg = testo.replace('&amp;', '&').length * 6;
+      const curve = [corrente.pts.map((p, i) => [p.S, sc.pnl ? sc.pnl[i] : p.pnlNow])];
+      [[corrente, vis.corrente], [precedente, vis.precedente]].forEach(([c, v]) => {
+        if (!c || !v) return;
+        if (v.expiry) curve.push(c.pts.map(p => [p.S, p.pnlExpiry]));
+        if (v.now) curve.push(c.pts.map(p => [p.S, p.pnlNow]));
+      });
+      const punti = curve.flat().map(([S, v]) => [xPix(S), yPix(v)]);
+      const posto = (destra, y) => {
+        const x = destra ? px + 7 : px - 7 - larg;
+        const fuori = x < padL || x + larg > W - padR || y - 10 < padT || y + 3 > H - padB;
+        const urti = punti.filter(([cx, cy]) => cx > x - 2 && cx < x + larg + 2 && cy > y - 12 && cy < y + 5).length;
+        return { destra, y, urti: urti + (fuori ? 1e4 : 0) };
+      };
+      const aDestra = px < padL + plotW * 0.6;
+      const scelto = [-9, 18, -25, 34, -41, 50].flatMap(dy => [posto(aDestra, py + dy), posto(!aDestra, py + dy)])
+        .reduce((meglio, p) => (p.urti < meglio.urti ? p : meglio));
+      svgContent += `<text x="${(scelto.destra ? px + 7 : px - 7).toFixed(1)}" y="${scelto.y.toFixed(1)}" fill="${corrente.colore}" font-size="11" font-weight="600" text-anchor="${scelto.destra ? 'start' : 'end'}" stroke="#0d1117" stroke-width="3" paint-order="stroke">${testo}</text>`;
     });
 
     svgContent += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#2a2f3a"/>`;

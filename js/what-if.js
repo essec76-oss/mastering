@@ -308,8 +308,8 @@
   function aggiornaPulsante() {
     const accesi = accesiScheda();
     const btn = el('btnWhatIf');
-    btn.textContent = accesi.length === 0 ? 'Scenario ▾'
-      : (accesi.length === 1 ? nomeScenario(accesi[0]) + ' ▾' : 'Scenari (' + accesi.length + ') ▾');
+    // Sempre la stessa scritta: quali variazioni sono accese lo dice l'etichetta accanto
+    btn.textContent = accesi.length ? 'Scenario attivo ▾' : 'Scenario ▾';
     btn.classList.toggle('attivo', accesi.length > 0);
     el('btnWhatIfX').hidden = accesi.length === 0;
     // Variazione in corso: pulsante giallo acceso ed etichetta con le variazioni attive
