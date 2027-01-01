@@ -978,19 +978,21 @@
         <tbody id="scDatiCorpo"></tbody>
       </table>
       <h4>Di più</h4>
-      <!-- VIX e future VIX a due mesi, facoltativi: correggono la vol automatica nei rialzi (js/copertura.js) -->
+      <!-- Volatilità nei rialzi: VIX e future VIX a due mesi, facoltativi, correggono la vol automatica (js/copertura.js) -->
       <details class="sc-voce" id="rimbalzo" hidden>
-        <summary><span>VIX e future VIX<span class="sc-sunto" id="rimbalzoSunto"></span></span></summary>
-        <div class="sc-campi">
-          <label>VIX <input type="number" lang="en-US" id="vixOggi" step="0.05" min="0" placeholder="—"></label>
-          <label><span id="vixFuturoNome">Future VIX a 2 mesi</span> <input type="number" lang="en-US" id="vixFuturo" step="0.05" min="0" placeholder="—"></label>
-          <b class="sc-esito" id="rimbalzoEsito"></b>
+        <summary><span>Volatilità nei rialzi<span class="sc-sunto" id="rimbalzoSunto"></span></span></summary>
+        <p class="sc-nota">Migliora la stima della volatilità quando il prezzo sale</p>
+        <div class="sc-coppia">
+          <label>VIX <small>l'indice</small><input type="number" lang="en-US" id="vixOggi" step="0.05" min="0" placeholder="—"></label>
+          <label><span id="vixFuturoNome">Future VIX a 2 mesi</span> <small>il secondo, non il front</small><input type="number" lang="en-US" id="vixFuturo" step="0.05" min="0" placeholder="—"></label>
         </div>
+        <p class="sc-stima" id="rimbalzoEsito"></p>
         <p class="sc-nota" id="rimbalzoNota"></p>
       </details>
       <!-- Copertura VIX: una strategia VIX salvata accanto a questa, con lo stesso scenario (js/copertura.js) -->
       <details class="sc-voce" id="copertura" hidden>
         <summary><span>Copertura VIX<span class="sc-sunto" id="copSunto"></span></span></summary>
+        <p class="sc-nota">Somma una tua strategia VIX salvata a quella aperta</p>
         <div class="sc-campi">
           <select id="copStrategia" aria-label="Strategia VIX salvata"></select>
           <button type="button" class="btn btn-sm" id="copAccedi" hidden>Accedi</button>

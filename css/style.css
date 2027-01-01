@@ -496,6 +496,13 @@ select:focus {
 .sc-campi label { display: inline-flex; align-items: center; gap: 8px; }
 .sc-campi input { width: 76px; height: 34px; box-sizing: border-box; font-size: 16px; }
 .sc-campi select { max-width: 100%; height: 34px; }
+.sc-voce summary + .sc-nota { margin: -4px 0 10px; }   /* a cosa serve la voce */
+/* Volatilità nei rialzi: due caselle affiancate, ognuna con il suo «cos'è» */
+.sc-coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.sc-coppia small { display: block; color: var(--muted); font-size: 12px; }
+.sc-coppia input { width: 100%; height: 38px; box-sizing: border-box; margin-top: 6px; font-size: 16px; }
+.sc-stima { margin: 10px 0 0; color: var(--yellow); }
+.sc-stima:empty { display: none; }
 .sc-miei { margin: 0 0 8px; padding: 0; list-style: none; }
 .sc-miei li { display: flex; border-top: 1px solid var(--border); }
 .sc-miei li:first-child { border-top: 0; }

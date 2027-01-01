@@ -113,7 +113,7 @@ sul PC, una pagina sul telefono. Regole:
 - Prezzo e giorni si spostano anche con due barre attorno al grafico: sopra il prezzo, allineata all'asse;
   sotto i giorni, dalla data di analisi alla scadenza più vicina. Grafico e barre stanno in una schermata.
 - «Cosa succede»: P&L Now, ogni opzione, P&L a scadenza, probabilità e greche, adesso e nello scenario.
-- «Di più»: VIX e future VIX, Copertura VIX, «I miei scenari» (combinazioni di variazioni da riprovare con
+- «Di più»: Volatilità nei rialzi, Copertura VIX, «I miei scenari» (combinazioni di variazioni da riprovare con
   un tocco; restano sul dispositivo e non contengono la situazione).
 - Ogni scheda ha la sua prova. Chiudendo Scenario, o aprendo un'altra strategia, le prove si cancellano e
   il grafico torna com'era.
@@ -138,7 +138,8 @@ dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI fe
 4% in un giorno partendo da un mercato calmo sono rarissimi: in uno la vol salì il doppio della stima, il
 5 novembre 2026 (S&P 500 −4.4%) il VIX salì di 11.6 punti contro i 10.9 della regola.
 
-VIX e future VIX a due mesi, facoltativi, sotto «Di più»: con entrambi inseriti i rialzi
+«Volatilità nei rialzi», sotto «Di più»: VIX (l'indice) e future VIX a due mesi (il secondo in scadenza,
+non il front, che segue troppo da vicino l'indice), facoltativi. Con entrambi inseriti i rialzi
 usano una regola che parte dal livello del VIX e dal suo rapporto con il future (`dvAtm30`, parametri
 `rapporto` e `vix`). Tarata su S&P 500 e VIX dal 2007 a settembre 2026, movimenti da 1 a 10 sedute; ottobre-
 dicembre 2026 è rimasto fuori per la prova. Errore tipico nei rialzi oltre l'1%, in punti di VIX:

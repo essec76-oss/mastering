@@ -5,8 +5,8 @@
 // La strategia VIX resta a parte: qui si legge soltanto, nell'ultima scheda salvata.
 // La VI delle sue opzioni resta quella inserita. Il nome scelto si salva con la strategia
 // aperta (stato.coperturaVix); il prezzo del future si può correggere, vale finché l'app è aperta.
-// Sopra ci sono anche VIX e future VIX a due mesi, facoltativi: dicono alla vol automatica se il
-// mercato arriva da uno spavento (dvAtm30). Sono della scheda e non passano alla comparazione dopo.
+// Sopra c'è «Volatilità nei rialzi»: VIX e future VIX a due mesi, facoltativi, dicono alla vol automatica
+// se il mercato arriva da uno spavento (dvAtm30). Sono della scheda e non passano alla comparazione dopo.
 (function () {
   let salvate = null;        // nome → ultima scheda di ogni strategia VIX salvata; null = non ancora lette
   const prezzi = new Map();  // nome → prezzo del future corretto a mano
@@ -110,7 +110,7 @@
     return 'a 2 mesi';
   }
 
-  // VIX e future VIX: valori della scheda, e nei rialzi quanto cambiano la vol ATM stimata
+  // Volatilità nei rialzi: VIX e future VIX della scheda, e quanto cambiano la vol ATM stimata
   function aggiornaRimbalzo(sd) {
     const mostra = window.volAutomaticaAccesa() && (numero('volAtm') > 0 || numero('volAtmBack') > 0);
     el('rimbalzo').hidden = !mostra;
@@ -119,21 +119,22 @@
     ['vixOggi', 'vixFuturo'].forEach(id => { if (document.activeElement !== el(id)) el(id).value = s[id] || ''; });
     el('vixFuturoNome').textContent = 'Future VIX ' + meseFuturoVix(el('dataAnalisi').value);
     const r = rapportoVix(s);
-    el('rimbalzoSunto').textContent = r ? s.vixOggi + ' · ' + s.vixFuturo : '';   // si leggono anche a riga chiusa
-    const rialzo = window.spotScenarioDati(sd, numero('prezzoSpot')) > numero('prezzoSpot');
+    el('rimbalzoSunto').textContent = r ? 'VIX ' + s.vixOggi + ' · future ' + s.vixFuturo : '';   // si leggono anche a riga chiusa
+    const spot = numero('prezzoSpot'), dopo = window.spotScenarioDati(sd, spot), rialzo = dopo > spot;
     let esito = '';
     if (r && rialzo) {
       const lato = numero('volAtm') > 0 ? 'FRONT' : 'BACK';
       const atm = () => (window.conDatiScenario(() => volAtmPerLato({ lato })) * 100).toFixed(1);
       const con = atm(), vix = s.vixOggi;
       s.vixOggi = 0;                       // la stessa stima senza i due valori
-      try { esito = 'Vol ATM ' + con + ' invece di ' + atm(); } finally { s.vixOggi = vix; }
+      try { esito = 'Vol ATM stimata ' + con + ', senza i due valori ' + atm(); } finally { s.vixOggi = vix; }
     }
     el('rimbalzoEsito').textContent = esito;
-    el('rimbalzoNota').textContent = !r ? 'Facoltativi: con questi due valori la vol dei rialzi è stimata meglio.'
-      : (r < 0.95 ? 'VIX sopra il future: dopo uno spavento, nei rialzi la vol scende di più.'
-        : r > 1.05 ? 'VIX sotto il future: mercato calmo, nei rialzi la vol scende poco.'
-          : 'VIX e future quasi alla pari.') + (rialzo ? '' : ' Contano solo se il prezzo sale.');
+    el('rimbalzoNota').textContent = dopo < spot ? 'Il prezzo scende: questi due valori non contano.'
+      : !r ? 'Facoltativi: se mancano, l\'app usa una stima media.'
+        : (r < 0.95 ? 'VIX sopra il future: il mercato arriva da uno spavento, se sale la volatilità scende parecchio.'
+          : r > 1.05 ? 'VIX sotto il future: mercato calmo, se sale la volatilità scende poco.'
+            : 'VIX e future quasi alla pari.') + (rialzo ? '' : ' Contano solo se il prezzo sale.');
   }
 
   // A ogni ricalcolo della pagina Scenario (what-if.js, aggiornaSimulazione)
