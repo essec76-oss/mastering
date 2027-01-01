@@ -102,10 +102,10 @@
     if (mode === 'expiry') {
       if (firstExpiry && opz.scadenza && opz.scadenza > firstExpiry) {
         const Tres = yearsBetween(firstExpiry, opz.scadenza);
-        // Anche nello Scenario vale la VI inserita: la linea a scadenza, e con lei i breakeven, non si sposta
-        // con prezzo, giorni e volatilità della prova. Cambia solo quando i giorni superano una scadenza
-        const prezzo = () => modelPrice(S, opz, Tres, tipo);
-        const teo = scenarioWhatIf ? window.conScenarioWhatIf(null, prezzo) : prezzo();
+        // L'opzione che resta viva vale con la VI della riga. Nello Scenario conta la variazione scritta a
+        // mano (e il breakeven si sposta, come in una comparazione con quella VI), non la stima automatica:
+        // prezzo e giorni, da soli, non spostano il breakeven
+        const teo = modelPrice(S, opz, Tres, tipo, volPerOpzione(opz));
         valoreOpzione = teo === null ? intrinseco : teo;
       } else {
         valoreOpzione = intrinseco;

@@ -114,9 +114,11 @@ sul PC, una pagina sul telefono. Regole:
   sotto i giorni, dalla data di analisi alla scadenza più vicina. Grafico e barre stanno in una schermata.
 - «Cosa succede»: P&L Now, ogni opzione, P&L a scadenza, probabilità e greche, adesso e nello scenario. In fondo
   alla barra dei giorni si è alla chiusura della scadenza, e la probabilità è 0% o 100%.
-- La linea a scadenza e i breakeven non si spostano con la prova: P&L a scadenza si legge su quella linea al nuovo
-  prezzo. Cambiano solo se i giorni superano una scadenza e ne resta un'altra (calendar, diagonali): allora
-  P&L a scadenza, probabilità e breakeven guardano alla successiva, e una nota lo dice.
+- I numeri sono quelli che darebbe una comparazione con lo stesso prezzo, giorno e volatilità. Con una scadenza
+  sola il breakeven non si sposta mai. Con due o più (calendar, diagonali) si sposta in due casi, e una nota lo
+  dice: si scrive a mano un'altra VI, e le opzioni che restano vive dopo la prima scadenza valgono di più o di
+  meno; oppure i giorni superano quella scadenza, e P&L a scadenza, probabilità e breakeven passano alla successiva.
+  La volatilità «Automatica» muove P&L Now e greche, non la linea a scadenza.
 - «Di più»: Volatilità nei rialzi, Copertura VIX, «I miei scenari» (combinazioni di variazioni da riprovare con
   un tocco; restano sul dispositivo e non contengono la situazione).
 - Ogni scheda ha la sua prova. Chiudendo Scenario, o aprendo un'altra strategia, le prove si cancellano e

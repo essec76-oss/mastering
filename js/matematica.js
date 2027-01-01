@@ -504,7 +504,8 @@
   // Priorità: vol letta dalla piattaforma sulla riga (opz.vol).
   // Fallback: Vol ATM del lato (vedi volAtmPerLato).
   // Scenario what-if: + variazione VI strike in punti assoluti (pesa su prezzi, P&L e greche),
-  // oppure vol automatica: la VI che lo strike avrebbe col sottostante a S e T anni alla scadenza
+  // oppure vol automatica: la VI che lo strike avrebbe col sottostante a S e T anni alla scadenza.
+  // Senza S e T la stima automatica non entra: resta la VI della riga più la variazione scritta a mano
   function volPerOpzione(opz, S, T) {
     const vRiga = parseFloat(opz && opz.vol) || 0;
     const v = vRiga > 0 ? vRiga / 100 : volAtmBasePerLato(opz);
@@ -794,9 +795,10 @@
   // MES / ES → Black-76 (opzioni su futures, q non si applica).
   // La vol è quella della riga (volPerOpzione), con fallback sulla Vol ATM del lato.
   // Ritorna null se gli input non bastano (chiamante: fallback intrinseco).
-  function modelPrice(S, opz, T, tipo) {
+  // volData (facoltativa, in frazione) = vol da usare al posto di quella della riga
+  function modelPrice(S, opz, T, tipo, volData) {
     const r = (parseFloat(el('riskFree').value) || 0) / 100;
-    const vol = volPerOpzione(opz, S, T);
+    const vol = volData === undefined ? volPerOpzione(opz, S, T) : volData;
     const K = opz.strike || 0;
     if (!(T > 0) || !(vol > 0) || !(K > 0) || !(S > 0)) return null;
     if (suSpot(opz.strumento)) {

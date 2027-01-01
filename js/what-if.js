@@ -16,8 +16,10 @@
 // I calcoli usano scenarioWhatIf (config.js), letto da anniAllaScadenza,
 // volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js) e da volStoricaGrafico (grafico.js), solo dentro
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
-// La linea a scadenza e i breakeven restano quelli dei dati veri, qualunque sia la prova: cambiano solo se
-// i giorni superano una scadenza e ne resta un'altra (calendar, diagonali).
+// I numeri sono quelli che darebbe una comparazione con lo stesso prezzo, giorno e volatilità. Con una
+// scadenza sola il breakeven non si sposta mai. Con due o più si sposta se si scrive a mano un'altra VI
+// (le opzioni che restano vive valgono di più o di meno) o se i giorni superano la prima scadenza (allora
+// si guarda alla successiva). La stima automatica vale per P&L Now e greche, non per la linea a scadenza.
 // Ogni scheda (Matrice, comparazioni) ha la sua prova: cambiando scheda con Scenario aperto non la
 // segue, e la scheda precedente si confronta sempre con i dati reali.
 (function () {
@@ -290,14 +292,13 @@
   }
 
   // ---- LA PAGINA: COSA SUCCEDE ----
-  // Dati della strategia com'è adesso o, dentro conDatiScenario, come sarebbe: gli stessi del riepilogo.
-  // adesso = la foto di partenza: finché la prima scadenza è la stessa, i breakeven sono i suoi
-  function foto(tutto, adesso) {
+  // Dati della strategia com'è adesso o, dentro conDatiScenario, come sarebbe: gli stessi del riepilogo
+  function foto(tutto) {
     const s = schedaAttiva(), S = numero('prezzoSpot'), rc = calcolaTutteLeColonne(s);
     const f = { S, now: S > 0 ? pnlCombinatoAt(s, S, 'now', rc) : NaN, scadenza: firstExpiryOpzioni(s) };
     if (!tutto || !(S > 0)) return f;
     const { minS, maxS } = scanRangeForBE(S);
-    f.bes = adesso && adesso.scadenza === f.scadenza ? adesso.bes : findBreakevensRobust(s, S, minS, maxS, rc);
+    f.bes = findBreakevensRobust(s, S, minS, maxS, rc);
     const pop = calcolaPOP(s, S, f.bes, rc, minS, maxS);
     f.pop = pop ? pop.total : NaN;
     f.scad = pnlCombinatoAt(s, S, 'expiry', rc);
@@ -345,7 +346,7 @@
     const corpo = el('scDatiCorpo');
     const pronti = !!(dopo && dopo.greche);
     el('scDati').hidden = !pronti;
-    corpo.textContent = '';
+    corpo.textContent = el('scNotaBe').textContent = '';
     if (!pronti) return;
     const riga = (nome, testo, colore) => {
       const tr = corpo.insertRow();
@@ -354,8 +355,12 @@
     };
     riga('P&L a scadenza', f => conSegno(f.scad, 2), f => segno(f.scad));
     riga('Prob. di profitto', f => isFinite(f.pop) ? (f.pop * 100).toFixed(1) + '%' : '—', f => isFinite(f.pop) ? (f.pop >= 0.5 ? 'green' : 'red') : '');
-    // I breakeven non si spostano con la prova, salvo oltre una scadenza (vedi foto)
-    const be = f => f.bes.map(formatPrezzo).join(' · ') || '—', fermo = be(prima) === be(dopo);
+    const be = f => f.bes.map(formatPrezzo).join(' · ') || '—';
+    const fermo = prima.bes.length === dopo.bes.length && prima.bes.every((b, i) => Math.abs(b - dopo.bes[i]) < 0.005);
+    // Spostato senza superare scadenze: è la VI scritta a mano delle opzioni che restano vive dopo la prima
+    el('scNotaBe').textContent = fermo || !dopo.scadenza || dopo.scadenza !== prima.scadenza ? ''
+      : 'Il breakeven si sposta perché dopo il ' + dataBreve(parseDataLocal(dopo.scadenza))
+        + ' restano opzioni aperte, e il loro valore dipende dalla volatilità.';
     if (prima.bes.length || dopo.bes.length) {
       riga('Breakeven', f => f === dopo && fermo ? 'uguale' : be(f), () => fermo ? 'sc-prima' : '').className = 'a-capo';
     }
@@ -389,7 +394,7 @@
     const sd = window.scenarioDatiAttivo(), tutto = !trascina;
     el('scPartenza').textContent = schedaAttiva().nome;
     campi(sd);
-    const prima = foto(tutto), dopo = sd ? window.conDatiScenario(() => foto(tutto, prima)) : null;
+    const prima = foto(tutto), dopo = sd ? window.conDatiScenario(() => foto(tutto)) : null;
     const diff = dopo ? dopo.now - prima.now : 0;
     const euro = v => isFinite(v) ? conSegno(v, 2) : '—';
     el('scPnlPrima').textContent = dopo ? euro(prima.now) + ' →' : '';
