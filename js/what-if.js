@@ -84,10 +84,9 @@
     const nuovo = window.spotScenarioDati(sd, base);
     const spotPrima = spotSenzaScenario;
     spotSenzaScenario = base > 0 ? base : null;
-    // Spot dello scenario solo per il calcolo: la casella a video non cambia
-    const ripristina = (inp && nuovo > 0 && nuovo !== base)
-      ? valoreTemporaneo(inp, String(Math.round(nuovo * 100) / 100))
-      : null;
+    // Spot dello scenario solo per il calcolo: la casella a video non cambia. Senza arrotondare: su
+    // rame e gas un centesimo vale decine di dollari
+    const ripristina = (inp && nuovo > 0 && nuovo !== base) ? valoreTemporaneo(inp, String(nuovo)) : null;
     try {
       return window.conScenarioWhatIf(sd, fn);
     } finally {

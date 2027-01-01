@@ -68,8 +68,7 @@
       if (o.attivo === false || o.stato === 'CHIUSA') return;
       if (mondoOpzione(o) !== mondo) return;
       if (!o.scadenza) return;
-      const T = anniAllaScadenza(o.scadenza); // in ore: corretto anche a 0 DTE
-      if (T == null || T <= 0) return;
+      if (!nonScaduta(anniAllaScadenza(o.scadenza))) return; // in ore: corretto anche a 0 DTE
       if (minScad === null || o.scadenza < minScad) minScad = o.scadenza;
     });
     return minScad;
@@ -299,6 +298,7 @@
     if (!(volPct > 0) || !(partenza > 0) || !(K > 0)) return NaN;
     let T = nearestOptionYears(scheda);
     if (T === null && haFuturiNelMondo(rc)) T = 30 / 365.25;
+    if (T === 0) return partenza > K ? 100 : 0; // ultimo giorno dello scenario: il prezzo è quello
     if (!(T > 0)) return NaN;
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
     const mu = suSpot(mondoAttivo()) ? rFree : 0;
@@ -840,10 +840,14 @@ let rotellaZoomAttiva = false;
     if (!(hi > lo)) return [];
     let bes = [];
     const pnl = S => pnlCombinatoAt(scheda, S, 'expiry', rc);
-    // Vol automatica dello scenario: a prezzi lontanissimi la stima non vale, e l'intervallo non si
-    // allarga a cercare breakeven laggiù (es. 2,911 con lo spot a 7,246)
-    const giri = (scenarioWhatIf && scenarioWhatIf.auto) ? 1 : 6;
-    for (let iter = 0; iter < giri; iter++) {
+    // Vol automatica dello scenario: a prezzi lontanissimi la stima non vale e darebbe breakeven finti
+    // (es. 2,911 con lo spot a 7,246). Quanto allargare l'intervallo lo dicono i breakeven dei dati veri
+    const stimata = !!(scenarioWhatIf && scenarioWhatIf.auto);
+    if (stimata) {
+      window.conScenarioWhatIf(null, () => findBreakevensRobust(scheda, spot, minS, maxS, rc))
+        .forEach(b => { lo = Math.min(lo, b * 0.9); hi = Math.max(hi, b * 1.1); });
+    }
+    for (let iter = 0; iter < (stimata ? 1 : 6); iter++) {
       const pts = buildPayoffPointsDense(scheda, lo, hi, rc);
       bes = findBreakevens(pts, pnl);
       const p0 = pts[0], p1 = pts[1], pN = pts[pts.length - 1], pN1 = pts[pts.length - 2];
@@ -1596,7 +1600,8 @@ let rotellaZoomAttiva = false;
         // Versioni what-if della greca: stessa scala della greca base
         // (uno scenario può avere solo la POP o solo le greche: si usa solo se ha questa curva)
         const valsSc = scenari.filter(sc => sc.greche && sc.greche.length && (gr.key in sc.greche[0]))
-          .map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }));
+          .map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }))
+          .filter(o => o.v.some(v => isFinite(v))); // POP oltre l'ultima scadenza: niente curva
         const tutti = vals.concat(...valsSc.map(o => o.v)).filter(v => isFinite(v));
         const isPop = gr.key === 'pop';
         // POP senza vol storica (o senza scadenza): avviso al posto della curva

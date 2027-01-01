@@ -27,6 +27,12 @@
     return normCDF(d);
   }
 
+  // Un'opzione conta come «prima scadenza» finché non è scaduta. Ultimo giorno dello scenario (barra dei
+  // giorni in fondo): il tempo è finito ma la scadenza è ancora quella, vista alla sua chiusura.
+  function nonScaduta(T) {
+    return T !== null && (T > 0 || (T === 0 && !!scenarioWhatIf && scenarioWhatIf.giorni > 0));
+  }
+
   // Giorni / anni alla scadenza opzione più vicina tra quelle attive e aperte
   // (della scheda indicata; default = scheda attiva). È la "prima scadenza"
   // usata come orizzonte da POP e bande sigma: coerente col metodo calendar.
@@ -40,7 +46,7 @@
       if (mondoOpzione(o) !== mondo) return; // solo opzioni del mondo attivo
       if (!o.scadenza) return;
       const T = anniAllaScadenza(o.scadenza); // in ore: corretto anche a 0 DTE
-      if (T == null || T <= 0) return;
+      if (!nonScaduta(T)) return;
       if (minT === null || T < minT) minT = T;
     });
     return minT;
@@ -83,7 +89,13 @@
       if (!hasFut) return null;
       T = 30 / 365.25;
     }
-    if (!(spot > 0) || !(vol > 0) || !(T > 0)) return null;
+    if (!(spot > 0) || !(vol > 0)) return null;
+    // Ultimo giorno dello scenario: alla chiusura non c'è più incertezza, o si è in profitto o no
+    if (T === 0) {
+      const pnl = pnlFn ? pnlFn(spot) : pnlCombinatoAt(scheda, spot, 'expiry', rc);
+      return { total: pnl > 0 ? 1 : 0, zones: [], spot, nBe: 0 };
+    }
+    if (!(T > 0)) return null;
     // Drift: risk-free per le azioni (S è spot), zero per i futures (S è già il forward)
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
     const mu = suSpot(mondoAttivo()) ? rFree : 0;
