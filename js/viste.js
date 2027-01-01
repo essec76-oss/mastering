@@ -43,12 +43,19 @@
     window.scrollTo(0, 0);
   };
 
-  pulsanti.forEach(b => b.addEventListener('click', () => mostraVista(b.dataset.vai)));
+  pulsanti.forEach(b => b.addEventListener('click', () => {
+    // «Grafico» toccato dentro Scenario: si torna al grafico
+    if (b.dataset.vai === 'grafico' && nellaVista('grafico') && window.scenarioAperto()) window.chiudiScenario();
+    else mostraVista(b.dataset.vai);
+  }));
 
-  // Scenario: il menu si apre sotto il grafico, la pagina scorre quel tanto che serve per vederli insieme
-  el('btnWhatIf').addEventListener('click', () => {
-    if (telefono.matches && !el('whatIfMenu').hidden) el('whatIfMenu').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  });
+  // Scenario sul telefono è una pagina: si apre dall'alto e, chiusa, si torna dove si era
+  let rientro = 0;
+  window.vistaScenario = function (aperto, y) {
+    if (!telefono.matches) return;
+    if (aperto) rientro = y;
+    window.scrollTo(0, aperto ? 0 : rientro);
+  };
 
   // ============================================================
   // VISTA STRATEGIE: elenco delle strategie salvate, si aprono con un tocco

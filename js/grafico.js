@@ -474,6 +474,15 @@ let rotellaZoomAttiva = false;
     return (sd && (sd.pct || sd.pt) && spot > 0) ? window.spotScenarioDati(sd, spot) : null;
   }
 
+  // Prezzo dello scenario fuori dal grafico: la vista si allarga quanto basta per vederlo
+  function inquadraScenario() {
+    const S = prezzoScenario();
+    if (!S || chartView.xMin == null) return;
+    const aria = (chartView.xMax - chartView.xMin) * 0.08;
+    if (S < chartView.xMin) chartView.xMin = Math.max(prezzoMinimoAsse(), S - aria);
+    if (S > chartView.xMax) chartView.xMax = S + aria;
+  }
+
   function defaultChartRange(spot) {
     const rangePct = 0.12;
     let minS = spot * (1 - rangePct);
@@ -614,13 +623,9 @@ let rotellaZoomAttiva = false;
     
     chartView.breakevens = bes;
     const popAttiva = calcolaPOP(scheda, spot, bes, rc, scan.minS, scan.maxS);
-    // Con uno scenario acceso le etichette BE e POP mostrano i dati dello scenario
-    // (le aggiorna calcolaTutto): qui solo senza scenario
-    if (!(window.scenarioDatiAttivo && window.scenarioDatiAttivo())) {
-      updateBreakevenLabels(bes, spot);
-      updatePOPLabel(popAttiva);
-      updateToccoLabel(calcolaTocco(scheda, spot, bes, rc));
-    }
+    updateBreakevenLabels(bes, spot);
+    updatePOPLabel(popAttiva);
+    updateToccoLabel(calcolaTocco(scheda, spot, bes, rc));
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
     const centered = centeredChartRange(spot, bes, strikeDaInquadrare());
     chartView.userMoved = false;
@@ -1234,31 +1239,18 @@ let rotellaZoomAttiva = false;
 
     const scan = scanRangeForBE(spot);
     const scanMin = scan.minS, scanMax = scan.maxS;
-    // Breakeven e POP reali: servono al grafico e alla comparazione tra schede
+    // Breakeven e POP: servono al riepilogo, al grafico e alla comparazione tra schede
     chartView.breakevens = findBreakevensRobust(scheda, spot, scanMin, scanMax, rc);
     const popAttiva = calcolaPOP(scheda, spot, chartView.breakevens, rc, scanMin, scanMax);
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
 
-    // Dati del riepilogo (delta, BE, POP, comparazione, riquadri): con uno scenario
-    // acceso seguono le sue variazioni (spot spostato, tempo, volatilità)
-    const conDati = (typeof window.conDatiScenario === 'function') ? window.conDatiScenario : (fn => fn());
-    conDati(() => {
-      const inScenario = !!(window.scenarioDatiAttivo && window.scenarioDatiAttivo());
-      const spotD = parseFloat(el('prezzoSpot').value) || spot;
-      const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
-      let besD = chartView.breakevens, popD = popAttiva;
-      if (inScenario) {
-        const scanD = scanRangeForBE(spotD);
-        besD = findBreakevensRobust(scheda, spotD, scanD.minS, scanD.maxS, rcD);
-        popD = calcolaPOP(scheda, spotD, besD, rcD, scanD.minS, scanD.maxS);
-      }
-      updateBreakevenLabels(besD, spotD);
-      updatePOPLabel(popD);
-      updateToccoLabel(calcolaTocco(scheda, spotD, besD, rcD));
-      // Riepilogo comparazione: va chiamato dopo updatePOPLabel
-      aggiornaHeaderComparazione(spotD);
-      aggiornaRiquadriRiepilogo(scheda, rcD, spotD, besD);
-    });
+    // Dati del riepilogo (delta, BE, POP, comparazione, riquadri)
+    updateBreakevenLabels(chartView.breakevens, spot);
+    updatePOPLabel(popAttiva);
+    updateToccoLabel(calcolaTocco(scheda, spot, chartView.breakevens, rc));
+    // Riepilogo comparazione: va chiamato dopo updatePOPLabel
+    aggiornaHeaderComparazione(spot);
+    aggiornaRiquadriRiepilogo(scheda, rc, spot, chartView.breakevens);
 
     const sig = structureSignature();
     const structureChanged = sig !== chartView._sig;
@@ -1271,13 +1263,7 @@ let rotellaZoomAttiva = false;
       chartView.baseMin = centered.minS;
       chartView.baseMax = centered.maxS;
     }
-    // Prezzo dello scenario fuori dal grafico: la vista si allarga quanto basta per vederlo
-    const sSc = prezzoScenario();
-    if (sSc) {
-      const aria = (chartView.xMax - chartView.xMin) * 0.08;
-      if (sSc < chartView.xMin) chartView.xMin = Math.max(prezzoMinimoAsse(spot), sSc - aria);
-      if (sSc > chartView.xMax) chartView.xMax = sSc + aria;
-    }
+    inquadraScenario();
 
     const showExpiryC = el('showExpiryCorrente')   ? el('showExpiryCorrente').checked   : true;
     const showNowC    = el('showNowCorrente')      ? el('showNowCorrente').checked      : true;
@@ -1394,50 +1380,32 @@ let rotellaZoomAttiva = false;
       ? pts.map(p => valoriAt(p.S, conGreche, conPop, spot)) : null;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
-    // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
-    // vol e tempo spostati (what-if.js); POP dello scenario per le etichette.
+    // Scenario aperto con una variazione (solo scheda corrente): P&L Now e greche ricalcolati
+    // con vol e tempo spostati (what-if.js); i suoi numeri stanno nella pagina Scenario.
     // La P&L Now dello scenario segue il pulsante «Now (teorico)»: spento il Now
     // originale, sparisce anche quella (le greche seguono i propri pulsanti).
     const pnlScenari = !!vis.corrente.now;
-    const scenari = (typeof window.whatIfAttivi === 'function' && corrente.scheda && corrente.rc)
-      ? window.whatIfAttivi().map(sc => window.conScenarioWhatIf(sc, () => {
+    const TRATTO_SCENARIO = '7,4';
+    const scenari = (window.scenarioDatiAttivo && corrente.scheda && corrente.rc)
+      ? [window.scenarioDatiAttivo()].filter(Boolean).map(sc => window.conScenarioWhatIf(sc, () => {
           // Curve proprie solo se cambiano davvero: VI (strike) o tempo. VI ATM e prezzo
           // non spostano la P&L Now: cambiano il POP (e il prezzo ha il suo segno sul grafico).
           // Con la vol automatica cambia sempre: ogni prezzo della curva ha la sua VI.
           const curva = !!(sc.dvStrike || sc.giorni > 0 || sc.auto);
-          let sPrezzo = null;
-          if (sc.dPrezzo) {
-            // Nuovo prezzo: spot × (1 + %) + punti (anche con più scenari sommati)
-            const s2 = window.spotScenarioDati ? window.spotScenarioDati(sc, spot) : spot;
-            if (s2 > 0) sPrezzo = s2;
-          }
+          const sPrezzo = (sc.pct || sc.pt) ? window.spotScenarioDati(sc, spot) : null;
           // Curva POP dello scenario (vol storica: le VI non la toccano): cambia con lo
           // scostamento temporale, con il movimento di prezzo (la S parte dal nuovo prezzo)
-          // e con la variazione della vol storica (voce «Volatilità storica»)
+          // e con la variazione della vol storica (voce «Storica»)
           const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo || sc.dvStorica);
-          // POP dello scenario: con tempo o VI cambiano anche i breakeven (es. calendar),
-          // ricalcolati come nel riepilogo
-          let besSc = breakevens;
-          if (curva) {
-            const scanSc = scanRangeForBE(sPrezzo || spot);
-            besSc = findBreakevensRobust(corrente.scheda, sPrezzo || spot, scanSc.minS, scanSc.maxS, corrente.rc);
-          }
-          const popSc = calcolaPOP(corrente.scheda, sPrezzo || spot, besSc, corrente.rc);
           return {
-            nome: sc.nome, dash: sc.dash, sPrezzo,
+            dash: TRATTO_SCENARIO, sPrezzo,
             pnl: (curva && pnlScenari) ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,
             pnlPrezzo: (sPrezzo && pnlScenari) ? pnlCombinatoAt(corrente.scheda, sPrezzo, 'now', corrente.rc) : null,
             greche: ((curva && conGreche) || curvaPop)
-              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null,
-            pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
+              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null
           };
         }))
       : [];
-    // POP attuale, per confronto con quello degli scenari (legenda)
-    const popAttuale = scenari.length ? (() => {
-      const p0 = calcolaPOP(corrente.scheda, spot, breakevens, corrente.rc);
-      return (p0 && isFinite(p0.total)) ? p0.total : null;
-    })() : null;
     if (pnlScenari) scenari.forEach(sc => { if (sc.pnl) ys = ys.concat(sc.pnl.filter(v => isFinite(v))); });
 
     const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
@@ -1692,17 +1660,15 @@ let rotellaZoomAttiva = false;
       }
     }
 
-    // Scenari con movimento di prezzo: linea sul nuovo prezzo (tratteggio dello scenario,
-    // colore del P&L Now) e punto sulla P&L Now dello scenario con prezzo e valore.
-    // Seguono il pulsante «Now (teorico)» come le curve degli scenari.
+    // Scenario con movimento di prezzo: linea sul nuovo prezzo (tratteggiata, colore del
+    // P&L Now) e punto sulla P&L Now dello scenario con il valore (il prezzo si legge nei comandi).
+    // Segue il pulsante «Now (teorico)» come la curva dello scenario.
     if (pnlScenari) scenari.forEach(sc => {
       if (!sc.sPrezzo || !isFinite(sc.pnlPrezzo) || sc.sPrezzo < xMin || sc.sPrezzo > xMax) return;
       const px = xPix(sc.sPrezzo), py = Math.max(padT, Math.min(H - padB, yPix(sc.pnlPrezzo)));
       svgContent += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="${corrente.colore}" stroke-width="1.2" stroke-dasharray="${sc.dash}" opacity="0.8"/>`;
       svgContent += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#0d1117" stroke="${corrente.colore}" stroke-width="2"/>`;
-      const segno = sc.pnlPrezzo >= 0 ? '+' : '';
-      // Su schermi stretti solo il P&L: prezzo e tempo si leggono nella barra sopra il grafico
-      const testo = `${stretto ? '' : sc.nome + ' · ' + formatPrezzo(sc.sPrezzo) + ' · '}P&amp;L ${segno}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const testo = `P&amp;L ${sc.pnlPrezzo >= 0 ? '+' : ''}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       // La scritta va dove non passano le curve: sopra o sotto il punto, prima dal lato con più spazio
       const larg = testo.replace('&amp;', '&').length * 6;
       const curve = [corrente.pts.map((p, i) => [p.S, sc.pnl ? sc.pnl[i] : p.pnlNow])];
@@ -1755,17 +1721,6 @@ let rotellaZoomAttiva = false;
       payoffVisibile
     };
     if (window.allineaCursorePrezzo) window.allineaCursorePrezzo(chartGeom);
-
-    // Legenda degli scenari accesi: tratteggio dello scenario (colori: quelli del P&L Now
-    // e delle greche) e POP dello scenario, che non dipende dal cursore (accanto il POP attuale).
-    // Nomi generati dall'app: solo numeri.
-    const legWI = el('legendWhatIf');
-    if (legWI) {
-      const pct = p => (p !== null && isFinite(p)) ? (p * 100).toFixed(1) + '%' : '—';
-      legWI.innerHTML = scenari.map(sc =>
-        `<span><svg width="34" height="6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="${sc.dash}" stroke-linecap="round"/></svg> Scenario ${sc.nome} · POP ${pct(sc.pop)}</span>`
-      ).join('') + (scenari.length ? `<span>POP attuale ${pct(popAttuale)}</span>` : '');
-    }
 
     bindChartHover();
   }

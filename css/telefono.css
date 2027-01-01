@@ -104,8 +104,19 @@ body:not([data-vista="posizioni"]) .options-card { border: 0; background: none; 
 .chart-panel #btnModalitaZoom { display: none; } /* la rotella sul telefono non c'è */
 .chart-panel #payoffChart { height: clamp(320px, 56vh, 560px) !important; height: clamp(320px, 56svh, 560px) !important; }
 
-/* Menu Scenario: basso quanto basta perché, aperto, si veda ancora la curva che cambia */
-.whatif-menu { max-height: max(230px, 32vh); overscroll-behavior: contain; }
+/* ---------- Scenario: una pagina, si apre dal pulsante sotto il grafico ---------- */
+/* Del grafico resta solo la curva; testata sempre in vista, con «Azzera» e la × per tornare indietro */
+body.scenario-aperto[data-vista="grafico"] :is(h1, .schede-bar, .price-bar),
+body.scenario-aperto .chart-panel > :not(.scenario-area) { display: none !important; }
+body.scenario-aperto[data-vista="grafico"] .top-bar { margin: 0; }
+body.scenario-aperto .chart-panel { overflow: clip; padding-top: 0; }
+.sc-testa { position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 6px 2px 6px 10px; background: var(--panel); }
+.sc-testa h3 { font-size: 18px; }
+.sc-link { min-height: 44px; padding: 0 8px; font-size: 14px; }
+.sc-chiudi { width: 44px; height: 44px; font-size: 28px; }
+.sc-pannello { font-size: 14px; }
+/* Comandi, P&L e curva insieme nello schermo, senza scorrere */
+body.scenario-aperto .chart-panel #payoffChart { height: clamp(230px, 40vh, 460px) !important; height: clamp(230px, 40svh, 460px) !important; }
 
 /* ---------- Telefono girato: il grafico prende tutto lo schermo ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -115,9 +126,12 @@ body:not([data-vista="posizioni"]) .options-card { border: 0; background: none; 
   body[data-vista="grafico"] :is(.schede-bar, .price-bar, h1) { display: none !important; }
   body[data-vista="grafico"] .top-bar { margin: 0; }
   .chart-panel { padding: 4px 8px; }
-  .chart-panel #payoffChart { --altezza-adattiva: 1; aspect-ratio: auto; height: calc(100svh - var(--barra) - 86px) !important; }
-  /* Barra «Prezzo … in … giorni» su una riga sola: prezzo e data simulati si leggono già sul grafico */
-  .sim-comandi { column-gap: 12px; }
-  .sim-barra .wi-step input { width: 54px; }
-  .sim-barra .sim-esito { display: none; }
+  .chart-panel #payoffChart { --altezza-adattiva: 1; aspect-ratio: auto; height: calc(100svh - var(--barra) - 72px) !important; }
+  /* Scenario: il grafico a sinistra resta fermo, comandi e risultati scorrono a destra */
+  body.scenario-aperto .scenario-area { display: grid; grid-template: "grafico testa" auto "grafico comandi" auto "grafico esiti" 1fr / minmax(0, 1fr) 344px; column-gap: 14px; }
+  body.scenario-aperto .sc-grafico { grid-area: grafico; align-self: start; position: sticky; top: 4px; }
+  .sc-comandi { grid-area: comandi; }
+  .sc-esiti { grid-area: esiti; }
+  .sc-testa { grid-area: testa; margin: 0; padding: 0; }
+  body.scenario-aperto .chart-panel #payoffChart { height: calc(100svh - var(--barra) - 52px) !important; }
 }

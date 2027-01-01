@@ -109,7 +109,7 @@ function renderScheda() {
   
   // Riallinea il toggle Front/Back della scheda attiva
   if (typeof syncFrontBackUI === 'function') syncFrontBackUI();
-  // Scenario: ogni scheda ha il suo (pulsante e menu seguono la scheda attiva)
+  // Scenario aperto: ogni scheda ha la sua prova
   if (typeof window.aggiornaScenarioScheda === 'function') window.aggiornaScenarioScheda();
 }
 

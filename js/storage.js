@@ -90,8 +90,8 @@ function aggiornaHeaderBack(scheda) {
 
 // Applica un oggetto dati (corrente, salvato o importato) ai controlli della pagina
 function applicaDati(dati) {
-    // Una strategia aperta parte sempre senza scenario attivo
-    if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
+    // Aprendo una strategia la prova in corso in Scenario si chiude
+    if (typeof window.chiudiScenario === 'function') window.chiudiScenario();
     if (typeof dati.prezzoSpot === 'number') el('prezzoSpot').value = dati.prezzoSpot;
     if (typeof dati.riskFree === 'number') el('riskFree').value = dati.riskFree;
     if (typeof dati.volAtm === 'number') el('volAtm').value = dati.volAtm || '';
@@ -914,9 +914,9 @@ function reset(senzaConferma) {
     chartView.userMoved = false;
     chartView._sig = null;
   }
-  // Nuova operazione da zero: nessuno scenario acceso e comandi del grafico
+  // Nuova operazione da zero: Scenario chiuso e comandi del grafico
   // come all'apertura dell'app (greche, breakeven, strike, Dev. std spenti; curve P&L accese)
-  if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
+  if (typeof window.chiudiScenario === 'function') window.chiudiScenario();
   ['showExpiryCorrente', 'showNowCorrente', 'showExpiryPrecedente', 'showNowPrecedente',
    'showBE', 'showStrike', 'showSigmaUI', 'showGrecaDelta', 'showGrecaGamma', 'showGrecaVega',
    'showGrecaTheta', 'showGrecaVanna', 'showGrecaCharm', 'showGrecaPop', 'showGrecheDollari'].forEach(id => {

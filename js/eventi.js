@@ -63,8 +63,7 @@ if (el('divYield')) el('divYield').addEventListener('input', () => {
 // Vol storica: la usa solo la curva POP del grafico
 if (el('volStorica')) el('volStorica').addEventListener('input', () => {
   redrawChartFromView();
-  // Scenario «Volatilità storica»: il valore giallo sotto la casella segue la digitazione
-  if (typeof aggiornaIndicatoriScenario === 'function') aggiornaIndicatoriScenario();
+  if (window.aggiornaSimulazione) window.aggiornaSimulazione(); // Scenario, volatilità a mano: la «Storica» segue
 });
 if (el('cash')) el('cash').addEventListener('input', () => {
   stato.cash = parseFloat(el('cash').value) || 0;
@@ -176,7 +175,7 @@ if (el('nSD'))        el('nSD').addEventListener('change', () => redrawChartFrom
 if (el('showGrecheDollari')) el('showGrecheDollari').addEventListener('change', e => {
   const pulsante = e.target.closest('.toggle-pill');
   const prima = pulsante.getBoundingClientRect().top;
-  calcolaTutto(); // riscrive tabella opzioni e grafico (anche con uno scenario acceso)
+  calcolaTutto(); // riscrive tabella opzioni, grafico e pagina Scenario
   window.scrollBy(0, pulsante.getBoundingClientRect().top - prima);
 });
 // Spiegazione delle greche: se il pulsante è vicino al bordo destro

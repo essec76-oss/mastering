@@ -1,7 +1,7 @@
 // copertura.js — COPERTURA VIX dello Scenario (solo S&P 500: NES, MES, ES, SPX).
-// Con uno scenario di prezzo o di tempo, sotto la tabella delle opzioni si affianca alla
-// strategia aperta una strategia VIX salvata: dal movimento dell'S&P 500 si stima il future
-// del VIX (matematica.js, futureVixDopo) e si vede quanto guadagnano o perdono insieme.
+// Nella pagina Scenario, sotto «Di più», si affianca alla strategia aperta una strategia
+// VIX salvata: dal movimento dell'S&P 500 si stima il future del VIX (matematica.js,
+// futureVixDopo) e si vede quanto guadagnano o perdono insieme.
 // La strategia VIX resta a parte: qui si legge soltanto, nell'ultima scheda salvata.
 // La VI delle sue opzioni resta quella inserita. Il nome scelto si salva con la strategia
 // aperta (stato.coperturaVix); il prezzo del future si può correggere, vale finché l'app è aperta.
@@ -111,14 +111,15 @@
   }
 
   // VIX e future VIX: valori della scheda, e nei rialzi quanto cambiano la vol ATM stimata
-  function aggiornaRimbalzo(sd, visibile) {
-    const mostra = visibile && el('simVolAuto').checked && (numero('volAtm') > 0 || numero('volAtmBack') > 0);
+  function aggiornaRimbalzo(sd) {
+    const mostra = window.volAutomaticaAccesa() && (numero('volAtm') > 0 || numero('volAtmBack') > 0);
     el('rimbalzo').hidden = !mostra;
     if (!mostra) return;
     const s = schedaAttiva();
     ['vixOggi', 'vixFuturo'].forEach(id => { if (document.activeElement !== el(id)) el(id).value = s[id] || ''; });
     el('vixFuturoNome').textContent = 'Future VIX ' + meseFuturoVix(el('dataAnalisi').value);
     const r = rapportoVix(s);
+    el('rimbalzoSunto').textContent = r ? s.vixOggi + ' · ' + s.vixFuturo : '';   // si leggono anche a riga chiusa
     const rialzo = window.spotScenarioDati(sd, numero('prezzoSpot')) > numero('prezzoSpot');
     let esito = '';
     if (r && rialzo) {
@@ -135,13 +136,15 @@
           : 'VIX e future quasi alla pari.') + (rialzo ? '' : ' Contano solo se il prezzo sale.');
   }
 
-  // A ogni ricalcolo (what-if.js, aggiornaSimulazione)
+  // A ogni ricalcolo della pagina Scenario (what-if.js, aggiornaSimulazione)
   function aggiorna() {
+    if (!window.scenarioAperto()) return;
     const sd = window.scenarioDatiAttivo(), spot = numero('prezzoSpot');
-    const visibile = !!(stato.modalita && volAutomaticaPossibile() && sd && (sd.pct || sd.pt || sd.giorni) && spot > 0);
-    aggiornaRimbalzo(sd, visibile);
-    el('copertura').hidden = !visibile;
-    if (!visibile) return;
+    aggiornaRimbalzo(sd);
+    el('copertura').hidden = !(volAutomaticaPossibile() && spot > 0);
+    el('copSunto').textContent = '';
+    el('copSunto').className = 'sc-sunto';
+    if (el('copertura').hidden) return;
     const accesso = serveAccesso();
     el('copAccedi').hidden = !accesso;
     el('copStrategia').hidden = accesso;
@@ -154,7 +157,9 @@
     if (!v) return;
     if (document.activeElement !== el('copPrezzo')) el('copPrezzo').value = F0 || '';
     el('copPrezzoEsito').textContent = '';
+    el('copSunto').textContent = nome;
     if (!(F0 > 0)) { el('copNota').textContent = 'Scrivi il prezzo del future VIX per calcolarla.'; return; }
+    if (!(sd && (sd.pct || sd.pt || sd.giorni))) { el('copNota').textContent = 'Sposta il prezzo o i giorni per vedere quanto copre.'; return; }
 
     const pct = (window.spotScenarioDati(sd, spot) / spot - 1) * 100;
     const c = calcola(v, F0, pct, sd.giorni || 0);
@@ -190,6 +195,9 @@
       dollari(tr, usd);
     });
     el('copTabella').hidden = false;
+    // Il risultato insieme si legge anche a riga chiusa
+    el('copSunto').textContent = 'insieme ' + window.testoVariazione(questa + vix);
+    el('copSunto').classList.add(questa + vix >= 0 ? 'green' : 'red');
   }
 
   el('copStrategia').addEventListener('change', e => {

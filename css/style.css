@@ -402,93 +402,60 @@ select:focus {
   .target-box .tg-n[aria-hidden] { position: absolute; top: 9px; right: 14px; }
   .tg-pannello .tp-scala > span { display: inline-block; } /* i passaggi del PmG vanno a capo interi */
 }
-/* What-if: pulsante, menu a tendina e finestra di modifica */
-.whatif-wrap { position: relative; }
-.whatif-btn { display: inline-flex; }
-.whatif-btn .btn.attivo { border-color: var(--accent); color: var(--text); }
-.whatif-btn .whatif-x { margin-left: 4px; padding-inline: 10px; }
-.whatif-btn .whatif-x[hidden] { display: none; }
-/* Scenario con una variazione in corso: pulsante giallo acceso + etichetta accanto */
-.whatif-btn { align-items: center; }
-.whatif-btn .btn.variazione,
-.whatif-btn .btn.variazione:hover {
-  background: var(--yellow);
-  border-color: var(--yellow);
-  color: #111;
-  box-shadow: 0 0 10px rgba(241, 196, 15, 0.55);
-}
-.whatif-btn .whatif-x.variazione,
-.whatif-btn .whatif-x.variazione:hover { background: var(--yellow-soft); color: var(--yellow); box-shadow: none; }
-.whatif-stato {
-  margin-left: 8px;
-  padding: 5px 10px;
-  border: 1px solid var(--yellow);
-  border-radius: 8px;
-  background: var(--yellow-soft);
-  color: var(--yellow);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.whatif-stato[hidden] { display: none; }
-.whatif-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; color: var(--text); font-size: 13px; max-height: 70vh; overflow-y: auto; width: 420px; max-width: 94vw;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.5); padding: 6px 0; }
-.wi-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 8px; font-size: 13px; }
-.wi-link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 4px; }
-.wi-sezione { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 8px 12px 4px; border-top: 1px solid var(--border); }
-.wi-voce { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 2px 8px 2px 12px; }
-.wi-voce label { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-height: 32px; }
-.wi-voce input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
-.wi-tratto { flex: none; color: var(--text); }
-.wi-voce button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 6px; border-radius: 6px; }
-.wi-voce button:hover { color: var(--text); background: rgba(255,255,255,.06); }
-/* Regolatore − valore + delle voci fisse (dopo .wi-voce button, che altrimenti lo sovrascrive) */
+/* ============================================================
+   SCENARIO — la prova veloce (js/what-if.js). Chiuso: solo il grafico. Aperto: comandi e
+   risultati in un pannello accanto al grafico; sul telefono è una pagina (css/telefono.css).
+   Giallo = valore della prova, grigio = valore di adesso.
+   ============================================================ */
+#btnWhatIf.attivo { border-color: var(--yellow); color: var(--yellow); background: var(--yellow-soft); }
+.sc-pannello { font-size: 13px; }
+.sc-pannello [hidden], .sc-pannello[hidden] { display: none !important; }
+.sc-testa { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.sc-testa h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.sc-partenza { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-link { background: none; border: 0; padding: 8px 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.sc-chiudi { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
+.sc-chiudi:hover { color: var(--text); background: var(--panel-2); }
+.sc-pannello h4 { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted); }
+.sc-comandi h4:first-child { margin-top: 2px; }
+.sc-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 42px; }
+.sc-riga > label, .sc-riga > .sc-nome { flex: 0 0 62px; }
+.sc-mano { margin-bottom: 4px; }
+.sc-mano .sc-riga > label { color: var(--muted); }
+.sc-esito { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-esito.variata, .sc-campi .sc-esito { color: var(--yellow); }
+/* − valore + */
 .wi-step { display: inline-flex; align-items: center; gap: 3px; flex: none; }
-.wi-voce .wi-step button { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--panel-2); color: var(--text); font-size: 16px; line-height: 1; }
-.wi-voce .wi-step button:hover { border-color: var(--accent); background: var(--panel-2); }
-.wi-step input { width: 56px; height: 30px; box-sizing: border-box; text-align: center; font: inherit; font-size: 15px; font-variant-numeric: tabular-nums;
+.wi-step button { width: 34px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel-2); color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; }
+.wi-step button:hover { border-color: var(--accent); }
+.wi-step input { width: 56px; height: 34px; box-sizing: border-box; text-align: center; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums;
   color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 0 2px; -moz-appearance: textfield; }
 .wi-step input::-webkit-outer-spin-button, .wi-step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .wi-step input:focus { outline: none; border-color: var(--accent); }
-.wi-unita { font-size: 11px; color: var(--muted); width: 64px; padding-left: 4px; box-sizing: border-box; }
-.wi-step select { width: 64px; height: 30px; font: inherit; font-size: 12px; color: var(--text); background: var(--panel-2);
+.wi-step select { width: 60px; height: 34px; font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2);
   border: 1px solid var(--border); border-radius: 6px; padding: 0 2px; }
-.wi-aggiungi { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border);
-  color: var(--text); font: inherit; font-size: 13px; padding: 10px 12px 6px; cursor: pointer; }
-.wi-aggiungi:hover { color: var(--accent); }
-.wi-dialog { width: min(420px, 94vw); }
-.wi-form { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; padding: 16px 20px; font-size: 13px; }
-.wi-campo { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.wi-campo input, .wi-form select { width: 110px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2);
-  border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
-.wi-form select { width: 160px; }
-.wi-form .wi-campo select { width: auto; }
-.wi-nota { grid-column: 2; font-size: 11px; color: var(--muted); margin-top: -4px; }
-/* Anteprima dei valori che escono dallo scenario: nel menu a capo sotto il regolatore,
-   nella finestra sotto il campo. Gialla se la voce è accesa, grigia se spenta. */
-.wi-anteprima { flex-basis: 100%; text-align: right; padding: 0 2px 4px 0; font-size: 12px; font-weight: 600;
-  color: var(--yellow); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.wi-anteprima.spenta { color: var(--muted); }
-.wi-anteprima:empty { display: none; }
-.wi-form .wi-anteprima { grid-column: 2; text-align: left; padding: 0; margin-top: -4px; }
-/* Sposta il prezzo: barra sopra il grafico, con il cursore allineato all'asse dei prezzi */
-.sim-barra { --pomello: 24px; margin-bottom: 2px; }
-.sim-barra[hidden], .sim-barra .toggle-pill[hidden] { display: none; }
-.sim-comandi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; font-size: 13px; }
-.sim-campo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.sim-campo > label:first-child:not(.toggle-pill) { font-weight: 600; color: var(--text); }
-.sim-barra .wi-step button { width: 34px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--panel-2); color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; }
-.sim-barra .wi-step button:hover { border-color: var(--accent); }
-.sim-barra .wi-step input { width: 64px; height: 32px; font-size: 16px; }
-.sim-barra .wi-step select { height: 32px; }
-.sim-barra .wi-unita { width: auto; }
-.sim-esito { color: var(--yellow); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sim-atm { color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sim-barra.variazione .sim-atm, .sim-atm.manca { color: var(--yellow); }
-.sim-barra .sim-atm.spenta { color: var(--muted); font-size: 12px; font-weight: 400; }
-.sim-pista { position: relative; height: 34px; }
+.wi-unita { padding-left: 4px; color: var(--muted); font-size: 12px; }
+@media (max-width: 380px) {
+  .sc-riga { column-gap: 6px; }
+  .sc-riga > label, .sc-riga > .sc-nome { flex-basis: 60px; }
+  .wi-step button { width: 31px; }
+  .wi-step input { width: 52px; }
+}
+/* Volatilità: automatica o a mano */
+.sc-scelta { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); padding: 2px; }
+.sc-scelta button { height: 30px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.sc-scelta button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+.sc-pnl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.sc-pnl b { font-size: 22px; }
+.sc-prima { color: var(--muted); }
+.sc-pannello .green { color: var(--green); }
+.sc-pannello .red { color: var(--red); }
+.sc-nota { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.sc-nota:empty { display: none; }
+/* Cursore del prezzo, sopra il grafico e allineato al suo asse */
+.sim-pista { --pomello: 24px; position: relative; height: 34px; }
+.sim-pista[hidden] { display: none; }
 .sim-pista input[type=range] { position: absolute; top: 0; margin: 0; padding: 0; height: 34px; background: none; border: 0;
   -webkit-appearance: none; appearance: none; cursor: grab; touch-action: pan-y; }
 .sim-pista input[type=range]:active { cursor: grabbing; }
@@ -499,43 +466,51 @@ select:focus {
   margin-top: calc(2px - var(--pomello) / 2); border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
 .sim-pista input[type=range]::-moz-range-thumb { box-sizing: border-box; width: var(--pomello); height: var(--pomello);
   border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
-.sim-barra.variazione input[type=range]::-webkit-slider-thumb { background: var(--yellow); }
-.sim-barra.variazione input[type=range]::-moz-range-thumb { background: var(--yellow); }
+.scenario-area.variata input[type=range]::-webkit-slider-thumb { background: var(--yellow); }
+.scenario-area.variata input[type=range]::-moz-range-thumb { background: var(--yellow); }
 .sim-pista input[type=range]:focus-visible { outline: 1px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
-/* Quanto cambia ogni opzione aperta, sotto il grafico */
-.sim-opzioni { width: 100%; max-width: 640px; margin: 10px 0 4px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.sim-opzioni[hidden] { display: none; }
-.sim-opzioni th { padding: 4px 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
-.sim-opzioni td { padding: 6px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
-.sim-opzioni th:first-child, .sim-opzioni td:first-child { text-align: left; padding-left: 0; }
-.sim-opzioni td.green { color: var(--green); }
-.sim-opzioni td.red { color: var(--red); }
-/* Copertura VIX: strategia VIX affiancata, con il totale delle due */
-.copertura { max-width: 640px; margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
-.copertura[hidden], .copertura [hidden] { display: none; }
-.copertura select { max-width: 260px; height: 32px; }
-.copertura input[type=number] { width: 76px; height: 32px; box-sizing: border-box; font-size: 16px; }
-.copertura .sim-opzioni { max-width: none; }
+/* Tabelle prima → dopo: opzioni, dati della strategia, copertura */
+.sim-opzioni { width: 100%; margin: 6px 0 10px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sim-opzioni th { padding: 4px 0 4px 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
+.sim-opzioni td { padding: 6px 0 6px 6px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.sim-opzioni th:first-child, .sim-opzioni td:first-child { text-align: left; padding-left: 0; white-space: normal; }
 .cop-totale td { font-weight: 600; }
 .cop-totale.insieme td { border-top-color: var(--border-strong); font-size: 14px; }
-.cop-nota { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
-.cop-nota:empty { display: none; }
-@media (max-width: 480px) {
-  .sim-campo { column-gap: 6px; }
-  .sim-barra .wi-step button { width: 32px; }
-  .sim-barra .wi-step input, .sim-barra .wi-step select { width: 54px; }
-  .sim-opzioni { font-size: 12px; }
-  .sim-opzioni th, .sim-opzioni td { padding-left: 6px; padding-right: 0; }
-  .sim-opzioni td:first-child { white-space: normal; }
-}
-/* Schermi stretti: il menu occupa tutta la riga dei comandi del grafico */
-@media (max-width: 900px) {
-  .chart-controls.zoom-riga { position: relative; }
-  .whatif-wrap { position: static; }
-  .whatif-menu { left: 0; right: 0; width: auto; max-width: none; }
-  /* «Variazione in corso»: va a capo, non esce dal riquadro */
-  .whatif-btn { flex-wrap: wrap; row-gap: 6px; }
-  .whatif-stato { white-space: normal; margin-left: 0; }
+/* Di più: VIX, copertura, scenari da riprovare. Chiusi occupano una riga, con il loro valore in fondo */
+.sc-voce { border-top: 1px solid var(--border); }
+.sc-pannello h4 + .sc-voce { border-top: 0; }
+.sc-voce[open] { padding-bottom: 12px; }
+.sc-voce summary { cursor: pointer; list-style: none; }
+.sc-voce summary > span { display: flex; align-items: center; gap: 10px; min-height: 42px; }   /* non sul summary: Safari non lo sa fare */
+.sc-voce summary::-webkit-details-marker { display: none; }
+.sc-voce summary > span::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.sc-voce[open] summary > span::after { margin-top: 4px; transform: rotate(-135deg); }
+.sc-sunto { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-voce[open] .sc-sunto { visibility: hidden; }   /* aperta, il valore è già lì sotto */
+.sc-campi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.sc-campi label { display: inline-flex; align-items: center; gap: 8px; }
+.sc-campi input { width: 76px; height: 34px; box-sizing: border-box; font-size: 16px; }
+.sc-campi select { max-width: 100%; height: 34px; }
+.sc-miei { margin: 0 0 8px; padding: 0; list-style: none; }
+.sc-miei li { display: flex; border-top: 1px solid var(--border); }
+.sc-miei li:first-child { border-top: 0; }
+.sc-miei button { min-height: 40px; padding: 0 8px 0 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sc-miei button:first-child { flex: 1; }
+.sc-miei button:first-child:hover { color: var(--accent); }
+.sc-miei button:last-child { padding: 0 8px; }
+#btnScTieni:disabled { opacity: .45; cursor: default; }
+/* PC: pannello accanto al grafico, che resta fermo mentre si scorre il pannello */
+@media (min-width: 1000px) {
+  body.scenario-aperto :is(.options-card, .chart-panel) { overflow: clip; }   /* con hidden il grafico non resterebbe fermo */
+  body.scenario-aperto .scenario-area {
+    display: grid; grid-template: "grafico testa" auto "grafico comandi" auto "grafico esiti" 1fr / minmax(0, 1fr) 402px; align-items: start;
+  }
+  body.scenario-aperto .sc-grafico { grid-area: grafico; position: sticky; top: 10px; }
+  body.scenario-aperto #payoffChart { aspect-ratio: auto; height: max(calc((100vh - 240px) * 1.1), 462px); }  /* alto come da chiuso */
+  .sc-testa { grid-area: testa; }
+  .sc-comandi { grid-area: comandi; }
+  .sc-esiti { grid-area: esiti; }
+  .sc-pannello { align-self: stretch; margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); }
 }
 h1 {
   font-size: 22px;
@@ -1618,20 +1593,6 @@ table.greche-usd th.th-greca::after { content: ' $'; }
   color: inherit;
 }
 .salvati-bar select { max-width: 220px; }
-/* Dati calcolati con lo scenario: avviso giallo sopra il riepilogo e bordo giallo */
-.rg-scenario-dati {
-  margin: 0 0 10px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1px solid #f1c40f;
-  background: rgba(241, 196, 15, 0.12);
-  color: #f1c40f;
-  font-size: 13px;
-  font-weight: 600;
-}
-.rg-scenario-dati[hidden] { display: none; }
-body.dati-scenario .riepilogo .rg-layout { box-shadow: 0 0 0 1px rgba(241, 196, 15, 0.55); }
-
 /* Conto della strategia: etichetta REALE (verde) / DEMO (ambra) accanto al titolo
    e bordo del nome nello stesso colore */
 body.conto-reale #nomeStrategia { border-color: #2ecc71; }
@@ -2822,35 +2783,10 @@ body.modo-azioni #volAtmBackGroup { display: none; }
   .column .col-footer.a-capo { flex-wrap: wrap; white-space: normal; }
 }
 
-/* ============================================================
-   SCENARIO — valori usati dallo scenario accanto alle caselle
-   e celle calcolate con lo scenario (sfondo giallo tenue)
-   ============================================================ */
-.sc-val {
-  color: var(--yellow);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  margin-left: 6px;
-}
-#bodyOpzioni td[data-label="Vol%"] .sc-val { display: block; margin: 2px 0 0; text-align: center; }
-/* Barra parametri (Prezzo Spot, Vol ATM, Vol ATM back): il valore dello scenario sta
-   SOTTO la casella, fuori dalla riga, così la barra non si allarga e le date restano ferme */
-.sc-wrap { position: relative; display: inline-flex; }
-.sc-wrap .sc-val {
-  position: absolute; top: 100%; left: 0; right: 0;
-  margin: 1px 0 0; text-align: center; line-height: 12px; pointer-events: none;
-}
-/* Smartphone: le righe della barra sono più vicine, il valore resta sotto ma dentro la riga */
+/* Caselle della barra parametri (Prezzo Spot, Vol storica, Vol ATM, Vol ATM back) */
+.sc-wrap { display: inline-flex; }
 @media (max-width: 800px) {
   .sc-wrap { flex-direction: column; align-items: center; }
-  .sc-wrap .sc-val { position: static; margin-top: 2px; }
-}
-body.dati-scenario #bodyOpzioni td:has([data-field]),
-body.dati-scenario #bodyOpzioni td.pnl-riga,
-body.dati-scenario #footOpzioni td[data-tot] {
-  background-color: rgba(241, 196, 15, 0.16);
-  box-shadow: inset 0 -2px 0 rgba(241, 196, 15, 0.55);
 }
 
 /* ============================================================

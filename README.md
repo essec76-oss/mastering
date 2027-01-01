@@ -100,13 +100,25 @@ Vale per azioni, indici e commodities.
   colonna: il pannello le mostra a parte, con il totale incassato.
 - Ogni comparazione ha il suo elenco: eredita quello della scheda di partenza.
 
-## Scenario: sposta il prezzo, la vol si ricalcola
+## Scenario: la prova veloce
 
-Sopra il grafico c'è la barra «Prezzo … in … giorni», con un cursore allineato all'asse dei prezzi.
-Comanda le voci «Prezzo» e «Tempo» dello Scenario sulla scheda attiva (`js/what-if.js`); sotto il
-grafico una tabella mostra vol, prezzo e valore di ogni opzione prima e dopo.
+Scenario sta a metà tra la situazione di adesso e una comparazione: dice cosa accadrebbe se, senza
+salvare niente (`js/what-if.js`). Il pulsante sopra il grafico lo apre: un pannello accanto al grafico
+sul PC, una pagina sul telefono. Regole:
 
-Con «Vol automatica» accesa, su NES, MES, ES e SPX, la vol segue il movimento (`js/matematica.js`):
+- Comandi e risultati stanno solo lì dentro, e ogni valore compare una volta sola. Fuori (caselle, tabelle,
+  riepilogo) ci sono sempre i dati veri; sul grafico la prova è la curva tratteggiata.
+- «Cosa cambio»: prezzo (anche con il cursore allineato all'asse del grafico), giorni e volatilità,
+  «Automatica» o «A mano» (implicita, ATM, storica). Accanto a ogni campo il valore che ne esce.
+- «Cosa succede»: P&L Now, ogni opzione, P&L a scadenza, probabilità e greche, adesso e nello scenario.
+- «Di più»: VIX e future VIX, Copertura VIX, «I miei scenari» (combinazioni di variazioni da riprovare con
+  un tocco; restano sul dispositivo e non contengono la situazione).
+- Ogni scheda ha la sua prova. Chiudendo Scenario, o aprendo un'altra strategia, le prove si cancellano e
+  il grafico torna com'era.
+
+### Volatilità automatica
+
+Con «Automatica», su NES, MES, ES e SPX, la vol segue il movimento (`js/matematica.js`):
 
 1. `dvAtm30` — dal movimento in %, dai giorni e dalla Vol ATM di partenza, i punti di vol ATM a 30 giorni.
 2. `volAtmDopo` — la stessa variazione portata alla scadenza dell'opzione, con `(33 / (DTE + 3))^0.42`:
@@ -115,8 +127,8 @@ Con «Vol automatica» accesa, su NES, MES, ES e SPX, la vol segue il movimento 
    Alla VI inserita si somma solo la differenza tra curva dopo e curva prima: a prezzo e tempo fermi
    non cambia niente.
 
-Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo. Le variazioni di VI e Vol ATM scritte a
-mano nel menu Scenario vincono su quelle automatiche. Negli altri asset la vol resta quella inserita.
+Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo. Negli altri asset la vol resta quella
+inserita, salvo le variazioni scritte a mano.
 
 Sono stime. Regola del prezzo: S&P 500 e VIX dal 2000, movimenti da 1 a 10 sedute; curva degli strike:
 opzioni SPX e 72 letture reali di MES ed ES. Su 18 variazioni reali l'errore tipico sul prezzo
@@ -124,7 +136,7 @@ dell'opzione è il 9% nei cali (23% a VI ferma) e il 23% nei rialzi (30% a VI fe
 4% in un giorno partendo da un mercato calmo sono rarissimi: in uno la vol salì il doppio della stima, il
 5 novembre 2026 (S&P 500 −4.4%) il VIX salì di 11.6 punti contro i 10.9 della regola.
 
-VIX e future VIX a due mesi, facoltativi, sotto la tabella delle opzioni: con entrambi inseriti i rialzi
+VIX e future VIX a due mesi, facoltativi, sotto «Di più»: con entrambi inseriti i rialzi
 usano una regola che parte dal livello del VIX e dal suo rapporto con il future (`dvAtm30`, parametri
 `rapporto` e `vix`). Tarata su S&P 500 e VIX dal 2007 a settembre 2026, movimenti da 1 a 10 sedute; ottobre-
 dicembre 2026 è rimasto fuori per la prova. Errore tipico nei rialzi oltre l'1%, in punti di VIX:
@@ -161,9 +173,9 @@ cali dal 3 al 5%).
 
 ### Copertura VIX
 
-Con uno scenario in corso su NES, MES, ES o SPX, sotto la tabella delle opzioni si sceglie una strategia
-VIX salvata (`js/copertura.js`): la barra sposta l'S&P 500 e si vede la variazione della strategia aperta,
-della copertura e delle due insieme. La strategia VIX si legge soltanto. Il nome scelto si salva con la
+Nella pagina Scenario, su NES, MES, ES e SPX, sotto «Di più» si sceglie una strategia VIX salvata
+(`js/copertura.js`): spostando l'S&P 500 si vede la variazione della strategia aperta, della copertura
+e delle due insieme. La strategia VIX si legge soltanto. Il nome scelto si salva con la
 strategia aperta (`coperturaVix`); il prezzo del future si può aggiornare lì, senza toccare quella salvata.
 
 `futureVixDopo` (`js/matematica.js`) stima il future VIX da movimento, giorni, prezzo di partenza e scadenza

@@ -27,18 +27,11 @@ function calcolaTutto() {
   // un'opzione scade nella data analisi; le altre opzioni restano a giorni interi.
   if (el('gruppo0DTE')) el('gruppo0DTE').style.display = ci0DTE(scheda) ? 'flex' : 'none';
 
-  // rc reale: serve al grafico (curve originali; quelle dello scenario si
-  // calcolano a parte, tratteggiate)
+  // Qui ci sono sempre i dati veri: una prova aperta in Scenario ha i suoi numeri
+  // nella sua pagina (what-if.js) e sul grafico le curve tratteggiate
   const rc = calcolaTutteLeColonne(scheda);
 
-  // Dati (colonne futures, tabella opzioni, riepilogo): con uno scenario acceso
-  // seguono le sue variazioni di tempo, volatilità e prezzo (conDatiScenario)
-  const conDati = (typeof window.conDatiScenario === 'function') ? window.conDatiScenario : (fn => fn());
-  conDati(() => {
-  const inScenario = !!(window.scenarioDatiAttivo && window.scenarioDatiAttivo());
-  const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
-
-  colonneVista().forEach(col => renderRigaTotale(col, rcD[col]));
+  colonneVista().forEach(col => renderRigaTotale(col, rc[col]));
 
   // v27 — il riquadro "P&L Opzioni" dell'header è stato rimosso:
   // il totale P&L NOW delle opzioni vive solo nel footer della tabella.
@@ -50,8 +43,8 @@ function calcolaTutto() {
   // A SCADENZA = intrinseco alle scadenze + teorico residuale (calendar)
   // Entrambi includono futures + opzioni + cash
   const spotVal = parseFloat(el('prezzoSpot').value) || 0;
-  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', rcD) : NaN;
-  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', rcD) : NaN;
+  const pnlNowVal = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'now', rc) : NaN;
+  const pnlScad = spotVal > 0 ? pnlCombinatoAt(scheda, spotVal, 'expiry', rc) : NaN;
   const pnlNowEl = el('pnlNowTot');
   pnlNowEl.textContent = formatEuro(pnlNowVal);
   pnlNowEl.className = 'rg-val big ' + classeSegno(pnlNowVal);
@@ -67,7 +60,6 @@ function calcolaTutto() {
   // scheda per scheda (non sulla Matrice) e visibile solo se la scheda
   // attiva ha almeno un'opzione attiva con scadenza (mai sui soli futures).
   aggiornaPmG();
-  });
 
   function aggiornaROI(pnlScad) {
     const input = el('margineInput');
@@ -94,100 +86,11 @@ function calcolaTutto() {
   // S back = spot Front ± Basis
   aggiornaSBack();
 
-  // Avviso nel riepilogo quando i dati seguono uno scenario
-  aggiornaAvvisoScenarioDati();
-  aggiornaIndicatoriScenario();
-  // Barra del prezzo sopra il grafico e variazione delle opzioni sotto
+  // Pagina Scenario, se è aperta
   if (window.aggiornaSimulazione) window.aggiornaSimulazione();
 
   // Autosave (debounce): ogni modifica viene comunque persistita
   autosalva();
-}
-
-// ============================================================
-// AVVISO «DATI CON SCENARIO» nel riepilogo
-// ============================================================
-function aggiornaAvvisoScenarioDati() {
-  const box = el('rgScenarioDati');
-  const sd = (window.scenarioDatiAttivo && window.scenarioDatiAttivo()) || null;
-  document.body.classList.toggle('dati-scenario', !!sd);
-  if (!box) return;
-  if (!sd) { box.hidden = true; box.textContent = ''; return; }
-  const spot = parseFloat(el('prezzoSpot').value) || 0;
-  const spotSc = window.spotScenarioDati ? window.spotScenarioDati(sd, spot) : spot;
-  const prezzo = (spotSc !== spot && spot > 0)
-    ? ' · spot ' + formatPrezzo(spot) + ' → ' + formatPrezzo(spotSc)
-    : '';
-  box.textContent = 'Dati calcolati con lo scenario: ' + sd.nomi.join(' + ') + prezzo +
-    (sd.auto ? '. Volatilità ricavata dal movimento di prezzo' : '') +
-    '. Il grafico mostra l\'originale (linea continua) e lo scenario (linea tratteggiata).';
-  box.hidden = false;
-}
-
-// ============================================================
-// VALORI DELLO SCENARIO sotto le caselle (S, Vol ATM front/back, Vol% di riga)
-// ============================================================
-// Le caselle restano col valore inserito a mano; con uno scenario attivo
-// compare sotto, in giallo, il valore usato nei calcoli («→ 30.0»).
-function aggiornaIndicatoriScenario() {
-  document.querySelectorAll('.sc-val').forEach(n => n.remove());
-  const sd = (window.scenarioDatiAttivo && window.scenarioDatiAttivo()) || null;
-  if (!sd) return;
-  // Vol con i decimali inseriti (fino a 3, es. 15.938 → 25.938)
-  const fmt1 = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
-  const aggiungi = (inp, testo, title) => {
-    if (!inp) return;
-    const s = document.createElement('span');
-    s.className = 'sc-val';
-    s.textContent = '→ ' + testo;
-    s.title = title;
-    inp.insertAdjacentElement('afterend', s);
-  };
-
-  // Prezzo Spot (movimento di prezzo)
-  const inS = el('prezzoSpot');
-  const spot = parseFloat(inS && inS.value) || 0;
-  const spotSc = window.spotScenarioDati ? window.spotScenarioDati(sd, spot) : spot;
-  if (spot > 0 && spotSc !== spot) {
-    aggiungi(inS, formatPrezzo(spotSc), 'Prezzo usato dallo scenario. La casella resta il tuo valore.');
-  }
-
-  // Vol ATM front e back (variazione VI ATM in punti assoluti, o vol automatica)
-  const auto1 = v => fmt1(Math.round(v * 10) / 10);
-  const titoloAuto = 'stimata dal movimento di prezzo (vol automatica). La casella resta il tuo valore.';
-  if (sd.dvAtm || sd.auto) {
-    [['volAtm', 'FRONT'], ['volAtmBack', 'BACK']].forEach(([id, lato]) => {
-      const inp = el(id);
-      const v = parseFloat(inp && inp.value) || 0;
-      if (!(v > 0)) return;
-      if (sd.dvAtm) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvAtm)), 'Vol ATM usata dallo scenario (' + (sd.dvAtm > 0 ? '+' : '') + sd.dvAtm + ' punti). La casella resta il tuo valore.');
-      else aggiungi(inp, auto1(window.conDatiScenario(() => volAtmPerLato({ lato })) * 100), 'Vol ATM ' + titoloAuto);
-    });
-  }
-
-  // Vol storica (variazione vol storica, punti assoluti): la usa la curva POP del grafico
-  if (sd.dvStorica) {
-    const inp = el('volStorica');
-    const v = parseFloat(inp && inp.value) || 0;
-    if (v > 0) aggiungi(inp, fmt1(Math.max(0.01, v + sd.dvStorica)), 'Vol storica usata dallo scenario (' + (sd.dvStorica > 0 ? '+' : '') + sd.dvStorica + ' punti) per la curva POP del grafico. La casella resta il tuo valore.');
-  }
-
-  // Vol% di riga (variazione VI strike in punti assoluti, o vol automatica); riga senza vol → Vol ATM del lato
-  if (sd.dvStrike || sd.auto) {
-    const scheda = schedaAttiva();
-    document.querySelectorAll('#bodyOpzioni tr[data-idx]').forEach(tr => {
-      const opz = scheda && scheda.opzioni ? scheda.opzioni[Number(tr.dataset.idx)] : null;
-      const inp = tr.querySelector('td[data-label="Vol%"] input');
-      if (!opz || !inp || opz.stato === 'CHIUSA') return;
-      const vRiga = parseFloat(opz.vol) || 0;
-      const base = vRiga > 0 ? vRiga : (parseFloat(el(opz.lato === 'BACK' ? 'volAtmBack' : 'volAtm').value) || 0);
-      if (!(base > 0)) return;
-      if (!sd.dvStrike) {
-        const vi = window.conDatiScenario(() => volPerOpzione(opz, spotOpzione(opz), opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0));
-        aggiungi(inp, auto1(vi * 100), 'Vol ' + titoloAuto);
-      } else aggiungi(inp, fmt1(Math.max(0.01, base + sd.dvStrike)), 'Vol usata dallo scenario (' + (sd.dvStrike > 0 ? '+' : '') + sd.dvStrike + ' punti). La casella resta il tuo valore.');
-    });
-  }
 }
 
 // ============================================================

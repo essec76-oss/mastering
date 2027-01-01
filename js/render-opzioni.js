@@ -367,7 +367,7 @@
   function comprimiOpzioniChiuse(si) {
     impostaCompressione('opzioniChiuseCompresse', si); // vale anche per le comparazioni dopo
     renderOpzioni();
-    calcolaTutto(); // valori dello scenario di nuovo a video, e salvataggio
+    calcolaTutto(); // e salvataggio
   }
 
   function aggiornaBtnComprimiOpzioni(chiuse, compresse) {
