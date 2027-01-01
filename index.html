@@ -959,6 +959,12 @@
       <!-- Cursore del prezzo, allineato all'asse del grafico -->
       <div class="sim-pista" id="simPista" hidden><input type="range" id="simCursore" step="any" aria-label="Sposta il prezzo del sottostante"></div>
       <svg id="payoffChart" viewBox="0 0 920 570" preserveAspectRatio="xMidYMid meet" style="cursor:crosshair;touch-action:none;width:100%;"></svg>
+      <!-- Barra dei giorni: dalla data di analisi alla scadenza più vicina -->
+      <div class="sc-tempo" id="scTempo" hidden>
+        <span id="scTempoDa"></span>
+        <div class="sim-pista" id="scTempoPista"><input type="range" id="scTempoBarra" min="0" step="1" value="0" aria-label="Sposta i giorni"></div>
+        <span id="scTempoA"></span>
+      </div>
     </div>
     <section class="sc-pannello sc-esiti" id="scEsiti" aria-label="Scenario: risultati e altre voci" hidden>
       <!-- Quanto cambia ogni opzione aperta -->

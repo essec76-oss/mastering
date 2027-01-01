@@ -453,7 +453,7 @@ select:focus {
 .sc-pannello .red { color: var(--red); }
 .sc-nota { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .sc-nota:empty { display: none; }
-/* Cursore del prezzo, sopra il grafico e allineato al suo asse */
+/* Barra del prezzo, sopra il grafico e allineata al suo asse (lo stile vale anche per quella dei giorni) */
 .sim-pista { --pomello: 24px; position: relative; height: 34px; }
 .sim-pista[hidden] { display: none; }
 .sim-pista input[type=range] { position: absolute; top: 0; margin: 0; padding: 0; height: 34px; background: none; border: 0;
@@ -466,9 +466,14 @@ select:focus {
   margin-top: calc(2px - var(--pomello) / 2); border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
 .sim-pista input[type=range]::-moz-range-thumb { box-sizing: border-box; width: var(--pomello); height: var(--pomello);
   border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
-.scenario-area.variata input[type=range]::-webkit-slider-thumb { background: var(--yellow); }
-.scenario-area.variata input[type=range]::-moz-range-thumb { background: var(--yellow); }
+.sim-pista.variata input[type=range]::-webkit-slider-thumb { background: var(--yellow); }
+.sim-pista.variata input[type=range]::-moz-range-thumb { background: var(--yellow); }
 .sim-pista input[type=range]:focus-visible { outline: 1px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
+/* Barra dei giorni, sotto il grafico: agli estremi la data di analisi e la scadenza più vicina */
+.sc-tempo { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-tempo[hidden] { display: none; }
+.sc-tempo .sim-pista { flex: 1; }
+.sc-tempo input[type=range] { left: 0; width: 100%; }
 /* Tabelle prima → dopo: opzioni, dati della strategia, copertura */
 .sim-opzioni { width: 100%; margin: 6px 0 10px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sim-opzioni th { padding: 4px 0 4px 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-align: right; }
@@ -506,7 +511,7 @@ select:focus {
     display: grid; grid-template: "grafico testa" auto "grafico comandi" auto "grafico esiti" 1fr / minmax(0, 1fr) 402px; align-items: start;
   }
   body.scenario-aperto .sc-grafico { grid-area: grafico; position: sticky; top: 10px; }
-  body.scenario-aperto #payoffChart { aspect-ratio: auto; height: max(calc((100vh - 240px) * 1.1), 462px); }  /* alto come da chiuso */
+  body.scenario-aperto #payoffChart { aspect-ratio: auto; height: max(calc((100vh - 240px) * 1.1 - 80px), 430px); }  /* con le due barre sta nello schermo */
   .sc-testa { grid-area: testa; }
   .sc-comandi { grid-area: comandi; }
   .sc-esiti { grid-area: esiti; }

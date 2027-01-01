@@ -135,6 +135,7 @@
     const y = window.scrollY;   // dove si era, prima che la pagina cambi altezza
     document.body.classList.toggle('scenario-aperto', aperto);
     ['scTesta', 'scComandi', 'scEsiti'].forEach(id => { el(id).hidden = !aperto; });
+    if (!aperto) el('scTempo').hidden = true;   // aperto, decide campi
     el('btnWhatIf').classList.toggle('attivo', aperto);
     el('btnWhatIf').setAttribute('aria-expanded', aperto);
     if (window.vistaScenario) window.vistaScenario(aperto, y);
@@ -164,24 +165,33 @@
     redrawChartFromView();
   };
 
-  // ---- CURSORE DEL PREZZO ----
-  // È allineato all'asse dei prezzi: lo si trascina sopra il prezzo voluto e la curva, il punto e
-  // le opzioni seguono.
-  // Decimali dei punti secondo il prezzo: 7490 → interi, 170 → 0.1, 3.16 → 0.001
-  const decimaliPunti = spot => Math.pow(10, Math.max(0, 3 - Math.floor(Math.log10(spot))));
+  // ---- LE DUE BARRE: PREZZO E GIORNI ----
+  // Sono gli stessi comandi dei campi «Prezzo» e «Giorni». Trascinandole la curva, il punto e le opzioni
+  // seguono a ogni fotogramma; appena ci si ferma si aggiorna tutto il resto.
   let trascina = false, quadro = 0, fermata = 0;
-  function muoviCursore() {
-    const spot = numero('prezzoSpot'), cur = el('simCursore'), p = prova();
-    if (!(spot > 0)) return;
+  function trascinando() {
     trascina = true;
-    let S = parseFloat(cur.value);
-    if (Math.abs(S - spot) < (cur.max - cur.min) * 0.006) S = spot;   // vicino allo spot si aggancia
-    const dec = decimaliPunti(spot);
-    p.dPrezzo = p.unita === 'pt' ? Math.round((S - spot) * dec) / dec : Math.round((S / spot - 1) * 1e4) / 100;
     gestisciComparazione(!!window.scenarioDatiAttivo());
     if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; redrawChartFromView(); window.aggiornaSimulazione(); });
     clearTimeout(fermata);
     fermata = setTimeout(() => { trascina = false; redrawChartFromView(); window.aggiornaSimulazione(); }, 150);
+  }
+  // Sotto il grafico: dalla data di analisi alla scadenza più vicina (estremi in campi)
+  function muoviGiorni() {
+    prova().giorni = Math.round(el('scTempoBarra').value);
+    trascinando();
+  }
+  // Sopra il grafico, allineata all'asse dei prezzi: la si trascina sul prezzo voluto.
+  // Decimali dei punti secondo il prezzo: 7490 → interi, 170 → 0.1, 3.16 → 0.001
+  const decimaliPunti = spot => Math.pow(10, Math.max(0, 3 - Math.floor(Math.log10(spot))));
+  function muoviCursore() {
+    const spot = numero('prezzoSpot'), cur = el('simCursore'), p = prova();
+    if (!(spot > 0)) return;
+    let S = parseFloat(cur.value);
+    if (Math.abs(S - spot) < (cur.max - cur.min) * 0.006) S = spot;   // vicino allo spot si aggancia
+    const dec = decimaliPunti(spot);
+    p.dPrezzo = p.unita === 'pt' ? Math.round((S - spot) * dec) / dec : Math.round((S / spot - 1) * 1e4) / 100;
+    trascinando();
   }
 
   // Cursore largo quanto l'area del grafico (geometria g dell'ultimo disegno, null = grafico
@@ -228,12 +238,27 @@
     });
     el('scUnita').value = p.unita;
     esito('scPrezzoEsito', spot > 0 ? formatPrezzo(window.spotScenarioDati(sd, spot)) : '', p.dPrezzo);
-    const d = new Date(dataAnalisiDate()), anno = d.getFullYear();
-    d.setDate(d.getDate() + p.giorni);
+    const data = giorni => {
+      const oggi = dataAnalisiDate(), d = new Date(oggi);
+      d.setDate(d.getDate() + giorni);
+      return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === oggi.getFullYear() ? undefined : 'numeric' });
+    };
     const dte = aperte().map(giorniResiduiOpzione).filter(x => x !== null && isFinite(x));   // conta la scadenza più vicina
     const resta = Math.min(...dte) - p.giorni;
-    esito('scGiorniEsito', d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === anno ? undefined : 'numeric' })
-      + (dte.length ? ' · ' + (resta >= 0 ? resta + ' DTE' : 'scaduta') : ''), p.giorni);
+    esito('scGiorniEsito', data(p.giorni) + (dte.length ? ' · ' + (resta >= 0 ? resta + ' DTE' : 'scaduta') : ''), p.giorni);
+    // Barra dei giorni: senza una scadenza davanti (solo futures, 0DTE) non c'è
+    const fine = Math.min(...dte.filter(x => x > 0)), barra = el('scTempoBarra');
+    el('scTempo').hidden = !isFinite(fine);
+    if (isFinite(fine)) {
+      barra.max = fine;
+      barra.value = p.giorni;
+      barra.setAttribute('aria-valuetext', data(p.giorni));
+      el('scTempoDa').textContent = data(0);
+      el('scTempoA').textContent = 'scad. ' + data(fine);
+    }
+    // Pomello giallo sulla barra che è stata spostata
+    el('simPista').classList.toggle('variata', !!p.dPrezzo);
+    el('scTempoPista').classList.toggle('variata', !!p.giorni);
 
     // Volatilità: una scelta sola, la stima l'app (S&P 500) oppure la si scrive
     const possibile = volAutomaticaPossibile(), auto = window.volAutomaticaAccesa();
@@ -345,12 +370,11 @@
       ? 'Oltre il −3% in un giorno la stima della volatilità può sbagliare anche del doppio, in più o in meno.' : '';
   }
 
-  // A ogni ricalcolo (calcolaTutto) e a ogni variazione. Trascinando il cursore si aggiornano P&L e
+  // A ogni ricalcolo (calcolaTutto) e a ogni variazione. Trascinando una barra si aggiornano P&L e
   // opzioni; probabilità, greche e copertura appena ci si ferma, così il movimento resta fluido
   window.aggiornaSimulazione = function () {
     if (!aperto) return;
     const sd = window.scenarioDatiAttivo(), tutto = !trascina;
-    el('scenarioArea').classList.toggle('variata', !!sd);
     el('scPartenza').textContent = schedaAttiva().nome;
     campi(sd);
     const prima = foto(tutto), dopo = sd ? window.conDatiScenario(() => foto(tutto)) : null;
@@ -447,6 +471,7 @@
   el('btnScChiudi').addEventListener('click', chiudi);
   el('btnScAzzera').addEventListener('click', () => { CAMPI.forEach(c => { prova()[c] = 0; }); aggiorna(); });
   el('simCursore').addEventListener('input', muoviCursore);
+  el('scTempoBarra').addEventListener('input', muoviGiorni);
   el('btnScTieni').addEventListener('click', () => {
     const p = prova(), s = { id: 'sc-' + Date.now().toString(36), preset: false, unitaPrezzo: p.unita, auto: window.volAutomaticaAccesa() };
     CAMPI.forEach(c => { s[c] = p[c]; });

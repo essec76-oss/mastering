@@ -108,8 +108,10 @@ sul PC, una pagina sul telefono. Regole:
 
 - Comandi e risultati stanno solo lì dentro, e ogni valore compare una volta sola. Fuori (caselle, tabelle,
   riepilogo) ci sono sempre i dati veri; sul grafico la prova è la curva tratteggiata.
-- «Cosa cambio»: prezzo (anche con il cursore allineato all'asse del grafico), giorni e volatilità,
-  «Automatica» o «A mano» (implicita, ATM, storica). Accanto a ogni campo il valore che ne esce.
+- «Cosa cambio»: prezzo, giorni e volatilità, «Automatica» o «A mano» (implicita, ATM, storica). Accanto a
+  ogni campo il valore che ne esce.
+- Prezzo e giorni si spostano anche con due barre attorno al grafico: sopra il prezzo, allineata all'asse;
+  sotto i giorni, dalla data di analisi alla scadenza più vicina. Grafico e barre stanno in una schermata.
 - «Cosa succede»: P&L Now, ogni opzione, P&L a scadenza, probabilità e greche, adesso e nello scenario.
 - «Di più»: VIX e future VIX, Copertura VIX, «I miei scenari» (combinazioni di variazioni da riprovare con
   un tocco; restano sul dispositivo e non contengono la situazione).
