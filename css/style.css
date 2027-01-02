@@ -190,6 +190,21 @@ select optgroup {
   background: #178a3f;
   transform: translateY(1px);
 }
+/* «Reset»: rosso pieno, come «Salva in cloud» è verde pieno (gli altri .danger restano col solo testo rosso) */
+#btnReset {
+  background: #c93425;
+  border-color: #c93425;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(201, 52, 37, 0.35);
+}
+#btnReset:hover {
+  background: #e0402f;
+  border-color: #e0402f;
+  box-shadow: 0 3px 12px rgba(201, 52, 37, 0.55);
+}
+#btnReset:active { background: #ad2a1d; }
+#btnReset:focus-visible { box-shadow: 0 0 0 3px rgba(224, 64, 47, 0.5); }
 
 /* Variante piccola (footer e tabelle) */
 .btn-sm {
