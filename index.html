@@ -910,6 +910,16 @@
         </span>
         <b class="sc-esito" id="scGiorniEsito"></b>
       </div>
+      <div class="sc-riga" id="scRigaCalo" title="In quanti di questi giorni avviene la discesa. In media la stima migliore è «tutto il periodo»: riducilo (es. 7) per vedere un crollo, dove la volatilità sale di più. Conta solo per i cali." hidden>
+        <label for="scCalo">Calo in</label>
+        <span class="wi-step">
+          <button type="button" id="scCaloMeno" aria-label="Calo in meno giorni">−</button>
+          <input type="number" lang="en-US" id="scCalo" min="1" step="1" value="1">
+          <button type="button" id="scCaloPiu" aria-label="Calo in più giorni">+</button>
+          <span class="wi-unita">giorni</span>
+        </span>
+        <b class="sc-esito" id="scCaloEsito"></b>
+      </div>
       <div class="sc-riga">
         <span class="sc-nome">Volatilità</span>
         <span class="sc-scelta" id="scVolScelta" role="group" aria-label="Volatilità">

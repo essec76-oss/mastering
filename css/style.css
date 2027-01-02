@@ -419,6 +419,7 @@ select:focus {
 .sc-pannello h4 { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted); }
 .sc-comandi h4:first-child { margin-top: 2px; }
 .sc-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 42px; }
+.sc-riga[hidden] { display: none; }
 .sc-riga > label, .sc-riga > .sc-nome { flex: 0 0 62px; }
 .sc-mano { margin-bottom: 4px; }
 .sc-mano .sc-riga > label { color: var(--muted); }

@@ -598,15 +598,16 @@
       && o.scadenza && mondoOpzione(o) === mondo);
     const pct = movimentoPerVol((window.spotScenarioDati(sc, spot) / spot - 1) * 100);
     const rapporto = rapportoVix(schedaAttiva()), vix = schedaAttiva().vixOggi;
+    const calo = sc.calo || sc.giorni || 0;   // giorni in cui avviene la discesa: meno sono, più sale la vol
     // Variazione della Vol ATM scritta in alto: vale per la scadenza più vicina del suo lato
     const variazione = (base, back) => {
       if (!(base > 0)) return 0;
       const dte = opzioni.filter(o => (o.lato === 'BACK') === back)
         .map(o => anniAllaScadenza(o.scadenza) * 365).filter(d => d > 0);
-      return volAtmDopo(base, pct, sc.giorni || 0, dte.length ? Math.min(...dte) : 30, rapporto, vix) - base;
+      return volAtmDopo(base, pct, calo, dte.length ? Math.min(...dte) : 30, rapporto, vix) - base;
     };
     return {
-      spot, atm, atmBack, rapporto, vix, giorni: sc.giorni || 0,
+      spot, atm, atmBack, rapporto, vix, giorni: sc.giorni || 0, calo,
       basis: parseFloat(schedaAttiva().basis) || 0,
       dvAtm: variazione(atm, false), dvAtmBack: variazione(atmBack, true),
       strike: !sc.dvStrike,   // VI scritta a mano nello scenario: vince sull'automatica
@@ -636,7 +637,7 @@
     if (a.dte[opz.scadenza] === undefined) a.dte[opz.scadenza] = anniAllaScadenza(opz.scadenza) * 365 + a.giorni;
     const dtePrima = a.dte[opz.scadenza], dteDopo = T * 365;
     const pct = movimentoPerVol((S / S0 - 1) * 100);
-    const atmDopo = volAtmDopo(atm, pct, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix);
+    const atmDopo = volAtmDopo(atm, pct, Math.min(a.calo, dtePrima - dteDopo), dtePrima, a.rapporto, a.vix);
     return Math.max(1, vi + viDaCurva(S0 * (1 + pct / 100), K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
   }
 
