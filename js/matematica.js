@@ -566,7 +566,7 @@
   }
 
   // Lo stesso movimento in due tempi: un calo di pct % di cui una parte avviene negli ultimi giorni.
-  // tratto = { quota, totale, giorni } dal prezzo simulato: agli altri prezzi della curva il tratto finale
+  // tratto = { quota, totale, giorni } dal prezzo simulato (giorni di calendario = sedute × 7/5): agli altri prezzi della curva il tratto finale
   // pesa in proporzione; se supera il calo totale (prima il prezzo era salito) la salita resta quella.
   // La seconda parte riparte dalla vol a cui porta la prima. tratto assente o prezzo che sale = un tempo solo.
   function volAtmDopoTratti(atm, pct, gg, dte, rapporto, vix, tratto) {

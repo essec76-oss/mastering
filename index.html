@@ -910,13 +910,13 @@
         </span>
         <b class="sc-esito" id="scGiorniEsito"></b>
       </div>
-      <div class="sc-riga sc-dicui" id="scRigaCalo" title="Quanta parte del calo totale è avvenuta alla fine del periodo, e in quanti giorni (di calendario). Un finale rapido fa salire di più la volatilità. Si scrive in % dello spot di partenza, come il calo totale; a 0 il calo è distribuito su tutto il periodo." hidden>
+      <div class="sc-riga sc-dicui" id="scRigaCalo" title="Quanta parte del calo totale è avvenuta alla fine del periodo, e in quante sedute di borsa: da 1 a 5, una settimana. Un finale rapido fa salire di più la volatilità. Si scrive in % dello spot di partenza, come il calo totale; a 0 il calo è distribuito su tutto il periodo." hidden>
         <label for="scDiCui">Di cui −</label>
         <span class="wi-step">
           <input type="number" lang="en-US" id="scDiCui" min="0" step="0.5" value="0">
-          <label class="wi-unita" for="scUltimi">% negli ultimi</label>
-          <input type="number" lang="en-US" id="scUltimi" min="1" step="1" value="3">
-          <span class="wi-unita">giorni</span>
+          <label class="wi-unita" for="scUltimi">% nelle ultime</label>
+          <input type="number" lang="en-US" id="scUltimi" min="1" max="5" step="1" value="3">
+          <span class="wi-unita">sedute</span>
         </span>
         <b class="sc-esito" id="scCaloEsito"></b>
       </div>

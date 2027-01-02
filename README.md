@@ -180,15 +180,15 @@ prezzo dell'opzione, in % del movimento:
 | Rialzi | 24 | 23 | 17.5 |
 | Cali | 15 | 13 | 13 |
 
-«Di cui −X% negli ultimi N giorni» (`diCui`, `ultimi`, dai due giorni in su): il calo totale resta quello di «Prezzo», ma la
-parte finale avviene in N giorni di calendario. Prima si stima la vol dopo il calo graduale, poi da lì quella dopo il tratto
+«Di cui −X% nelle ultime N sedute» (`diCui`, `ultimi` da 1 a 5, dai due giorni in su): il calo totale resta quello di «Prezzo», ma
+la parte finale avviene in N sedute (× 7/5 giorni di calendario). La data mostrata conta i giorni feriali, non i festivi. Prima si stima la vol dopo il calo graduale, poi da lì quella dopo il tratto
 rapido (`volAtmDopoTratti`). A 0 vale tutto il periodo. Verifica sui cali oltre il 2% in 8-45 giorni delle opzioni ES da luglio
 a dicembre 2026 (ore 18 UTC, quattro scadenze, 677 coppie di date), errore sul prezzo in % del movimento: tutto il periodo 11.7,
-con il calo vero degli ultimi 3 giorni 10.8 (ultimi 4: 11.4, ultimi 7: 12.9), tutto il calo messo negli ultimi 7 giorni 22.9.
+con il calo vero delle ultime 1-5 sedute 12.4, 12.0, 11.2, 11.9 e 12.9, tutto il calo messo negli ultimi 7 giorni 22.9.
 Serve quindi a descrivere un movimento, non a rendere la stima più precisa in media.
 
 Caso limite: put MES 4450 dal 10 luglio al 7 agosto 2024 (−7.4% in 28 giorni, VIX da 12.9 a 27.9), P&L vero −515, stima −300
-su tutto il periodo e −477 con il 5.5% negli ultimi 3 giorni. Partendo da una vol molto bassa (VIX sotto 13) e oltre le 10 sedute la regola sta bassa di 1-2 punti di
+su tutto il periodo e −420 con il 5.5% nelle ultime 3 sedute. Partendo da una vol molto bassa (VIX sotto 13) e oltre le 10 sedute la regola sta bassa di 1-2 punti di
 VIX (1999-2018). Ripartendo dalla lettura reale del 2 agosto la stima è −485: con l'operazione in corso conviene aprire
 Scenario dall'ultima comparazione. Una correzione fissa è stata provata e non messa: sul 2024 recupera 47 $ su 214 e sulle ES
 del 2026 l'errore passa da 11.9 a 12.5.

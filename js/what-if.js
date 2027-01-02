@@ -7,7 +7,7 @@
 // - dPrezzo (% o punti): il nuovo prezzo del sottostante, segnato sul grafico;
 // - giorni: la data di analisi avanza di N giorni (P&L Now, greche, POP);
 //   diCui e ultimi (solo «Automatica»): quanta parte del calo, in % dello spot, è avvenuta negli ultimi
-//   giorni del periodo. diCui 0 = calo distribuito su tutto il periodo;
+//   sedute del periodo (da 1 a 5, una settimana). diCui 0 = calo distribuito su tutto il periodo;
 // - dvStrike: + punti assoluti alla vol di ogni riga (P&L Now e greche);
 // - dvAtm: + punti assoluti alla vol ATM (distribuzione → POP);
 // - dvStorica: + punti assoluti alla «Vol. storica %» (curva POP del grafico).
@@ -57,10 +57,11 @@
 
   // Tratto finale più rapido: quota = parte del calo totale (oltre 1 se prima il prezzo era salito).
   // null = calo distribuito su tutto il periodo, o prezzo che non scende
+  const SEDUTE_MAX = 5, giorniDaSedute = n => n * 7 / 5;
   function trattoFinale(p) {
     const spot = numero('prezzoSpot'), totale = p.unita === 'pt' ? (spot > 0 ? p.dPrezzo / spot * 100 : 0) : p.dPrezzo;
-    if (!(totale < 0) || !(p.diCui > 0) || !(p.ultimi > 0) || p.ultimi >= p.giorni) return null;
-    return { quota: p.diCui / -totale, totale, giorni: p.ultimi };
+    if (!(totale < 0) || !(p.diCui > 0) || !(p.ultimi > 0) || giorniDaSedute(p.ultimi) >= p.giorni) return null;
+    return { quota: p.diCui / -totale, totale, sedute: p.ultimi, giorni: giorniDaSedute(p.ultimi) };
   }
 
   window.scenarioAperto = () => aperto;
@@ -244,6 +245,14 @@
   const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
   // «24 dic»; con l'anno se non è quello della data di analisi
   const dataBreve = d => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === dataAnalisiDate().getFullYear() ? undefined : 'numeric' });
+  // Chiusura n sedute prima della data a cui arriva lo scenario (lunedì-venerdì)
+  function seduteIndietro(giorni, n) {
+    const d = new Date(dataAnalisiDate()), feriale = () => d.getDay() % 6 !== 0;
+    d.setDate(d.getDate() + giorni);
+    while (!feriale()) d.setDate(d.getDate() - 1);
+    while (n > 0) { d.setDate(d.getDate() - 1); if (feriale()) n--; }
+    return d;
+  }
   const conSegno = (v, dec) => (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 2 });
 
   // Accanto a ogni campo il valore che ne esce, calcolato sui dati veri della scheda: in grigio
@@ -290,7 +299,8 @@
     el('scVolAuto').setAttribute('aria-pressed', auto);
     el('scVolMano').setAttribute('aria-pressed', !auto);
     el('scMano').hidden = auto;
-    // «Di cui»: conta solo per la stima, e con almeno due giorni. Sotto, i prezzi del tratto da confrontare sul grafico
+    // «Di cui»: conta solo per la stima, e con almeno due giorni. Sotto, data e prezzi del tratto da
+    // confrontare sul grafico: la chiusura da cui parte, contando le sedute all'indietro (senza tener conto dei festivi)
     const tratto = trattoFinale(p);
     el('scRigaCalo').hidden = !auto || p.giorni < 2;
     [['scDiCui', p.diCui], ['scUltimi', p.ultimi]].forEach(([id, v]) => {
@@ -299,8 +309,8 @@
     const arrivo = window.spotScenarioDati(sd, spot), inizio = tratto ? arrivo + spot * p.diCui / 100 : 0;
     const primaParte = tratto ? Math.round((inizio / spot - 1) * 1000) / 10 : 0;
     el('scCaloEsito').textContent = tratto
-      ? 'da ' + formatPrezzo(inizio) + ' a ' + formatPrezzo(arrivo) + ' · prima ' + (primaParte ? conSegno(primaParte, 1) + '% in ' : 'fermo per ') + (p.giorni - p.ultimi) + ' gg'
-      : (!p.diCui ? '' : (p.ultimi >= p.giorni ? 'gli ultimi giorni devono essere meno di ' + p.giorni : (p.ultimi ? 'vale solo se il prezzo scende' : 'scrivi in quanti giorni')));
+      ? dataBreve(seduteIndietro(p.giorni, p.ultimi)) + ' ' + formatPrezzo(inizio) + ' → ' + data(p.giorni) + ' ' + formatPrezzo(arrivo) + ' · prima ' + (primaParte ? conSegno(primaParte, 1) + '%' : 'fermo')
+      : (!p.diCui ? '' : (!p.ultimi ? 'scrivi in quante sedute (1-5)' : (giorniDaSedute(p.ultimi) >= p.giorni ? 'troppe sedute per ' + p.giorni + ' giorni' : 'vale solo se il prezzo scende')));
     el('scCaloEsito').classList.toggle('variata', !!tratto);
     const f = numero('volAtm'), b = document.body.classList.contains('modo-azioni') ? 0 : numero('volAtmBack');
     const atm = lato => sd ? window.conDatiScenario(() => volAtmPerLato({ lato })) * 100 : (lato === 'BACK' ? b : f);
@@ -438,7 +448,7 @@
     }
     if (!sd.auto) return '';
     if (!(numero('volAtm') > 0 || numero('volAtmBack') > 0)) return 'Per stimare la volatilità serve la Vol ATM %, accanto al Prezzo Spot.';
-    return window.spotScenarioDati(sd, spot) / spot < 0.97 && (sd.tratto ? sd.tratto.giorni : sd.giorni) <= 1
+    return window.spotScenarioDati(sd, spot) / spot < 0.97 && (sd.tratto ? sd.tratto.sedute : sd.giorni) <= 1
       ? 'Oltre il −3% in un giorno la stima della volatilità può sbagliare anche del doppio, in più o in meno.'
       : (window.spotScenarioDati(sd, spot) / spot < 0.97 && sd.giorni > 7 && !sd.tratto ? 'Stima per un calo graduale. Se la fine è più rapida, scrivila in «Di cui».' : '');
   }
@@ -469,7 +479,7 @@
   // ---- I MIEI SCENARI ----
   // Combinazioni di variazioni da riprovare con un tocco: riempiono i campi della pagina
   function nomeScenario(s) {
-    const giorni = s.giorni ? 'tra ' + s.giorni + (s.giorni === 1 ? ' giorno' : ' giorni') + (s.diCui ? ', di cui ' + conSegno(-s.diCui) + '% negli ultimi ' + s.ultimi : '') : '';
+    const giorni = s.giorni ? 'tra ' + s.giorni + (s.giorni === 1 ? ' giorno' : ' giorni') + (s.diCui ? ', di cui ' + conSegno(-s.diCui) + '% ' + (s.ultimi === 1 ? 'nell\'ultima seduta' : 'nelle ultime ' + s.ultimi + ' sedute') : '') : '';
     const parti = [
       [s.dPrezzo ? 'Prezzo ' + conSegno(s.dPrezzo) + (s.unitaPrezzo === 'pt' ? ' punti' : '%') : '', giorni].filter(Boolean).join(' '),
       s.dvStrike ? 'implicita ' + conSegno(s.dvStrike) : '', s.dvAtm ? 'ATM ' + conSegno(s.dvAtm) : '',
@@ -525,9 +535,10 @@
     el('sc' + nome + 'Meno').addEventListener('click', () => imposta(prova()[campo] - passo()));
     el('sc' + nome + 'Piu').addEventListener('click', () => imposta(prova()[campo] + passo()));
   });
-  // «Di cui»: quanto del calo è avvenuto alla fine, e in quanti giorni. Il segno non conta: è sempre un calo
+  // «Di cui»: quanto del calo è avvenuto alla fine, e in quante sedute (al massimo una settimana).
+  // Il segno non conta: è sempre un calo
   el('scDiCui').addEventListener('input', () => { prova().diCui = Math.min(99, Math.abs(parseFloat(el('scDiCui').value)) || 0); aggiorna(); });
-  el('scUltimi').addEventListener('input', () => { prova().ultimi = Math.max(0, Math.round(parseFloat(el('scUltimi').value)) || 0); aggiorna(); });
+  el('scUltimi').addEventListener('input', () => { prova().ultimi = Math.min(SEDUTE_MAX, Math.max(0, Math.round(parseFloat(el('scUltimi').value)) || 0)); aggiorna(); });
   ['scDiCui', 'scUltimi'].forEach(id => el(id).addEventListener('blur', () => window.aggiornaSimulazione()));
   // Cambio di unità: resta lo stesso prezzo simulato
   el('scUnita').addEventListener('change', () => {
