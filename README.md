@@ -114,6 +114,8 @@ sul PC, una pagina sul telefono. Regole:
   sotto i giorni, dalla data di analisi alla scadenza più vicina. Grafico e barre stanno in una schermata.
 - «Cosa succede»: P&L Now, ogni opzione, P&L a scadenza, probabilità e greche, adesso e nello scenario. In fondo
   alla barra dei giorni si è alla chiusura della scadenza, e la probabilità è 0% o 100%.
+- Sotto il P&L Now la variazione è divisa tra tempo, prezzo e volatilità: prima passano i giorni a prezzo e
+  volatilità fermi, poi si muove il prezzo, il resto è la volatilità. Con una parte sola la riga non compare.
 - I numeri sono quelli che darebbe una comparazione con lo stesso prezzo, giorno e volatilità. Con una scadenza
   sola il breakeven non si sposta mai. Con due o più (calendar, diagonali) si sposta in due casi, e una nota lo
   dice: si scrive a mano un'altra VI, e le opzioni che restano vive dopo la prima scadenza valgono di più o di
@@ -140,7 +142,9 @@ la regola non è tarata (in 10 sedute l'S&P 500 non ci è quasi mai arrivato) e 
 impossibili, con la P&L Now a onde e anche sotto il P&L a scadenza. Così ai bordi del grafico le due linee si
 ricongiungono.
 
-Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo. Negli altri asset la vol resta quella
+Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo: muovendo il prezzo il punto scorre sulla
+curva, che cambia forma solo con i giorni, con una VI scritta a mano o con VIX e future VIX. Per questo la
+curva si vede appena si apre Scenario, con il punto sullo spot (`scenarioCurva`, `js/what-if.js`). Negli altri asset la vol resta quella
 inserita, salvo le variazioni scritte a mano.
 
 Sono stime. Regola del prezzo: S&P 500 e VIX dal 2000, movimenti da 1 a 10 sedute; curva degli strike:

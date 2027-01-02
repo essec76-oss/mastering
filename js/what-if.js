@@ -70,6 +70,15 @@
       auto: window.volAutomaticaAccesa() && !!(p.giorni || p.dPrezzo)
     };
   };
+  // Scenario da disegnare sul grafico. Con «Automatica» la tratteggiata c'è già prima di muovere qualcosa:
+  // vale per tutti i prezzi, e il movimento fa scorrere il punto lungo la curva. Serve la Vol ATM e
+  // almeno un'opzione aperta, altrimenti sarebbe uguale alla linea continua.
+  window.scenarioCurva = function () {
+    const sd = window.scenarioDatiAttivo();
+    if (sd || !aperto || !window.volAutomaticaAccesa()) return sd;
+    if (!(numero('prezzoSpot') > 0) || !(numero('volAtm') > 0 || numero('volAtmBack') > 0) || !aperte().length) return null;
+    return { giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, pct: 0, pt: 0, auto: true };
+  };
   // Spot dello scenario: spot × (1 + %) + punti
   window.spotScenarioDati = function (sd, spot) {
     if (!sd || !(spot > 0)) return spot;
@@ -79,8 +88,8 @@
   // Esegue fn con i dati dello scenario: tempo e volatilità come le curve tratteggiate,
   // e lo spot spostato dal movimento di prezzo (campo Prezzo Spot cambiato solo durante
   // il calcolo e poi ripristinato). Senza variazioni in corso esegue fn e basta.
-  window.conDatiScenario = function (fn) {
-    const sd = window.scenarioDatiAttivo();
+  // sd: uno scenario diverso da quello in corso (divisione tra tempo, prezzo e volatilità).
+  window.conDatiScenario = function (fn, sd = window.scenarioDatiAttivo()) {
     if (!sd) return fn();
     const inp = el('prezzoSpot');
     const prima = inp ? inp.value : '';
@@ -306,6 +315,29 @@
     f.greche.delta = deltaNettoTotale(s, rc);
     return f;
   }
+  // Da dove viene la variazione del P&L Now: prima passano i giorni a prezzo e volatilità fermi, poi si muove
+  // il prezzo, il resto è la volatilità. Le tre parti sommano alla variazione tra parentesi.
+  // Con una parte sola la riga non compare: direbbe lo stesso numero.
+  function partiVariazione(sd, prima, dopo) {
+    const riga = el('scParti');
+    riga.textContent = '';
+    if (!dopo || !isFinite(dopo.now - prima.now)) return;
+    const fermo = { ...sd, dvStrike: 0, dvAtm: 0, dvStorica: 0, auto: false };
+    const pnl = s => window.conDatiScenario(() => foto(false).now, s);
+    const tempo = sd.giorni ? pnl({ ...fermo, pct: 0, pt: 0 }) : prima.now;
+    const prezzo = (sd.pct || sd.pt) ? pnl(fermo) : tempo;
+    const parti = [['Tempo', tempo - prima.now], ['Prezzo', prezzo - tempo], ['Volatilità', dopo.now - prezzo]]
+      .filter(([, v]) => Math.abs(v) >= 0.005);
+    if (parti.length < 2) return;
+    parti.forEach(([nome, v]) => {
+      const parte = document.createElement('span'), valore = document.createElement('b');
+      parte.textContent = nome + ' ';
+      valore.textContent = conSegno(v, 2);
+      valore.className = segno(v);
+      parte.append(valore);
+      riga.append(parte);
+    });
+  }
   // Variazione in $. Sopra i 100 $ senza centesimi: è una stima, e la riga sta anche sul telefono
   window.testoVariazione = usd => Math.abs(usd) < 0.005 ? '$0' : (Math.abs(usd) < 100 ? formatDollari(usd)
     : (usd > 0 ? '+$' : '−$') + Math.round(Math.abs(usd)).toLocaleString('en-US'));
@@ -375,6 +407,7 @@
   function nota(sd, prima, dopo) {
     const spot = numero('prezzoSpot');
     if (!(spot > 0)) return 'Scrivi il Prezzo Spot per provare uno scenario.';
+    if (!sd && window.scenarioCurva()) return 'La tratteggiata è il P&L Now a ogni prezzo, con la sua volatilità: muovi il prezzo e il punto la segue.';
     if (!sd) return 'Cambia prezzo, giorni o volatilità e vedi qui cosa accadrebbe. I dati veri non si toccano.';
     // Superata la prima scadenza, quello che resta guarda alla successiva
     if (dopo.scadenza && dopo.scadenza !== prima.scadenza) {
@@ -401,6 +434,7 @@
     el('scPnlDopo').textContent = euro((dopo || prima).now);
     el('scPnlDopo').className = segno((dopo || prima).now);
     el('scPnlDiff').textContent = dopo && isFinite(diff) ? '(' + conSegno(diff, 2) + ')' : '';
+    partiVariazione(sd, prima, dopo);
     el('scNota').textContent = nota(sd, prima, dopo);
     tabellaOpzioni(sd, diff);
     if (!tutto) return;

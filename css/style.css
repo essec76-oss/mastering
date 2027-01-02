@@ -449,6 +449,10 @@ select:focus {
 .sc-pnl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .sc-pnl b { font-size: 22px; }
 .sc-prima { color: var(--muted); }
+/* Da dove viene la variazione: tempo, prezzo, volatilità */
+.sc-parti { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 2px 0; color: var(--muted); font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.sc-parti:empty { display: none; }
+.sc-parti span { white-space: nowrap; }
 .sc-pannello .green { color: var(--green); }
 .sc-pannello .red { color: var(--red); }
 .sc-nota { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
