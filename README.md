@@ -180,21 +180,18 @@ prezzo dell'opzione, in % del movimento:
 | Rialzi | 24 | 23 | 17.5 |
 | Cali | 15 | 13 | 13 |
 
-«Calo in … giorni» (`calo`, dai due giorni in su): in quanti dei giorni scelti avviene la discesa. Vuoto = tutto il
-periodo, che resta la stima migliore in media. Verifica sui cali oltre il 2% delle opzioni ES da luglio a
-dicembre 2026 (ore 18 UTC, quattro scadenze, 738 coppie di date fino a 45 giorni), errore sul prezzo in % del movimento:
+«Di cui −X% negli ultimi N giorni» (`diCui`, `ultimi`, dai due giorni in su): il calo totale resta quello di «Prezzo», ma la
+parte finale avviene in N giorni di calendario. Prima si stima la vol dopo il calo graduale, poi da lì quella dopo il tratto
+rapido (`volAtmDopoTratti`). A 0 vale tutto il periodo. Verifica sui cali oltre il 2% in 8-45 giorni delle opzioni ES da luglio
+a dicembre 2026 (ore 18 UTC, quattro scadenze, 677 coppie di date), errore sul prezzo in % del movimento: tutto il periodo 11.7,
+con il calo vero degli ultimi 3 giorni 10.8 (ultimi 4: 11.4, ultimi 7: 12.9), tutto il calo messo negli ultimi 7 giorni 22.9.
+Serve quindi a descrivere un movimento, non a rendere la stima più precisa in media.
 
-| Giorni passati | A VI ferma | Tutto il periodo | Calo negli ultimi 7 |
-|---|---|---|---|
-| 8 - 14 | 13 | 10 | 12 |
-| 15 - 21 | 16 | 11 | 16 |
-| 22 - 30 | 14 | 10 | 23 |
-| 31 - 45 | 14 | 13 | 33 |
-
-Ridurlo serve per provare un crollo: put MES 4450 dal 10 luglio al 7 agosto 2024 (−7.4% in 28 giorni, VIX da 12.9
-a 27.9), P&L vero −515, stima −300 su tutto il periodo e −500 con il calo negli ultimi 7. Partendo da una vol molto
-bassa (VIX sotto 13) e oltre le 10 sedute la regola sta bassa di 1-2 punti di VIX (1999-2018). Una correzione fissa
-è stata provata e non messa: sul 2024 recupera 47 $ su 214 e sulle ES del 2026 l'errore passa da 11.9 a 12.5.
+Caso limite: put MES 4450 dal 10 luglio al 7 agosto 2024 (−7.4% in 28 giorni, VIX da 12.9 a 27.9), P&L vero −515, stima −300
+su tutto il periodo e −477 con il 5.5% negli ultimi 3 giorni. Partendo da una vol molto bassa (VIX sotto 13) e oltre le 10 sedute la regola sta bassa di 1-2 punti di
+VIX (1999-2018). Ripartendo dalla lettura reale del 2 agosto la stima è −485: con l'operazione in corso conviene aprire
+Scenario dall'ultima comparazione. Una correzione fissa è stata provata e non messa: sul 2024 recupera 47 $ su 214 e sulle ES
+del 2026 l'errore passa da 11.9 a 12.5.
 
 Limiti noti: nei rialzi la stima resta prudente (a fine 2026 la vol è scesa ancora di più); nei crolli oltre il
 3% in una sola seduta esagera. Il 5 novembre la vol ATM di gennaio salì di 3.3 punti contro i 6.1 stimati,

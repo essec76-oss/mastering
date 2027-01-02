@@ -420,6 +420,8 @@ select:focus {
 .sc-comandi h4:first-child { margin-top: 2px; }
 .sc-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 42px; }
 .sc-riga[hidden] { display: none; }
+.sc-dicui .sc-esito { flex-basis: 100%; text-align: right; }
+.sc-dicui .sc-esito:empty { display: none; }
 .sc-riga > label, .sc-riga > .sc-nome { flex: 0 0 62px; }
 .sc-mano { margin-bottom: 4px; }
 .sc-mano .sc-riga > label { color: var(--muted); }

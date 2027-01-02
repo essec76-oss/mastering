@@ -119,6 +119,7 @@ body.scenario-aperto .chart-panel { overflow: clip; padding-top: 0; }
 /* Comandi, P&L, curva e le due barre insieme nello schermo, senza scorrere */
 body.scenario-aperto .chart-panel #payoffChart { height: clamp(220px, 40vh, 460px) !important; height: clamp(220px, calc(100svh - var(--barra) - 388px), 460px) !important; }
 body.scenario-aperto .chart-panel:has(#scRigaCalo:not([hidden])) #payoffChart { height: clamp(220px, calc(100svh - var(--barra) - 430px), 460px) !important; }
+body.scenario-aperto .chart-panel:has(#scRigaCalo:not([hidden]) #scCaloEsito:not(:empty)) #payoffChart { height: clamp(220px, calc(100svh - var(--barra) - 452px), 460px) !important; }
 
 /* ---------- Telefono girato: il grafico prende tutto lo schermo ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
