@@ -68,8 +68,7 @@
       if (o.attivo === false || o.stato === 'CHIUSA') return;
       if (mondoOpzione(o) !== mondo) return;
       if (!o.scadenza) return;
-      const T = anniAllaScadenza(o.scadenza); // in ore: corretto anche a 0 DTE
-      if (T == null || T <= 0) return;
+      if (!nonScaduta(anniAllaScadenza(o.scadenza))) return; // in ore: corretto anche a 0 DTE
       if (minScad === null || o.scadenza < minScad) minScad = o.scadenza;
     });
     return minScad;
@@ -103,7 +102,10 @@
     if (mode === 'expiry') {
       if (firstExpiry && opz.scadenza && opz.scadenza > firstExpiry) {
         const Tres = yearsBetween(firstExpiry, opz.scadenza);
-        const teo = modelPrice(S, opz, Tres, tipo);
+        // L'opzione che resta viva vale con la VI della riga. Nello Scenario conta la variazione scritta a
+        // mano (e il breakeven si sposta, come in una comparazione con quella VI), non la stima automatica:
+        // prezzo e giorni, da soli, non spostano il breakeven
+        const teo = modelPrice(S, opz, Tres, tipo, volPerOpzione(opz));
         valoreOpzione = teo === null ? intrinseco : teo;
       } else {
         valoreOpzione = intrinseco;
@@ -254,7 +256,7 @@
       const spot = (opz.lato === 'BACK') ? S + basis : S;
       const T = opz.scadenza ? anniAllaScadenza(opz.scadenza) : 0;
       if (!(K > 0) || !(spot > 0) || T == null) return;
-      const vol = volPerOpzione(opz);
+      const vol = volPerOpzione(opz, spot, T);
       const tipo = (opz.tipo || 'PUT').toLowerCase() === 'call' ? 'call' : 'put';
       const modello = (t, v = vol) => suSpot(opz.strumento)
         ? blackScholes(spot, K, Math.max(0, t), v, tipo, r, q)
@@ -299,6 +301,7 @@
     if (!(volPct > 0) || !(partenza > 0) || !(K > 0)) return NaN;
     let T = nearestOptionYears(scheda);
     if (T === null && haFuturiNelMondo(rc)) T = 30 / 365.25;
+    if (T === 0) return partenza > K ? 100 : 0; // ultimo giorno dello scenario: il prezzo è quello
     if (!(T > 0)) return NaN;
     const rFree = (parseFloat(el('riskFree') && el('riskFree').value) || 0) / 100;
     const mu = suSpot(mondoAttivo()) ? rFree : 0;
@@ -461,10 +464,26 @@ let rotellaZoomAttiva = false;
   function strikeAperti(scheda) { return lineeStrike(scheda).map(l => l.x); }
 
   // Strike della scheda attiva e, se le sue curve sono accese, della comparazione
-  // precedente: «Centra» li inquadra tutti
+  // precedente, più il prezzo dello scenario: «Centra» li inquadra tutti
   function strikeDaInquadrare() {
     const precAccesa = ['showExpiryPrecedente', 'showNowPrecedente'].some(id => el(id) && el(id).checked);
-    return strikeAperti(schedaAttiva()).concat(precAccesa ? strikeAperti(schedaPrecedente()) : []);
+    return strikeAperti(schedaAttiva()).concat(precAccesa ? strikeAperti(schedaPrecedente()) : [], prezzoScenario() || []);
+  }
+
+  // Prezzo del sottostante nello scenario acceso (null = nessun movimento di prezzo)
+  function prezzoScenario() {
+    const sd = window.scenarioDatiAttivo ? window.scenarioDatiAttivo() : null;
+    const spot = spotSenzaScenario > 0 ? spotSenzaScenario : (parseFloat(el('prezzoSpot').value) || 0);
+    return (sd && (sd.pct || sd.pt) && spot > 0) ? window.spotScenarioDati(sd, spot) : null;
+  }
+
+  // Prezzo dello scenario fuori dal grafico: la vista si allarga quanto basta per vederlo
+  function inquadraScenario() {
+    const S = prezzoScenario();
+    if (!S || chartView.xMin == null) return;
+    const aria = (chartView.xMax - chartView.xMin) * 0.08;
+    if (S < chartView.xMin) chartView.xMin = Math.max(prezzoMinimoAsse(), S - aria);
+    if (S > chartView.xMax) chartView.xMax = S + aria;
   }
 
   function defaultChartRange(spot) {
@@ -607,13 +626,9 @@ let rotellaZoomAttiva = false;
     
     chartView.breakevens = bes;
     const popAttiva = calcolaPOP(scheda, spot, bes, rc, scan.minS, scan.maxS);
-    // Con uno scenario acceso le etichette BE e POP mostrano i dati dello scenario
-    // (le aggiorna calcolaTutto): qui solo senza scenario
-    if (!(window.scenarioDatiAttivo && window.scenarioDatiAttivo())) {
-      updateBreakevenLabels(bes, spot);
-      updatePOPLabel(popAttiva);
-      updateToccoLabel(calcolaTocco(scheda, spot, bes, rc));
-    }
+    updateBreakevenLabels(bes, spot);
+    updatePOPLabel(popAttiva);
+    updateToccoLabel(calcolaTocco(scheda, spot, bes, rc));
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
     const centered = centeredChartRange(spot, bes, strikeDaInquadrare());
     chartView.userMoved = false;
@@ -695,15 +710,27 @@ let rotellaZoomAttiva = false;
     return sets;
   }
 
-  function findBreakevens(pts) {
+  // Prezzi dove il P&L a scadenza passa per lo zero. pnl (facoltativo) = P&L a scadenza a un prezzo:
+  // con quello il punto si cerca per bisezione tra i due campioni. Con le curve (calendar, diagonali) la
+  // retta tra campioni distanti sbagliava di qualche punto, e di decine se l'intervallo era largo.
+  function findBreakevens(pts, pnl) {
     const out = [];
+    const passaggio = (da, a, valoreDa) => {
+      for (let k = 0; k < 50 && a - da > 1e-6; k++) {
+        const m = (da + a) / 2, v = pnl(m);
+        if (!isFinite(v)) break;
+        if ((v > 0) === (valoreDa > 0)) da = m; else a = m;
+      }
+      return (da + a) / 2;
+    };
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1].pnlExpiry;
       const b = pts[i].pnlExpiry;
       if (!isFinite(a) || !isFinite(b)) continue;
       if ((a <= 0 && b > 0) || (a >= 0 && b < 0)) {
         const frac = a === b ? 0 : (0 - a) / (b - a);
-        out.push(pts[i - 1].S + frac * (pts[i].S - pts[i - 1].S));
+        out.push(pnl && a !== 0 && b !== 0 ? passaggio(pts[i - 1].S, pts[i].S, a)
+          : pts[i - 1].S + frac * (pts[i].S - pts[i - 1].S));
       }
       if (b === 0 && i + 1 < pts.length) {
         const c = pts[i + 1].pnlExpiry;
@@ -815,9 +842,10 @@ let rotellaZoomAttiva = false;
     let hi = Math.max(maxS, spot * 1.45);
     if (!(hi > lo)) return [];
     let bes = [];
+    const pnl = S => pnlCombinatoAt(scheda, S, 'expiry', rc);
     for (let iter = 0; iter < 6; iter++) {
       const pts = buildPayoffPointsDense(scheda, lo, hi, rc);
-      bes = findBreakevens(pts);
+      bes = findBreakevens(pts, pnl);
       const p0 = pts[0], p1 = pts[1], pN = pts[pts.length - 1], pN1 = pts[pts.length - 2];
       let expLo = false, expHi = false, newLo = lo, newHi = hi;
       if (p0 && p1 && isFinite(p0.pnlExpiry) && isFinite(p1.pnlExpiry) && p1.S > p0.S) {
@@ -853,7 +881,7 @@ let rotellaZoomAttiva = false;
     if (v == null || !isFinite(v) || !(spot > 0)) return null;
     const volBase = parseFloat(el('volAtm') && el('volAtm').value) || 0;
     // Dati con lo scenario: + variazione VI ATM, come la POP
-    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + (scenarioWhatIf.dvAtm || 0)) : volBase;
+    const volPct = (scenarioWhatIf && volBase > 0) ? Math.max(0.01, volBase + dvAtmScenario(false)) : volBase;
     const vol = volPct / 100;
     if (!(vol > 0)) return null;
     let T = nearestOptionYears(schedaAttiva());
@@ -1227,31 +1255,18 @@ let rotellaZoomAttiva = false;
 
     const scan = scanRangeForBE(spot);
     const scanMin = scan.minS, scanMax = scan.maxS;
-    // Breakeven e POP reali: servono al grafico e alla comparazione tra schede
+    // Breakeven e POP: servono al riepilogo, al grafico e alla comparazione tra schede
     chartView.breakevens = findBreakevensRobust(scheda, spot, scanMin, scanMax, rc);
     const popAttiva = calcolaPOP(scheda, spot, chartView.breakevens, rc, scanMin, scanMax);
     scheda.popUltima = (popAttiva && isFinite(popAttiva.total)) ? popAttiva.total : null;
 
-    // Dati del riepilogo (delta, BE, POP, comparazione, riquadri): con uno scenario
-    // acceso seguono le sue variazioni (spot spostato, tempo, volatilità)
-    const conDati = (typeof window.conDatiScenario === 'function') ? window.conDatiScenario : (fn => fn());
-    conDati(() => {
-      const inScenario = !!(window.scenarioDatiAttivo && window.scenarioDatiAttivo());
-      const spotD = parseFloat(el('prezzoSpot').value) || spot;
-      const rcD = inScenario ? calcolaTutteLeColonne(scheda) : rc;
-      let besD = chartView.breakevens, popD = popAttiva;
-      if (inScenario) {
-        const scanD = scanRangeForBE(spotD);
-        besD = findBreakevensRobust(scheda, spotD, scanD.minS, scanD.maxS, rcD);
-        popD = calcolaPOP(scheda, spotD, besD, rcD, scanD.minS, scanD.maxS);
-      }
-      updateBreakevenLabels(besD, spotD);
-      updatePOPLabel(popD);
-      updateToccoLabel(calcolaTocco(scheda, spotD, besD, rcD));
-      // Riepilogo comparazione: va chiamato dopo updatePOPLabel
-      aggiornaHeaderComparazione(spotD);
-      aggiornaRiquadriRiepilogo(scheda, rcD, spotD, besD);
-    });
+    // Dati del riepilogo (delta, BE, POP, comparazione, riquadri)
+    updateBreakevenLabels(chartView.breakevens, spot);
+    updatePOPLabel(popAttiva);
+    updateToccoLabel(calcolaTocco(scheda, spot, chartView.breakevens, rc));
+    // Riepilogo comparazione: va chiamato dopo updatePOPLabel
+    aggiornaHeaderComparazione(spot);
+    aggiornaRiquadriRiepilogo(scheda, rc, spot, chartView.breakevens);
 
     const sig = structureSignature();
     const structureChanged = sig !== chartView._sig;
@@ -1264,6 +1279,7 @@ let rotellaZoomAttiva = false;
       chartView.baseMin = centered.minS;
       chartView.baseMax = centered.maxS;
     }
+    inquadraScenario();
 
     const showExpiryC = el('showExpiryCorrente')   ? el('showExpiryCorrente').checked   : true;
     const showNowC    = el('showNowCorrente')      ? el('showNowCorrente').checked      : true;
@@ -1345,6 +1361,7 @@ let rotellaZoomAttiva = false;
     const pts = corrente ? corrente.pts : [];
     if (!pts.length) {
       chartGeom = null;
+      if (window.allineaCursorePrezzo) window.allineaCursorePrezzo(null);
       svg.innerHTML = `<text x="${W/2}" y="${H/2}" fill="#8b93a7" font-size="13" text-anchor="middle">Inserisci una posizione per vedere il payoff</text>`;
       return;
     }
@@ -1379,49 +1396,32 @@ let rotellaZoomAttiva = false;
       ? pts.map(p => valoriAt(p.S, conGreche, conPop, spot)) : null;
     // Payoff nascosto + una sola greca accesa: l'asse Y diventa quello reale della greca.
     // Payoff visibile (o più greche insieme): ogni greca ha una scala propria a tutta altezza.
-    // Scenari what-if accesi (solo scheda corrente): P&L Now e greche ricalcolati con
-    // vol e tempo spostati (what-if.js); POP dello scenario per le etichette.
+    // Scenario aperto con una variazione (solo scheda corrente): P&L Now e greche ricalcolati
+    // con vol e tempo spostati (what-if.js); i suoi numeri stanno nella pagina Scenario.
     // La P&L Now dello scenario segue il pulsante «Now (teorico)»: spento il Now
     // originale, sparisce anche quella (le greche seguono i propri pulsanti).
     const pnlScenari = !!vis.corrente.now;
-    const scenari = (typeof window.whatIfAttivi === 'function' && corrente.scheda && corrente.rc)
-      ? window.whatIfAttivi().map(sc => window.conScenarioWhatIf(sc, () => {
+    const TRATTO_SCENARIO = '7,4';
+    const scenari = (window.scenarioDatiAttivo && corrente.scheda && corrente.rc)
+      ? [window.scenarioDatiAttivo()].filter(Boolean).map(sc => window.conScenarioWhatIf(sc, () => {
           // Curve proprie solo se cambiano davvero: VI (strike) o tempo. VI ATM e prezzo
           // non spostano la P&L Now: cambiano il POP (e il prezzo ha il suo segno sul grafico).
-          const curva = !!(sc.dvStrike || sc.giorni > 0);
-          let sPrezzo = null;
-          if (sc.dPrezzo) {
-            // Nuovo prezzo: spot × (1 + %) + punti (anche con più scenari sommati)
-            const s2 = window.spotScenarioDati ? window.spotScenarioDati(sc, spot) : spot;
-            if (s2 > 0) sPrezzo = s2;
-          }
+          // Con la vol automatica cambia sempre: ogni prezzo della curva ha la sua VI.
+          const curva = !!(sc.dvStrike || sc.giorni > 0 || sc.auto);
+          const sPrezzo = (sc.pct || sc.pt) ? window.spotScenarioDati(sc, spot) : null;
           // Curva POP dello scenario (vol storica: le VI non la toccano): cambia con lo
           // scostamento temporale, con il movimento di prezzo (la S parte dal nuovo prezzo)
-          // e con la variazione della vol storica (voce «Volatilità storica»)
+          // e con la variazione della vol storica (voce «Storica»)
           const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo || sc.dvStorica);
-          // POP dello scenario: con tempo o VI cambiano anche i breakeven (es. calendar),
-          // ricalcolati come nel riepilogo
-          let besSc = breakevens;
-          if (curva) {
-            const scanSc = scanRangeForBE(sPrezzo || spot);
-            besSc = findBreakevensRobust(corrente.scheda, sPrezzo || spot, scanSc.minS, scanSc.maxS, corrente.rc);
-          }
-          const popSc = calcolaPOP(corrente.scheda, sPrezzo || spot, besSc, corrente.rc);
           return {
-            nome: sc.nome, dash: sc.dash, sPrezzo,
+            dash: TRATTO_SCENARIO, sPrezzo,
             pnl: (curva && pnlScenari) ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,
             pnlPrezzo: (sPrezzo && pnlScenari) ? pnlCombinatoAt(corrente.scheda, sPrezzo, 'now', corrente.rc) : null,
             greche: ((curva && conGreche) || curvaPop)
-              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null,
-            pop: (popSc && isFinite(popSc.total)) ? popSc.total : null
+              ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null
           };
         }))
       : [];
-    // POP attuale, per confronto con quello degli scenari (legenda)
-    const popAttuale = scenari.length ? (() => {
-      const p0 = calcolaPOP(corrente.scheda, spot, breakevens, corrente.rc);
-      return (p0 && isFinite(p0.total)) ? p0.total : null;
-    })() : null;
     if (pnlScenari) scenari.forEach(sc => { if (sc.pnl) ys = ys.concat(sc.pnl.filter(v => isFinite(v))); });
 
     const grecaSolaReale = !!gtot && !payoffVisibile && grecheAttive.length === 1;
@@ -1596,7 +1596,8 @@ let rotellaZoomAttiva = false;
         // Versioni what-if della greca: stessa scala della greca base
         // (uno scenario può avere solo la POP o solo le greche: si usa solo se ha questa curva)
         const valsSc = scenari.filter(sc => sc.greche && sc.greche.length && (gr.key in sc.greche[0]))
-          .map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }));
+          .map(sc => ({ sc, v: sc.greche.map(g => g[gr.key]) }))
+          .filter(o => o.v.some(v => isFinite(v))); // POP oltre l'ultima scadenza: niente curva
         const tutti = vals.concat(...valsSc.map(o => o.v)).filter(v => isFinite(v));
         const isPop = gr.key === 'pop';
         // POP senza vol storica (o senza scadenza): avviso al posto della curva
@@ -1676,18 +1677,34 @@ let rotellaZoomAttiva = false;
       }
     }
 
-    // Scenari con movimento di prezzo: linea sul nuovo prezzo (tratteggio dello scenario,
-    // colore del P&L Now) e punto sulla P&L Now dello scenario con prezzo e valore.
-    // Seguono il pulsante «Now (teorico)» come le curve degli scenari.
+    // Scenario con movimento di prezzo: linea sul nuovo prezzo (tratteggiata, colore del
+    // P&L Now) e punto sulla P&L Now dello scenario con il valore (il prezzo si legge nei comandi).
+    // Segue il pulsante «Now (teorico)» come la curva dello scenario.
     if (pnlScenari) scenari.forEach(sc => {
       if (!sc.sPrezzo || !isFinite(sc.pnlPrezzo) || sc.sPrezzo < xMin || sc.sPrezzo > xMax) return;
       const px = xPix(sc.sPrezzo), py = Math.max(padT, Math.min(H - padB, yPix(sc.pnlPrezzo)));
       svgContent += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="${corrente.colore}" stroke-width="1.2" stroke-dasharray="${sc.dash}" opacity="0.8"/>`;
       svgContent += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#0d1117" stroke="${corrente.colore}" stroke-width="2"/>`;
+      const testo = `P&amp;L ${sc.pnlPrezzo >= 0 ? '+' : ''}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      // La scritta va dove non passano le curve: sopra o sotto il punto, prima dal lato con più spazio
+      const larg = testo.replace('&amp;', '&').length * 6;
+      const curve = [corrente.pts.map((p, i) => [p.S, sc.pnl ? sc.pnl[i] : p.pnlNow])];
+      [[corrente, vis.corrente], [precedente, vis.precedente]].forEach(([c, v]) => {
+        if (!c || !v) return;
+        if (v.expiry) curve.push(c.pts.map(p => [p.S, p.pnlExpiry]));
+        if (v.now) curve.push(c.pts.map(p => [p.S, p.pnlNow]));
+      });
+      const punti = curve.flat().map(([S, v]) => [xPix(S), yPix(v)]);
+      const posto = (destra, y) => {
+        const x = destra ? px + 7 : px - 7 - larg;
+        const fuori = x < padL || x + larg > W - padR || y - 10 < padT || y + 3 > H - padB;
+        const urti = punti.filter(([cx, cy]) => cx > x - 2 && cx < x + larg + 2 && cy > y - 12 && cy < y + 5).length;
+        return { destra, y, urti: urti + (fuori ? 1e4 : 0) };
+      };
       const aDestra = px < padL + plotW * 0.6;
-      const segno = sc.pnlPrezzo >= 0 ? '+' : '';
-      const testo = `${sc.nome} · ${formatPrezzo(sc.sPrezzo)} · P&amp;L ${segno}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      svgContent += `<text x="${(aDestra ? px + 7 : px - 7).toFixed(1)}" y="${(py - 9).toFixed(1)}" fill="${corrente.colore}" font-size="11" font-weight="600" text-anchor="${aDestra ? 'start' : 'end'}" stroke="#0d1117" stroke-width="3" paint-order="stroke">${testo}</text>`;
+      const scelto = [-9, 18, -25, 34, -41, 50].flatMap(dy => [posto(aDestra, py + dy), posto(!aDestra, py + dy)])
+        .reduce((meglio, p) => (p.urti < meglio.urti ? p : meglio));
+      svgContent += `<text x="${(scelto.destra ? px + 7 : px - 7).toFixed(1)}" y="${scelto.y.toFixed(1)}" fill="${corrente.colore}" font-size="11" font-weight="600" text-anchor="${scelto.destra ? 'start' : 'end'}" stroke="#0d1117" stroke-width="3" paint-order="stroke">${testo}</text>`;
     });
 
     svgContent += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#2a2f3a"/>`;
@@ -1720,17 +1737,7 @@ let rotellaZoomAttiva = false;
       scenari,
       payoffVisibile
     };
-
-    // Legenda degli scenari accesi: tratteggio dello scenario (colori: quelli del P&L Now
-    // e delle greche) e POP dello scenario, che non dipende dal cursore (accanto il POP attuale).
-    // Nomi generati dall'app: solo numeri.
-    const legWI = el('legendWhatIf');
-    if (legWI) {
-      const pct = p => (p !== null && isFinite(p)) ? (p * 100).toFixed(1) + '%' : '—';
-      legWI.innerHTML = scenari.map(sc =>
-        `<span><svg width="34" height="6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="${sc.dash}" stroke-linecap="round"/></svg> Scenario ${sc.nome} · POP ${pct(sc.pop)}</span>`
-      ).join('') + (scenari.length ? `<span>POP attuale ${pct(popAttuale)}</span>` : '');
-    }
+    if (window.allineaCursorePrezzo) window.allineaCursorePrezzo(chartGeom);
 
     bindChartHover();
   }

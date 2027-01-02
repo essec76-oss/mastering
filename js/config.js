@@ -198,6 +198,7 @@ const stato = {
   cashEscluso: false,
   note: '',     // appunti liberi della strategia (pulsante «Note»)
   conto: '',    // 'reale' | 'demo' — scelto al salvataggio; '' = non ancora scelto
+  coperturaVix: '', // nome della strategia VIX salvata che copre questa (copertura.js)
   target: false, // «Conta nel target mensile» (spunta nella finestra di salvataggio, solo conto Reale)
   modalita: ''  // vuoto = nessuna scelta; UI bloccata fino a selezione
 };
@@ -208,7 +209,8 @@ const el = id => document.getElementById(id);
 
 // Scenario what-if in corso di calcolo (null = nessuno). Lo imposta solo
 // conScenarioWhatIf (what-if.js) mentre disegna le curve dello scenario:
-// { giorni, dvStrike, dvAtm, dvStorica } — giorni in avanti, variazioni di vol in punti assoluti.
+// { giorni, dvStrike, dvAtm, dvStorica } — giorni in avanti, variazioni di vol in punti assoluti;
+// auto = vol automatica: vol ATM e VI ricavate dal movimento di prezzo (matematica.js), o null.
 let scenarioWhatIf = null;
 // Spot senza scenario, valorizzato solo mentre i dati sono calcolati con uno scenario
 // di prezzo (conDatiScenario in what-if.js): serve al premio di carico delle opzioni

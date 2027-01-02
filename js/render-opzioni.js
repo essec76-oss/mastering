@@ -367,7 +367,7 @@
   function comprimiOpzioniChiuse(si) {
     impostaCompressione('opzioniChiuseCompresse', si); // vale anche per le comparazioni dopo
     renderOpzioni();
-    calcolaTutto(); // valori dello scenario di nuovo a video, e salvataggio
+    calcolaTutto(); // e salvataggio
   }
 
   function aggiornaBtnComprimiOpzioni(chiuse, compresse) {
@@ -797,7 +797,7 @@
     });
     const pts = [...new Set(xs)].sort((a, b) => a - b)
       .map(S => ({ S, pnlExpiry: pnlFn(S) }));
-    const bes = findBreakevens(pts).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
+    const bes = findBreakevens(pts, pnlFn).filter(b => isFinite(b) && b > 0).sort((a, b) => a - b);
 
     const res = calcolaPOP(scheda, spot, bes, {}, lo, hi, pnlFn);
     return (res && isFinite(res.total)) ? res.total : null;

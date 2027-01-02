@@ -43,12 +43,19 @@
     window.scrollTo(0, 0);
   };
 
-  pulsanti.forEach(b => b.addEventListener('click', () => mostraVista(b.dataset.vai)));
+  pulsanti.forEach(b => b.addEventListener('click', () => {
+    // «Grafico» toccato dentro Scenario: si torna al grafico
+    if (b.dataset.vai === 'grafico' && nellaVista('grafico') && window.scenarioAperto()) window.chiudiScenario();
+    else mostraVista(b.dataset.vai);
+  }));
 
-  // Scenario: il menu si apre sotto il grafico, la pagina scorre quel tanto che serve per vederli insieme
-  el('btnWhatIf').addEventListener('click', () => {
-    if (telefono.matches && !el('whatIfMenu').hidden) el('whatIfMenu').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  });
+  // Scenario sul telefono è una pagina: si apre dall'alto e, chiusa, si torna dove si era
+  let rientro = 0;
+  window.vistaScenario = function (aperto, y) {
+    if (!telefono.matches) return;
+    if (aperto) rientro = y;
+    window.scrollTo(0, aperto ? 0 : rientro);
+  };
 
   // ============================================================
   // VISTA STRATEGIE: elenco delle strategie salvate, si aprono con un tocco
@@ -118,7 +125,9 @@
       COLONNE_FUT.forEach(c => { if (!(s[c] || []).length) delete s['tipo' + c]; }); // colonna vuota: il ticker non dice niente
     });
     // Numeri come testo e voci in ordine alfabetico: la stessa strategia dà sempre la stessa impronta
-    return JSON.stringify({ schede, note: stato.note || '' }, (k, v) => {
+    // Copertura VIX solo se c'è: le impronte già salvate restano valide
+    const cop = stato.coperturaVix ? { cop: stato.coperturaVix } : {};
+    return JSON.stringify({ schede, note: stato.note || '', ...cop }, (k, v) => {
       if (NON_CONTANO.test(k)) return undefined;
       if (typeof v === 'number') return String(v);
       return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v;

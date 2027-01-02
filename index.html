@@ -327,48 +327,6 @@
     </div>
   </div>
 </div>
-<div class="modal-overlay" id="whatIfOverlay" style="display:none;" aria-hidden="true">
-  <div class="modal-strategie wi-dialog" role="dialog" aria-modal="true" aria-labelledby="whatIfTitolo">
-    <div class="modal-header">
-      <h3 id="whatIfTitolo">Aggiungi scenario</h3>
-      <p class="modal-sub">Variazioni di volatilità in punti assoluti (es. 16% con +10 → 26%). Le curve dello scenario hanno il colore del P&amp;L Now e delle greche originali, tratteggiate.</p>
-    </div>
-    <div class="wi-form">
-      <label for="wiGiorni">Scostamento temporale</label>
-      <span class="wi-campo"><input type="number" lang="en-US" id="wiGiorni" min="0" step="1" placeholder="0"> giorni</span>
-      <span class="wi-anteprima" id="wiAntGiorni"></span>
-      <label for="wiStrike">Variazione VI strike</label>
-      <span class="wi-campo"><input type="number" lang="en-US" id="wiStrike" step="0.5" placeholder="0"> punti</span>
-      <span class="wi-anteprima" id="wiAntStrike"></span>
-      <span class="wi-nota">Prezzi delle opzioni: curva P&amp;L Now e greche</span>
-      <label for="wiAtm">Variazione VI ATM</label>
-      <span class="wi-campo"><input type="number" lang="en-US" id="wiAtm" step="0.5" placeholder="0"> punti</span>
-      <span class="wi-anteprima" id="wiAntAtm"></span>
-      <span class="wi-nota">Distribuzione del sottostante: POP dello scenario</span>
-      <label for="wiStorica">Variazione vol storica</label>
-      <span class="wi-campo"><input type="number" lang="en-US" id="wiStorica" step="0.5" placeholder="0"> punti</span>
-      <span class="wi-anteprima" id="wiAntStorica"></span>
-      <span class="wi-nota">Curva POP del grafico (Vol. storica)</span>
-      <label for="wiPrezzo">Movimento di prezzo</label>
-      <span class="wi-campo"><input type="number" lang="en-US" id="wiPrezzo" step="0.1" placeholder="0">
-        <select id="wiPrezzoUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select></span>
-      <span class="wi-anteprima" id="wiAntPrezzo"></span>
-      <span class="wi-nota">Nuovo prezzo segnato sul grafico con il P&amp;L Now; POP calcolato da lì</span>
-      <label for="wiStile">Stile linea</label>
-      <select id="wiStile">
-        <option value="tratteggio">Tratteggio</option>
-        <option value="punto">Punto</option>
-        <option value="trattopunto">Tratto-punto</option>
-        <option value="lungo">Tratteggio lungo</option>
-        <option value="fitto">Tratteggio fitto</option>
-      </select>
-    </div>
-    <div class="modal-actions">
-      <button type="button" class="btn" id="wiAnnulla">Annulla</button>
-      <button type="button" class="btn primary" id="wiSalva">Salva</button>
-    </div>
-  </div>
-</div>
 <div class="price-bar">
   <span class="label">Prezzo Spot</span>
   <span class="sc-wrap"><input type="number" lang="en-US" id="prezzoSpot" value="" step="0.25"></span>
@@ -771,8 +729,6 @@
     </div>
 </div>
 <div class="riepilogo">
-  <!-- Avviso: dati calcolati con lo scenario acceso (calcola-tutto.js) -->
-  <div class="rg-scenario-dati" id="rgScenarioDati" hidden></div>
   <div class="highlight rg-layout" style="margin-top:0;">
     <!-- Colonna Valore: solo i dati che non stanno già nei riquadri a destra
          (delta → Greche della strategia) -->
@@ -916,28 +872,150 @@
   </div>
   <div class="chart-controls zoom-riga" style="margin-top:-4px;margin-bottom:8px;gap:12px;flex-wrap:wrap;">
     <span style="display:inline-flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;">
-      <div class="whatif-wrap">
-        <span class="whatif-btn">
-          <button type="button" class="btn" id="btnWhatIf" aria-haspopup="true" aria-expanded="false" title="Scenari: P&amp;L Now, greche e POP con volatilità, tempo o prezzo spostati">Scenario ▾</button>
-          <button type="button" class="btn whatif-x" id="btnWhatIfX" hidden aria-label="Spegni tutti gli scenari" title="Spegni tutti gli scenari">×</button>
-          <span class="whatif-stato" id="whatIfStato" hidden role="status"></span>
-        </span>
-        <div class="whatif-menu" id="whatIfMenu" hidden>
-          <div class="wi-head"><strong>Scenario</strong><button type="button" class="wi-link" id="btnWhatIfAzzera">Azzera</button></div>
-          <div id="whatIfVoci"></div>
-          <button type="button" class="wi-aggiungi" id="btnWhatIfAggiungi">+ Aggiungi scenario…</button>
-        </div>
-      </div>
+      <span class="whatif-wrap"><button type="button" class="btn" id="btnWhatIf" aria-expanded="false" aria-controls="scComandi" title="Prova veloce: cambi prezzo, giorni o volatilità e vedi cosa succederebbe. I dati veri non cambiano e non si salva niente">Scenario</button></span>
       <button type="button" class="btn" id="btnModalitaZoom" title="OFF: la rotella scorre la pagina (zoom con Ctrl/⌘ + rotella). ON: la rotella fa zoom sul grafico">Scroll zoom: OFF</button>
       <button type="button" class="btn" id="btnZoomOut" title="Zoom −" style="padding:6px 12px;font-size:16px;min-width:42px;">−</button>
       <button type="button" class="btn primary" id="btnFitView" title="Centra sull'operazione" style="padding:6px 12px;font-size:12px;">Centra</button>
       <button type="button" class="btn" id="btnZoomIn" title="Zoom +" style="padding:6px 12px;font-size:16px;">+</button>
     </span>
   </div>
-  <svg id="payoffChart" viewBox="0 0 920 570" preserveAspectRatio="xMidYMid meet" style="cursor:crosshair;touch-action:none;width:100%;"></svg>
+  <!-- SCENARIO (js/what-if.js): la prova veloce, a metà tra la situazione di adesso e una comparazione.
+       Comandi e risultati stanno tutti qui dentro; fuori restano sempre i dati veri. Chiuso si vede solo il
+       grafico; aperto è un pannello accanto al grafico, sul telefono una pagina (css/telefono.css). -->
+  <div class="scenario-area" id="scenarioArea">
+    <div class="sc-pannello sc-testa" id="scTesta" hidden>
+      <h3 id="scTitolo">Scenario</h3>
+      <span class="sc-partenza" id="scPartenza"></span>
+      <button type="button" class="sc-link" id="btnScAzzera">Azzera</button>
+      <button type="button" class="sc-chiudi" id="btnScChiudi" aria-label="Chiudi Scenario" title="Chiudi: la prova si cancella">×</button>
+    </div>
+    <section class="sc-pannello sc-comandi" id="scComandi" aria-labelledby="scTitolo" hidden>
+      <h4>Cosa cambio</h4>
+      <div class="sc-riga">
+        <label for="scPrezzo">Prezzo</label>
+        <span class="wi-step">
+          <button type="button" id="scPrezzoMeno" aria-label="Abbassa il prezzo">−</button>
+          <input type="number" lang="en-US" id="scPrezzo" step="0.5" value="0">
+          <button type="button" id="scPrezzoPiu" aria-label="Alza il prezzo">+</button>
+          <select id="scUnita" aria-label="Unità del movimento di prezzo"><option value="pct">%</option><option value="pt">punti</option></select>
+        </span>
+        <b class="sc-esito" id="scPrezzoEsito"></b>
+      </div>
+      <div class="sc-riga">
+        <label for="scGiorni">Giorni</label>
+        <span class="wi-step">
+          <button type="button" id="scGiorniMeno" aria-label="Meno giorni">−</button>
+          <input type="number" lang="en-US" id="scGiorni" min="0" step="1" value="0" title="Tra quanti giorni: 0 = movimento di oggi">
+          <button type="button" id="scGiorniPiu" aria-label="Più giorni">+</button>
+        </span>
+        <b class="sc-esito" id="scGiorniEsito"></b>
+      </div>
+      <div class="sc-riga">
+        <span class="sc-nome">Volatilità</span>
+        <span class="sc-scelta" id="scVolScelta" role="group" aria-label="Volatilità">
+          <button type="button" id="scVolAuto" title="Solo S&amp;P 500 (NES, MES, ES, SPX). Sposti il prezzo e scegli tra quanti giorni: la Vol ATM e la VI di ogni strike si ricavano da sole, e la P&amp;L Now tratteggiata usa a ogni prezzo la vol di quel prezzo.&#10;0 giorni = movimento di oggi. Lo stesso calo in meno giorni fa salire di più la vol.&#10;Sono stime, tarate su S&amp;P 500 e VIX e controllate su opzioni vere. Nei crolli di oltre il 3% in un giorno possono sbagliare anche del doppio, in più o in meno.">Automatica</button>
+          <button type="button" id="scVolMano" title="Scrivi tu di quanti punti cambia la volatilità. Lasciandole a 0 resta quella inserita.">A mano</button>
+        </span>
+        <b class="sc-esito" id="scVolEsito"></b>
+      </div>
+      <div class="sc-mano" id="scMano" hidden>
+        <div class="sc-riga">
+          <label for="scVi">Implicita</label>
+          <span class="wi-step">
+            <button type="button" id="scViMeno" aria-label="Abbassa la volatilità implicita">−</button>
+            <input type="number" lang="en-US" id="scVi" step="1" value="0">
+            <button type="button" id="scViPiu" aria-label="Alza la volatilità implicita">+</button>
+            <span class="wi-unita">punti</span>
+          </span>
+          <b class="sc-esito" id="scViEsito"></b>
+        </div>
+        <div class="sc-riga">
+          <label for="scAtm">ATM</label>
+          <span class="wi-step">
+            <button type="button" id="scAtmMeno" aria-label="Abbassa la volatilità ATM">−</button>
+            <input type="number" lang="en-US" id="scAtm" step="1" value="0">
+            <button type="button" id="scAtmPiu" aria-label="Alza la volatilità ATM">+</button>
+            <span class="wi-unita">punti</span>
+          </span>
+          <b class="sc-esito" id="scAtmEsito"></b>
+        </div>
+        <div class="sc-riga">
+          <label for="scStorica">Storica</label>
+          <span class="wi-step">
+            <button type="button" id="scStoricaMeno" aria-label="Abbassa la volatilità storica">−</button>
+            <input type="number" lang="en-US" id="scStorica" step="1" value="0">
+            <button type="button" id="scStoricaPiu" aria-label="Alza la volatilità storica">+</button>
+            <span class="wi-unita">punti</span>
+          </span>
+          <b class="sc-esito" id="scStoricaEsito"></b>
+        </div>
+        <p class="sc-nota">Implicita: prezzi delle opzioni, P&amp;L e greche. ATM: probabilità di profitto. Storica: curva POP del grafico.</p>
+      </div>
+      <h4>Cosa succede</h4>
+      <p class="sc-pnl"><span>P&amp;L Now</span><span class="sc-prima" id="scPnlPrima"></span><b id="scPnlDopo"></b><span class="sc-prima" id="scPnlDiff"></span></p>
+      <p class="sc-nota" id="scNota"></p>
+    </section>
+    <div class="sc-grafico">
+      <!-- Cursore del prezzo, allineato all'asse del grafico -->
+      <div class="sim-pista" id="simPista" hidden><input type="range" id="simCursore" step="any" aria-label="Sposta il prezzo del sottostante"></div>
+      <svg id="payoffChart" viewBox="0 0 920 570" preserveAspectRatio="xMidYMid meet" style="cursor:crosshair;touch-action:none;width:100%;"></svg>
+      <!-- Barra dei giorni: dalla data di analisi alla scadenza più vicina -->
+      <div class="sc-tempo" id="scTempo" hidden>
+        <span id="scTempoDa"></span>
+        <div class="sim-pista" id="scTempoPista"><input type="range" id="scTempoBarra" min="0" step="1" value="0" aria-label="Sposta i giorni"></div>
+        <span id="scTempoA"></span>
+      </div>
+    </div>
+    <section class="sc-pannello sc-esiti" id="scEsiti" aria-label="Scenario: risultati e altre voci" hidden>
+      <!-- Quanto cambia ogni opzione aperta -->
+      <table class="sim-opzioni" id="simOpzioni" hidden>
+        <thead><tr><th scope="col">Opzione</th><th scope="col">Vol%</th><th scope="col">Prezzo att.</th><th scope="col">Variazione</th></tr></thead>
+        <tbody id="simOpzioniCorpo"></tbody>
+      </table>
+      <!-- Dati della strategia, com'è adesso e nello scenario -->
+      <table class="sim-opzioni" id="scDati" hidden>
+        <thead><tr><th scope="col">Strategia</th><th scope="col">Adesso</th><th scope="col">Scenario</th></tr></thead>
+        <tbody id="scDatiCorpo"></tbody>
+      </table>
+      <p class="sc-nota" id="scNotaBe"></p>
+      <h4>Di più</h4>
+      <!-- Volatilità nei rialzi: VIX e future VIX a due mesi, facoltativi, correggono la vol automatica (js/copertura.js) -->
+      <details class="sc-voce" id="rimbalzo" hidden>
+        <summary><span>Volatilità nei rialzi<span class="sc-sunto" id="rimbalzoSunto"></span></span></summary>
+        <p class="sc-nota">Migliora la stima della volatilità quando il prezzo sale</p>
+        <div class="sc-coppia">
+          <label>VIX <small>l'indice</small><input type="number" lang="en-US" id="vixOggi" step="0.05" min="0" placeholder="—"></label>
+          <label><span id="vixFuturoNome">Future VIX a 2 mesi</span> <small>il secondo, non il front</small><input type="number" lang="en-US" id="vixFuturo" step="0.05" min="0" placeholder="—"></label>
+        </div>
+        <p class="sc-stima" id="rimbalzoEsito"></p>
+        <p class="sc-nota" id="rimbalzoNota"></p>
+      </details>
+      <!-- Copertura VIX: una strategia VIX salvata accanto a questa, con lo stesso scenario (js/copertura.js) -->
+      <details class="sc-voce" id="copertura" hidden>
+        <summary><span>Copertura VIX<span class="sc-sunto" id="copSunto"></span></span></summary>
+        <p class="sc-nota">Somma una tua strategia VIX salvata a quella aperta</p>
+        <div class="sc-campi">
+          <select id="copStrategia" aria-label="Strategia VIX salvata"></select>
+          <button type="button" class="btn btn-sm" id="copAccedi" hidden>Accedi</button>
+          <label id="copPrezzoGruppo" hidden>Prezzo future <input type="number" lang="en-US" id="copPrezzo" step="0.05" min="0"> <b class="sc-esito" id="copPrezzoEsito"></b></label>
+        </div>
+        <table class="sim-opzioni" id="copTabella" hidden>
+          <thead><tr><th scope="col">Opzione</th><th scope="col">Vol%</th><th scope="col">Prezzo att.</th><th scope="col">Variazione</th></tr></thead>
+          <tbody id="copCorpo"></tbody>
+        </table>
+        <p class="sc-nota" id="copNota"></p>
+      </details>
+      <!-- Combinazioni di variazioni da richiamare con un tocco: riempiono i campi qui sopra -->
+      <details class="sc-voce" id="scMiei">
+        <summary><span>I miei scenari<span class="sc-sunto" id="scMieiSunto"></span></span></summary>
+        <ul class="sc-miei" id="scMieiLista"></ul>
+        <button type="button" class="btn btn-sm" id="btnScTieni">+ Tieni queste variazioni</button>
+        <p class="sc-nota">Si tengono solo prezzo, giorni e volatilità scelti, da riprovare con un tocco. La situazione non si salva.</p>
+      </details>
+    </section>
+  </div>
   <div class="chart-legend">
     <span id="legendSchede" style="display:contents;"></span>
-    <span id="legendWhatIf" style="display:contents;"></span>
 <span><i style="background:#ffffff;"></i> P&L a scadenza (corrente: linea piena spessa)</span>
 <span><i style="background:none;height:0;border-top:1px solid #ffffff;width:18px;"></i> P&L Now (corrente: linea piena sottile; precedente e scenari: tratteggiati)</span>
     <span><i style="background:var(--accent);"></i> Spot</span>
@@ -967,6 +1045,7 @@
 <script src="js/chiusura.js"></script>
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
+<script src="js/copertura.js"></script>
 <script src="js/target.js"></script>
 <script src="js/viste.js"></script>
 <script src="js/main.js"></script>

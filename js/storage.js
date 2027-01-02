@@ -36,6 +36,8 @@ function raccogliDati() {
     conto: stato.conto || '',
     // Target mensile: spunta «Conta nel target mensile» (solo conto Reale)
     target: !!stato.target,
+    // Copertura VIX dello Scenario: nome della strategia VIX affiancata ('' = nessuna)
+    coperturaVix: stato.coperturaVix || '',
     // v28 — modalità globale: necessaria per riallineare il menu padre al load
     modalitaGlobale: (el('modalitaGlobale') ? el('modalitaGlobale').value : (stato.modalita || MODALITA_DEFAULT))
   };
@@ -88,8 +90,8 @@ function aggiornaHeaderBack(scheda) {
 
 // Applica un oggetto dati (corrente, salvato o importato) ai controlli della pagina
 function applicaDati(dati) {
-    // Una strategia aperta parte sempre senza scenario attivo
-    if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
+    // Aprendo una strategia la prova in corso in Scenario si chiude
+    if (typeof window.chiudiScenario === 'function') window.chiudiScenario();
     if (typeof dati.prezzoSpot === 'number') el('prezzoSpot').value = dati.prezzoSpot;
     if (typeof dati.riskFree === 'number') el('riskFree').value = dati.riskFree;
     if (typeof dati.volAtm === 'number') el('volAtm').value = dati.volAtm || '';
@@ -107,6 +109,7 @@ function applicaDati(dati) {
     stato.conto = (dati.conto === 'reale' || dati.conto === 'demo') ? dati.conto : '';
     // Target mensile: assente nei salvataggi precedenti = non conta
     stato.target = dati.target === true;
+    stato.coperturaVix = (typeof dati.coperturaVix === 'string') ? dati.coperturaVix : '';
     if (typeof aggiornaConto === 'function') aggiornaConto();
 
     // Schede: prima carica lo stato, poi applica la modalità (che sistema i select globali)
@@ -758,6 +761,9 @@ function migraScheda(s) {
     pmcOverride: (s.pmcOverride && typeof s.pmcOverride === 'object') ? { ...s.pmcOverride } : {},
     // parametri di mercato della scheda (spot, vol, tassi, cash, date)
     par: (s.par && typeof s.par === 'object') ? { ...s.par } : null,
+    // VIX e future VIX a due mesi del giorno della scheda, solo se inseriti (copertura.js)
+    ...(s.vixOggi > 0 ? { vixOggi: Number(s.vixOggi) } : {}),
+    ...(s.vixFuturo > 0 ? { vixFuturo: Number(s.vixFuturo) } : {}),
     // POP calcolata l'ultima volta che la scheda era attiva: serve al confronto
     // «vs <precedente>» della comparazione anche dopo aver riaperto la strategia
     popUltima: (typeof s.popUltima === 'number' && isFinite(s.popUltima)) ? s.popUltima : null,
@@ -896,6 +902,7 @@ function reset(senzaConferma) {
   if (typeof aggiornaPulsanteNote === 'function') aggiornaPulsanteNote();
   stato.conto = '';
   stato.target = false;
+  stato.coperturaVix = '';
   if (typeof aggiornaConto === 'function') aggiornaConto();
   const oggi = dataOggiIso();
   if (el('dataAnalisiIniziale')) el('dataAnalisiIniziale').value = oggi;
@@ -907,9 +914,9 @@ function reset(senzaConferma) {
     chartView.userMoved = false;
     chartView._sig = null;
   }
-  // Nuova operazione da zero: nessuno scenario acceso e comandi del grafico
+  // Nuova operazione da zero: Scenario chiuso e comandi del grafico
   // come all'apertura dell'app (greche, breakeven, strike, Dev. std spenti; curve P&L accese)
-  if (typeof window.azzeraScenari === 'function') window.azzeraScenari();
+  if (typeof window.chiudiScenario === 'function') window.chiudiScenario();
   ['showExpiryCorrente', 'showNowCorrente', 'showExpiryPrecedente', 'showNowPrecedente',
    'showBE', 'showStrike', 'showSigmaUI', 'showGrecaDelta', 'showGrecaGamma', 'showGrecaVega',
    'showGrecaTheta', 'showGrecaVanna', 'showGrecaCharm', 'showGrecaPop', 'showGrecheDollari'].forEach(id => {

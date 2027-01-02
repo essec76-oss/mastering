@@ -1,243 +1,74 @@
-// what-if.js — scenari sul grafico di payoff (nell'interfaccia: «Scenario»).
-// Ogni scenario può combinare:
-// - scostamento temporale: la data di analisi avanza di N giorni (P&L Now, greche, POP);
-// - variazione VI (strike): + punti assoluti alla vol di ogni riga (P&L Now e greche);
-// - variazione VI ATM: + punti assoluti alla vol ATM (distribuzione → POP dello scenario);
-// - variazione vol storica: + punti assoluti alla «Vol. storica %» (curva POP del grafico);
-// - movimento di prezzo (% o punti): segna il nuovo prezzo sul grafico con il P&L Now
-//   in quel punto e calcola il POP partendo da lì (la curva P&L non dipende dallo spot).
-// Curve e segni dello scenario hanno lo stesso colore del P&L Now e delle greche originali
-// (che restano continue) e sono tratteggiati. Con più scenari accesi si disegna sempre
-// UNA sola curva con le variazioni sommate, la stessa usata per i dati del riepilogo.
+// what-if.js — SCENARIO: la prova veloce «cosa accadrebbe se».
+// Sta a metà tra la situazione di adesso e una comparazione: la comparazione si salva e ha dati veri,
+// lo Scenario no. Si apre dal pulsante sopra il grafico, si cambiano prezzo, giorni o volatilità e si
+// vede lì dentro cosa succederebbe. Fuori (caselle, tabelle, riepilogo) restano sempre i dati veri;
+// chiudendolo la prova si cancella.
+// Una prova è fatta di cinque variazioni:
+// - dPrezzo (% o punti): il nuovo prezzo del sottostante, segnato sul grafico;
+// - giorni: la data di analisi avanza di N giorni (P&L Now, greche, POP);
+// - dvStrike: + punti assoluti alla vol di ogni riga (P&L Now e greche);
+// - dvAtm: + punti assoluti alla vol ATM (distribuzione → POP);
+// - dvStorica: + punti assoluti alla «Vol. storica %» (curva POP del grafico).
+// Volatilità «Automatica» (solo S&P 500): con un movimento di prezzo o di tempo la vol ATM e la VI di
+// ogni strike si ricavano dal movimento (matematica.js) e ogni punto della P&L Now ha la vol di quel
+// prezzo. «A mano»: valgono le ultime tre variazioni.
+// Sul grafico la prova ha i colori del P&L Now e delle greche originali (linee continue), tratteggiati.
 // I calcoli usano scenarioWhatIf (config.js), letto da anniAllaScadenza,
 // volPerOpzione, volAtmPerLato e calcolaPOP (matematica.js) e da volStoricaGrafico (grafico.js), solo dentro
 // conScenarioWhatIf: fuori da lì l'app calcola come sempre.
-// Lo scenario vale SOLO per la scheda su cui è applicato: ogni scheda (Matrice,
-// comparazioni) ha le sue voci accese con i loro valori; cambiando scheda lo
-// scenario non la segue e la scheda precedente si confronta sempre con i dati reali.
-// Le voci del menu (valori proposti e personalizzati) sono salvate su questo
-// dispositivo; quali sono accese per ogni scheda resta solo in memoria.
+// I numeri sono quelli che darebbe una comparazione con lo stesso prezzo, giorno e volatilità. Con una
+// scadenza sola il breakeven non si sposta mai. Con due o più si sposta se si scrive a mano un'altra VI
+// (le opzioni che restano vive valgono di più o di meno) o se i giorni superano la prima scadenza (allora
+// si guarda alla successiva). La stima automatica vale per P&L Now e greche, non per la linea a scadenza.
+// Ogni scheda (Matrice, comparazioni) ha la sua prova: cambiando scheda con Scenario aperto non la
+// segue, e la scheda precedente si confronta sempre con i dati reali.
 (function () {
-  const CHIAVE = 'mastering_scenari_v2';
-  // Anteprime precedenti: se ne recuperano gli scenari personalizzati
-  const CHIAVI_VECCHIE = ['mastering_scenari_v1', 'mastering_whatif_v1'];
-  // Gli scenari usano gli stessi colori del P&L Now e delle greche originali (linee continue):
-  // sono sempre tratteggiati e il tipo di tratteggio li distingue tra loro.
-  const TRATTI = { tratteggio: '7,4', punto: '1.5,3.5', trattopunto: '9,3,1.5,3', lungo: '14,6', fitto: '3,3' };
+  const CAMPI = ['dPrezzo', 'giorni', 'dvStrike', 'dvAtm', 'dvStorica'];
+  const A_MANO = ['dvStrike', 'dvAtm', 'dvStorica'];
+  const numero = id => parseFloat(el(id) && el(id).value) || 0;
 
-  // Le voci fisse sotto «Scenario»: una per tipo, valore modificabile direttamente nel
-  // menu (− / + o digitando, anche negativo; il tempo da 0 in su), tratteggio fisso per tipo.
-  // Vol storica: + punti alla «Vol. storica %», muove solo la curva POP del grafico.
-  const DIM = {
-    vi:      { etichetta: 'Volatilità implicita', campo: 'dvStrike', unita: 'punti', passo: 1 },
-    atm:     { etichetta: 'Volatilità ATM', campo: 'dvAtm', unita: 'punti', passo: 1 },
-    storica: { etichetta: 'Volatilità storica', campo: 'dvStorica', unita: 'punti', passo: 1 },
-    tempo:   { etichetta: 'Tempo', campo: 'giorni', unita: 'giorni', passo: 1, min: 0, intero: true },
-    prezzo:  { etichetta: 'Prezzo', campo: 'dPrezzo', passo: 0.5, passoPunti: 5 } // unità: % o punti
-  };
-  function predefiniti() {
-    const p = (id, dim, valori, stile) => Object.assign(
-      { id, dim, preset: true, giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, dPrezzo: 0, unitaPrezzo: 'pct', stile }, valori);
-    return [
-      p('p-vi', 'vi', { dvStrike: 10 }, 'tratteggio'),
-      p('p-atm', 'atm', { dvAtm: 10 }, 'lungo'),
-      p('p-storica', 'storica', { dvStorica: 10 }, 'punto'),
-      p('p-tempo', 'tempo', { giorni: 7 }, 'trattopunto'),
-      p('p-prezzo', 'prezzo', { dPrezzo: 1 }, 'fitto')
-    ];
-  }
-
-  // Scenario con tutti i campi (anche se salvato da una versione precedente)
-  function normalizza(s) {
-    return {
-      id: s.id, preset: !!s.preset, dim: s.dim,
-      giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0, dvStorica: s.dvStorica || 0,
-      dPrezzo: s.dPrezzo || 0, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct',
-      stile: TRATTI[s.stile] ? s.stile : null
-    };
-  }
-
-  let stato_wi = { lista: predefiniti(), attivi: [] };
+  // Su questo dispositivo restano «I miei scenari» (combinazioni di variazioni), l'unità del prezzo e la
+  // scelta Automatica / A mano. La prova in corso sta solo in memoria.
+  const CHIAVI = ['mastering_scenari_v2', 'mastering_scenari_v1', 'mastering_whatif_v1'];
+  let memoria = { miei: [], unita: 'pct', auto: true };
   try {
-    const salvato = JSON.parse(localStorage.getItem(CHIAVE) || 'null');
-    if (salvato && Array.isArray(salvato.lista)) {
-      // Le voci fisse ci sono sempre (le nuove con i valori predefiniti), con i valori salvati; poi i personalizzati
-      const base = predefiniti().map(d => {
-        const v = salvato.lista.find(s => s && s.id === d.id);
-        return v ? Object.assign(normalizza(v), { preset: true, dim: d.dim, stile: d.stile }) : d;
-      });
-      const pers = salvato.lista.filter(s => s && !s.preset).map(normalizza);
-      stato_wi = { lista: base.concat(pers), attivi: Array.isArray(salvato.attivi) ? salvato.attivi : [] };
-    } else {
-      // Prima apertura: voci fisse + personalizzati creati nelle anteprime precedenti
-      for (const k of CHIAVI_VECCHIE) {
-        const vecchio = JSON.parse(localStorage.getItem(k) || 'null');
-        if (!vecchio || !Array.isArray(vecchio.lista)) continue;
-        const pers = vecchio.lista.filter(s => s && !s.base && !s.preset).map(s => Object.assign(normalizza(s), { preset: false }));
-        stato_wi.lista = stato_wi.lista.concat(pers);
-        stato_wi.attivi = (Array.isArray(vecchio.attivi) ? vecchio.attivi : []).filter(id => pers.some(s => s.id === id));
-        break;
-      }
-    }
-  } catch (e) { /* dati non leggibili: restano i preimpostati */ }
-  // All'apertura dell'app lo scenario parte sempre spento (restano i valori delle voci)
-  stato_wi.attivi = [];
-  // Tratteggio meno usato dagli scenari esistenti (così, a parità di colore,
-  // gli scenari si distinguono il più possibile)
-  function stileLibero() {
-    const uso = {};
-    Object.keys(TRATTI).forEach(k => { uso[k] = 0; });
-    stato_wi.lista.forEach(s => { if (uso[s.stile] !== undefined) uso[s.stile]++; });
-    return Object.keys(TRATTI).reduce((a, k) => (uso[k] < uso[a] ? k : a), 'tratteggio');
-  }
-  // Uno stile non previsto (es. «Tinta unita», riservata all'originale) prende il primo tratteggio libero
-  stato_wi.lista.forEach(s => { if (!s.stile) s.stile = stileLibero(); });
-
+    const salvato = CHIAVI.map(k => JSON.parse(localStorage.getItem(k) || 'null')).find(d => d && Array.isArray(d.lista));
+    if (salvato) memoria = {
+      // Nei salvataggi di prima l'elenco ha anche le voci fisse del vecchio menu: ora sono i campi della pagina
+      miei: salvato.lista.filter(s => s && !s.preset && !s.base),
+      unita: salvato.unita === 'pt' ? 'pt' : 'pct',
+      auto: salvato.auto !== false
+    };
+  } catch (e) { /* dati non leggibili: si parte senza scenari salvati */ }
   function salva() {
-    // Le voci accese sono per scheda e non si salvano (all'avvio lo scenario è spento)
-    try { localStorage.setItem(CHIAVE, JSON.stringify({ lista: stato_wi.lista, attivi: [] })); } catch (e) { /* memoria piena o non disponibile */ }
+    try { localStorage.setItem(CHIAVI[0], JSON.stringify({ lista: memoria.miei, attivi: [], unita: memoria.unita, auto: memoria.auto })); } catch (e) { /* memoria piena o non disponibile */ }
   }
 
-  // ---- SCENARIO PER SCHEDA ----
-  // scheda → { attivi: [id], valori: { id: valori della voce su quella scheda }, precedenti }
-  // (WeakMap: una strategia richiamata ha schede nuove, quindi parte senza scenario)
-  const perScheda = new WeakMap();
-  function corrente() {
-    const s = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
-    if (!s) return { attivi: [], valori: {}, precedenti: null };
-    let c = perScheda.get(s);
-    if (!c) { c = { attivi: [], valori: {}, precedenti: null }; perScheda.set(s, c); }
-    return c;
-  }
-  const copiaValori = s => ({
-    giorni: s.giorni || 0, dvStrike: s.dvStrike || 0, dvAtm: s.dvAtm || 0, dvStorica: s.dvStorica || 0,
-    dPrezzo: s.dPrezzo || 0, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct'
-  });
-  // Voce con i valori della scheda attiva se lì è accesa, altrimenti quelli proposti dal menu
-  function eff(def) {
-    const v = corrente().valori[def.id];
-    return v ? Object.assign({}, def, v) : def;
-  }
-  function eAccesa(id) { return corrente().attivi.includes(id); }
-  // Voci accese sulla scheda attiva, con i loro valori
-  function accesiScheda() {
-    const c = corrente();
-    return c.attivi.map(id => {
-      const def = stato_wi.lista.find(s => s.id === id);
-      const v = c.valori[id];
-      return def ? Object.assign({}, def, v || {}) : (v ? Object.assign({ id, preset: false }, v) : null);
-    }).filter(Boolean);
-  }
-  function accendi(def) {
-    const c = corrente();
-    if (!c.attivi.includes(def.id)) c.attivi.push(def.id);
-    if (!c.valori[def.id]) c.valori[def.id] = copiaValori(eff(def));
-  }
-  function spegni(id) {
-    const c = corrente();
-    c.attivi = c.attivi.filter(x => x !== id);
-    delete c.valori[id];
-  }
-  function spegniTutto() {
-    const c = corrente();
-    c.attivi = [];
-    c.valori = {};
+  // ---- LA PROVA DI OGNI SCHEDA ----
+  // scheda → { dPrezzo, unita, giorni, dvStrike, dvAtm, dvStorica, curve }. Vuota a ogni apertura
+  let aperto = false, prove = new WeakMap();
+  function prova() {
+    const s = schedaAttiva();
+    if (!prove.has(s)) prove.set(s, { dPrezzo: 0, unita: memoria.unita, giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, curve: null });
+    return prove.get(s);
   }
 
-  const conSegno = v => (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  window.scenarioAperto = () => aperto;
+  // Volatilità «Automatica» scelta, e possibile su questo asset
+  window.volAutomaticaAccesa = () => memoria.auto && volAutomaticaPossibile();
 
-  // Nome generato dai valori, es. «VI +10», «VI ATM −10», «Tempo +7 gg», «Prezzo +1%»,
-  // «Tempo +20 gg, VI +11». VI = vol di riga (strike): muove P&L Now e greche.
-  // VI ATM = vol ATM: muove il POP. Prezzo: nuovo prezzo segnato sul grafico.
-  function nomeScenario(s) {
-    if (s.preset && DIM[s.dim]) {
-      if (s.dim === 'vi') return 'VI ' + conSegno(s.dvStrike || 0);
-      if (s.dim === 'atm') return 'VI ATM ' + conSegno(s.dvAtm || 0);
-      if (s.dim === 'storica') return 'Vol storica ' + conSegno(s.dvStorica || 0);
-      if (s.dim === 'tempo') return 'Tempo +' + (s.giorni || 0) + (s.giorni === 1 ? ' g' : ' gg');
-      return 'Prezzo ' + conSegno(s.dPrezzo || 0) + (s.unitaPrezzo === 'pt' ? ' pt' : '%');
-    }
-    const parti = [];
-    if (s.giorni > 0) parti.push('Tempo +' + s.giorni + (s.giorni === 1 ? ' g' : ' gg'));
-    if (s.dvStrike) parti.push('VI ' + conSegno(s.dvStrike));
-    if (s.dvAtm) parti.push('VI ATM ' + conSegno(s.dvAtm));
-    if (s.dvStorica) parti.push('Vol storica ' + conSegno(s.dvStorica));
-    if (s.dPrezzo) parti.push('Prezzo ' + conSegno(s.dPrezzo) + (s.unitaPrezzo === 'pt' ? ' pt' : '%'));
-    return parti.length ? parti.join(', ') : 'Nessuna variazione';
-  }
-
-  // Scenari accesi, pronti per il grafico: sempre UNA sola curva. Con più scenari
-  // accesi le variazioni si sommano (tempo, VI, VI ATM, prezzo in % e in punti),
-  // come i dati del riepilogo (scenarioDatiAttivo).
-  window.whatIfAttivi = function () {
-    const acc = accesiScheda();
-    if (!acc.length) return [];
-    const tot = { giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, pct: 0, pt: 0 };
-    acc.forEach(s => {
-      tot.giorni += s.giorni || 0;
-      tot.dvStrike += s.dvStrike || 0;
-      tot.dvAtm += s.dvAtm || 0;
-      tot.dvStorica += s.dvStorica || 0;
-      if (s.dPrezzo) { if (s.unitaPrezzo === 'pt') tot.pt += s.dPrezzo; else tot.pct += s.dPrezzo; }
-    });
-    const conVar = acc.filter(haVariazione);
-    const nome = acc.length === 1 ? nomeScenario(acc[0])
-      : (conVar.length ? conVar.map(nomeScenario).join(' + ') : nomeScenario(acc[0]));
-    return [Object.assign(tot, {
-      dPrezzo: (tot.pct || tot.pt) ? 1 : 0,   // c'è un movimento di prezzo (spot: spotScenarioDati)
-      nome,
-      dash: acc.length === 1 ? (TRATTI[acc[0].stile] || TRATTI.tratteggio) : TRATTI.tratteggio
-    })];
-  };
-
-  // Esegue fn con lo scenario attivo; dopo, l'app torna a calcolare normalmente
-  window.conScenarioWhatIf = function (sc, fn) {
-    const prima = scenarioWhatIf;
-    // sc null: calcolo senza scenario (es. premio di carico delle opzioni senza premio)
-    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0, dvStorica: sc.dvStorica || 0 } : null;
-    try { return fn(); } finally { scenarioWhatIf = prima; }
-  };
-
-  // Ricalcolo dopo un cambio di scenario: anche i dati (tabelle e riepilogo)
-  // seguono lo scenario, quindi si ricalcola tutto (che ridisegna anche il grafico)
-  function ricalcola() {
-    if (typeof calcolaTutto === 'function') calcolaTutto();
-    else if (typeof redrawChartFromView === 'function') redrawChartFromView();
-  }
-
-  function aggiornaSenzaMenu() {
-    salva();
-    aggiornaPulsante();
-    ricalcola();
-  }
-
-  function ridisegna() {
-    salva();
-    aggiornaPulsante();
-    if (!el('whatIfMenu').hidden) disegnaMenu();
-    ricalcola();
-  }
-
-  // Scenario acceso con almeno una variazione diversa da zero
-  function haVariazione(s) {
-    return !!((s.giorni || 0) || (s.dvStrike || 0) || (s.dvAtm || 0) || (s.dvStorica || 0) || (s.dPrezzo || 0));
-  }
-
-  // DATI CON LO SCENARIO — gli scenari accesi con una variazione si sommano:
-  // giorni, VI di riga, VI ATM, movimento di prezzo (% sullo spot e punti).
-  // null = nessuna variazione in corso: i dati restano quelli reali.
+  // Variazioni in corso sulla scheda attiva; null = Scenario chiuso o nessuna variazione
   window.scenarioDatiAttivo = function () {
-    const acc = accesiScheda().filter(haVariazione);
-    if (!acc.length) return null;
-    const sd = { giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, pct: 0, pt: 0, nomi: acc.map(nomeScenario) };
-    acc.forEach(s => {
-      sd.giorni += s.giorni || 0;
-      sd.dvStrike += s.dvStrike || 0;
-      sd.dvAtm += s.dvAtm || 0;
-      sd.dvStorica += s.dvStorica || 0;
-      if (s.dPrezzo) { if (s.unitaPrezzo === 'pt') sd.pt += s.dPrezzo; else sd.pct += s.dPrezzo; }
-    });
-    return sd;
+    if (!aperto) return null;
+    const p = prova();
+    if (!CAMPI.some(c => p[c])) return null;
+    const pt = p.unita === 'pt';
+    return {
+      giorni: p.giorni, dvStrike: p.dvStrike, dvAtm: p.dvAtm, dvStorica: p.dvStorica,
+      pct: pt ? 0 : p.dPrezzo, pt: pt ? p.dPrezzo : 0,
+      // Vol automatica in corso: accesa, e con un movimento di prezzo o di tempo
+      auto: window.volAutomaticaAccesa() && !!(p.giorni || p.dPrezzo)
+    };
   };
   // Spot dello scenario: spot × (1 + %) + punti
   window.spotScenarioDati = function (sd, spot) {
@@ -257,10 +88,9 @@
     const nuovo = window.spotScenarioDati(sd, base);
     const spotPrima = spotSenzaScenario;
     spotSenzaScenario = base > 0 ? base : null;
-    // Spot dello scenario solo per il calcolo: la casella a video non cambia
-    const ripristina = (inp && nuovo > 0 && nuovo !== base)
-      ? valoreTemporaneo(inp, String(Math.round(nuovo * 100) / 100))
-      : null;
+    // Spot dello scenario solo per il calcolo: la casella a video non cambia. Senza arrotondare: su
+    // rame e gas un centesimo vale decine di dollari
+    const ripristina = (inp && nuovo > 0 && nuovo !== base) ? valoreTemporaneo(inp, String(nuovo)) : null;
     try {
       return window.conScenarioWhatIf(sd, fn);
     } finally {
@@ -269,346 +99,402 @@
     }
   };
 
+  // Esegue fn con lo scenario attivo; dopo, l'app torna a calcolare normalmente
+  window.conScenarioWhatIf = function (sc, fn) {
+    const prima = scenarioWhatIf;
+    // Vol automatica: i valori di partenza si leggono senza scenario
+    scenarioWhatIf = null;
+    const auto = (sc && sc.auto) ? preparaVolAutomatica(sc) : null;
+    // sc null: calcolo senza scenario (es. premio di carico delle opzioni senza premio)
+    scenarioWhatIf = sc ? { giorni: sc.giorni || 0, dvStrike: sc.dvStrike || 0, dvAtm: sc.dvAtm || 0, dvStorica: sc.dvStorica || 0, auto } : null;
+    try { return fn(); } finally { scenarioWhatIf = prima; }
+  };
+
   // Curve della comparazione (versione precedente): spente in automatico quando inizia
-  // una variazione di scenario sulla scheda; quando lo scenario si azzera tornano come
-  // erano prima. Lo stato salvato è della scheda (precedenti: { now, expiry } o null).
-  // Ritorna true se ha cambiato le curve (serve ridisegnare il grafico).
+  // una variazione sulla scheda; quando finisce tornano come erano prima (curve: { now, expiry } o null).
   function gestisciComparazione(inCorso) {
-    const c = corrente();
-    const now = el('showNowPrecedente'), exp = el('showExpiryPrecedente');
-    if (inCorso && !c.precedenti) {
-      c.precedenti = { now: now ? now.checked : false, expiry: exp ? exp.checked : false };
-      if (now) now.checked = false;
-      if (exp) exp.checked = false;
-      return c.precedenti.now || c.precedenti.expiry;
-    } else if (!inCorso && c.precedenti) {
-      if (now && c.precedenti.now) now.checked = true;
-      if (exp && c.precedenti.expiry) exp.checked = true;
-      const cambiate = c.precedenti.now || c.precedenti.expiry;
-      c.precedenti = null;
-      return cambiate;
+    const p = prova(), now = el('showNowPrecedente'), exp = el('showExpiryPrecedente');
+    if (inCorso && !p.curve) {
+      p.curve = { now: now.checked, expiry: exp.checked };
+      now.checked = exp.checked = false;
+    } else if (!inCorso && p.curve) {
+      if (p.curve.now) now.checked = true;
+      if (p.curve.expiry) exp.checked = true;
+      p.curve = null;
     }
-    return false;
   }
 
-  function aggiornaPulsante() {
-    const accesi = accesiScheda();
-    const btn = el('btnWhatIf');
-    btn.textContent = accesi.length === 0 ? 'Scenario ▾'
-      : (accesi.length === 1 ? nomeScenario(accesi[0]) + ' ▾' : 'Scenari (' + accesi.length + ') ▾');
-    btn.classList.toggle('attivo', accesi.length > 0);
-    el('btnWhatIfX').hidden = accesi.length === 0;
-    // Variazione in corso: pulsante giallo acceso ed etichetta con le variazioni attive
-    const variazioni = accesi.filter(haVariazione);
-    const inCorso = variazioni.length > 0;
-    btn.classList.toggle('variazione', inCorso);
-    el('btnWhatIfX').classList.toggle('variazione', inCorso);
-    const st = el('whatIfStato');
-    if (st) {
-      st.hidden = !inCorso;
-      st.textContent = inCorso ? 'Variazione in corso: ' + variazioni.map(nomeScenario).join(' · ') : '';
-    }
-    return gestisciComparazione(inCorso);
+  // Dopo ogni variazione si ridisegnano il grafico e la pagina Scenario: il resto dell'app non cambia
+  function aggiorna() {
+    gestisciComparazione(!!window.scenarioDatiAttivo());
+    inquadraScenario();
+    redrawChartFromView();
+    window.aggiornaSimulazione();
   }
 
-  // Spegne tutti gli scenari di tutte le schede (es. all'apertura di una strategia salvata)
-  window.azzeraScenari = function () {
-    if (typeof stato === 'object' && stato && Array.isArray(stato.schede)) stato.schede.forEach(s => perScheda.delete(s));
-    salva();
-    aggiornaPulsante();
-    chiudiMenu();
-  };
-
-  // Cambio di scheda (renderScheda): pulsante, etichetta e menu seguono lo scenario
-  // della scheda attiva. I dati sono già stati ricalcolati con quello giusto.
-  window.aggiornaScenarioScheda = function () {
-    const ridisegnare = aggiornaPulsante();
-    if (!el('whatIfMenu').hidden) disegnaMenu();
-    if (ridisegnare && typeof redrawChartFromView === 'function') redrawChartFromView();
-  };
-
-  // ANTEPRIMA nel menu e nella finestra: i valori che escono dalla variazione digitata,
-  // calcolati sui dati reali della scheda attiva (le caselle a video non cambiano).
-  // dim: 'prezzo' (spot), 'atm' (Vol ATM front e back), 'storica' (Vol. storica),
-  // 'vi' (vol delle opzioni), 'tempo' (data e DTE). Vol con i decimali inseriti (fino a 3).
-  const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
-  function testoAnteprima(dim, valore, unita) {
-    const v = parseFloat(valore);
-    if (!isFinite(v) || v === 0) return '';
-    const num = id => parseFloat(el(id) && el(id).value) || 0;
-    if (dim === 'prezzo') {
-      const spot = num('prezzoSpot');
-      const nuovo = unita === 'pt' ? spot + v : spot * (1 + v / 100);
-      return (spot > 0 && nuovo > 0) ? '→ ' + formatPrezzo(nuovo) : '';
-    }
-    if (dim === 'storica') {
-      const s = num('volStorica');
-      return s > 0 ? '→ ' + fmt1(Math.max(0.01, s + v)) : '';
-    }
-    if (dim === 'atm') {
-      const parti = [];
-      const f = num('volAtm'), b = num('volAtmBack');
-      if (f > 0) parti.push(fmt1(Math.max(0.01, f + v)));
-      if (b > 0 && !document.body.classList.contains('modo-azioni')) parti.push('back ' + fmt1(Math.max(0.01, b + v)));
-      return parti.length ? '→ ' + parti.join(' · ') : '';
-    }
-    const scheda = (typeof schedaAttiva === 'function') ? schedaAttiva() : null;
-    const opz = ((scheda && scheda.opzioni) || []).filter(o => o && o.stato !== 'CHIUSA' && parseFloat(o.strike) > 0);
-    if (dim === 'vi') {
-      // vol di riga (o Vol ATM del suo lato se la riga non ce l'ha) + variazione
-      const vals = opz.map(o => {
-        const r = parseFloat(o.vol) || 0;
-        const base = r > 0 ? r : num(o.lato === 'BACK' ? 'volAtmBack' : 'volAtm');
-        return base > 0 ? Math.max(0.01, base + v) : null;
-      }).filter(x => x !== null);
-      if (!vals.length) return '';
-      const lo = fmt1(Math.min(...vals)), hi = fmt1(Math.max(...vals));
-      return '→ ' + (lo === hi ? lo : lo + '–' + hi);
-    }
-    if (dim === 'tempo') {
-      const g = Math.max(0, Math.round(v));
-      const d = new Date(dataAnalisiDate());
-      d.setDate(d.getDate() + g);
-      const data = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-      const dte = opz.filter(o => o.scadenza).map(giorniResiduiOpzione).filter(x => x !== null && isFinite(x));
-      if (!dte.length) return '→ ' + data;
-      const min = Math.min(...dte) - g;   // opzione con la scadenza più vicina
-      return '→ ' + data + ' · ' + (min >= 0 ? min + ' DTE' : 'scaduta');
-    }
-    return '';
+  // ---- APRI E CHIUDI ----
+  let vista = null;   // parte del grafico che si vedeva prima di aprire
+  function mostra() {
+    const y = window.scrollY;   // dove si era, prima che la pagina cambi altezza
+    document.body.classList.toggle('scenario-aperto', aperto);
+    ['scTesta', 'scComandi', 'scEsiti'].forEach(id => { el(id).hidden = !aperto; });
+    if (!aperto) el('scTempo').hidden = true;   // aperto, decide campi
+    el('btnWhatIf').classList.toggle('attivo', aperto);
+    el('btnWhatIf').setAttribute('aria-expanded', aperto);
+    if (window.vistaScenario) window.vistaScenario(aperto, y);
   }
-
-  function voce(s) {
-    const riga = document.createElement('div');
-    riga.className = 'wi-voce';
-    const lab = document.createElement('label');
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.checked = eAccesa(s.id);
-    chk.addEventListener('change', () => {
-      if (chk.checked) accendi(s); else spegni(s.id);
-      ridisegna();
-    });
-    // Campione del tratteggio dello scenario
-    const NS = 'http://www.w3.org/2000/svg';
-    const sw = document.createElementNS(NS, 'svg');
-    sw.setAttribute('class', 'wi-tratto');
-    sw.setAttribute('width', '34'); sw.setAttribute('height', '6'); sw.setAttribute('aria-hidden', 'true');
-    const ln = document.createElementNS(NS, 'line');
-    [['x1', '1'], ['y1', '3'], ['x2', '33'], ['y2', '3'], ['stroke', 'currentColor'], ['stroke-width', '2'],
-     ['stroke-linecap', 'round'], ['stroke-dasharray', TRATTI[s.stile] || TRATTI.tratteggio]].forEach(([k, v]) => ln.setAttribute(k, v));
-    sw.appendChild(ln);
-    const nome = document.createElement('span');
-    nome.textContent = (s.preset && DIM[s.dim]) ? DIM[s.dim].etichetta : nomeScenario(eff(s));
-    lab.append(chk, sw, nome);
-    if (s.preset && DIM[s.dim]) {
-      const reg = regolatore(s, chk);
-      riga.append(lab, reg);
-      if (reg._anteprima) riga.appendChild(reg._anteprima);   // a capo, sotto il regolatore
-      return riga;
-    }
-    const mod = document.createElement('button');
-    mod.type = 'button';
-    mod.textContent = '✎';
-    mod.title = 'Modifica';
-    mod.setAttribute('aria-label', 'Modifica ' + nomeScenario(eff(s)));
-    mod.addEventListener('click', () => apriDialogo(s));
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.textContent = '🗑';
-    del.title = 'Elimina';
-    del.setAttribute('aria-label', 'Elimina ' + nomeScenario(eff(s)));
-    del.addEventListener('click', () => {
-      stato_wi.lista = stato_wi.lista.filter(x => x !== s);
-      // Lo scenario eliminato si spegne su tutte le schede
-      (stato.schede || []).forEach(sch => {
-        const c = perScheda.get(sch);
-        if (c) { c.attivi = c.attivi.filter(id => id !== s.id); delete c.valori[s.id]; }
-      });
-      ridisegna();
-    });
-    riga.append(lab, mod, del);
-    return riga;
-  }
-
-  // − valore + (e unità per il prezzo): cambia il valore della voce fissa senza finestre.
-  // Il grafico si aggiorna subito; se la voce era spenta, si accende. Il valore vale
-  // per la scheda attiva (e resta proposto nel menu per le altre, che non cambiano).
-  function regolatore(s, chk) {
-    const d = DIM[s.dim];
-    const box = document.createElement('span');
-    box.className = 'wi-step';
-    const bottone = (testo, aria) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = testo; b.setAttribute('aria-label', aria);
-      return b;
-    };
-    const meno = bottone('−', 'Diminuisci ' + d.etichetta);
-    const piu = bottone('+', 'Aumenta ' + d.etichetta);
-    const inp = document.createElement('input');
-    inp.type = 'number';
-    inp.setAttribute('lang', 'en-US');
-    inp.setAttribute('aria-label', d.etichetta);
-    if (d.min !== undefined) inp.min = String(d.min);
-    const passo = () => (s.dim === 'prezzo' && eff(s).unitaPrezzo === 'pt') ? d.passoPunti : d.passo;
-    // Anteprima del valore che esce (gialla se la voce è accesa, grigia se spenta)
-    const prev = document.createElement('span');
-    prev.className = 'wi-anteprima';
-    const aggiornaPrev = v => {
-      prev.textContent = testoAnteprima(s.dim, v, eff(s).unitaPrezzo === 'pt' ? 'pt' : 'pct');
-      prev.classList.toggle('spenta', !chk.checked);
-    };
-    box._anteprima = prev;
-    const mostra = () => { inp.value = String(eff(s)[d.campo] || 0); inp.step = String(passo()); aggiornaPrev(eff(s)[d.campo] || 0); };
-    const applica = v => {
-      if (!isFinite(v)) return;
-      if (d.min !== undefined) v = Math.max(d.min, v);
-      v = d.intero ? Math.round(v) : Math.round(v * 100) / 100;
-      s[d.campo] = v;                       // valore proposto dal menu
-      accendi(s);                           // acceso sulla scheda attiva
-      chk.checked = true;
-      Object.assign(corrente().valori[s.id], { [d.campo]: v, unitaPrezzo: s.unitaPrezzo === 'pt' ? 'pt' : 'pct' });
-      aggiornaPrev(v);
-      aggiornaSenzaMenu();
-    };
-    inp.addEventListener('input', () => applica(parseFloat(inp.value)));
-    inp.addEventListener('change', mostra);
-    meno.addEventListener('click', () => { applica((eff(s)[d.campo] || 0) - passo()); mostra(); });
-    piu.addEventListener('click', () => { applica((eff(s)[d.campo] || 0) + passo()); mostra(); });
-    box.append(meno, inp, piu);
-    if (s.dim === 'prezzo') {
-      const u = document.createElement('select');
-      u.setAttribute('aria-label', 'Unità del movimento di prezzo');
-      [['pct', '%'], ['pt', 'punti']].forEach(([v, t]) => {
-        const o = document.createElement('option'); o.value = v; o.textContent = t; u.appendChild(o);
-      });
-      u.value = eff(s).unitaPrezzo === 'pt' ? 'pt' : 'pct';
-      u.addEventListener('change', () => {
-        const v = eff(s)[d.campo] || 0;
-        s.unitaPrezzo = u.value;
-        if (corrente().valori[s.id]) corrente().valori[s.id].unitaPrezzo = u.value;
-        mostra(); applica(v);
-      });
-      box.appendChild(u);
-    } else {
-      const u = document.createElement('span');
-      u.className = 'wi-unita';
-      u.textContent = d.unita;
-      box.appendChild(u);
-    }
+  function apri() {
+    aperto = true;
+    vista = { xMin: chartView.xMin, xMax: chartView.xMax, userMoved: chartView.userMoved, sig: chartView._sig };
     mostra();
-    return box;
+    aggiorna();
+  }
+  // La prova si cancella su tutte le schede e il grafico torna com'era prima di aprire
+  function chiudi() {
+    if (!aperto) return;
+    gestisciComparazione(false);
+    aperto = false;
+    prove = new WeakMap();
+    if (vista.sig === chartView._sig) Object.assign(chartView, { xMin: vista.xMin, xMax: vista.xMax, userMoved: vista.userMoved });
+    mostra();
+    redrawChartFromView();
+  }
+  window.chiudiScenario = chiudi;   // anche quando si apre un'altra strategia o si azzera il foglio
+
+  // Cambio di scheda (renderScheda): la pagina ha già i dati della scheda nuova, le curve si riallineano
+  window.aggiornaScenarioScheda = function () {
+    if (!aperto) return;
+    gestisciComparazione(!!window.scenarioDatiAttivo());
+    redrawChartFromView();
+  };
+
+  // ---- LE DUE BARRE: PREZZO E GIORNI ----
+  // Sono gli stessi comandi dei campi «Prezzo» e «Giorni». Trascinandole la curva, il punto e le opzioni
+  // seguono a ogni fotogramma; appena ci si ferma si aggiorna tutto il resto.
+  let trascina = false, quadro = 0, fermata = 0;
+  function trascinando() {
+    trascina = true;
+    gestisciComparazione(!!window.scenarioDatiAttivo());
+    if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; redrawChartFromView(); window.aggiornaSimulazione(); });
+    clearTimeout(fermata);
+    fermata = setTimeout(() => { trascina = false; redrawChartFromView(); window.aggiornaSimulazione(); }, 150);
+  }
+  // Sotto il grafico: dalla data di analisi alla scadenza più vicina (estremi in campi)
+  function muoviGiorni() {
+    prova().giorni = Math.round(el('scTempoBarra').value);
+    trascinando();
+  }
+  // Sopra il grafico, allineata all'asse dei prezzi: la si trascina sul prezzo voluto.
+  // Decimali dei punti secondo il prezzo: 7490 → interi, 170 → 0.1, 3.16 → 0.001
+  const decimaliPunti = spot => Math.pow(10, Math.max(0, 3 - Math.floor(Math.log10(spot))));
+  function muoviCursore() {
+    const spot = numero('prezzoSpot'), cur = el('simCursore'), p = prova();
+    if (!(spot > 0)) return;
+    let S = parseFloat(cur.value);
+    if (Math.abs(S - spot) < (cur.max - cur.min) * 0.006) S = spot;   // vicino allo spot si aggancia
+    const dec = decimaliPunti(spot);
+    p.dPrezzo = p.unita === 'pt' ? Math.round((S - spot) * dec) / dec : Math.round((S / spot - 1) * 1e4) / 100;
+    trascinando();
   }
 
-  function disegnaMenu() {
-    const box = el('whatIfVoci');
-    box.innerHTML = '';
-    // Voci fisse subito sotto «Scenario»; quelli creati dall'utente sotto «Personalizzati»
-    stato_wi.lista.filter(s => s.preset).forEach(s => box.appendChild(voce(s)));
-    const pers = stato_wi.lista.filter(s => !s.preset);
-    if (pers.length) {
-      const t = document.createElement('div');
-      t.className = 'wi-sezione';
-      t.textContent = 'Personalizzati';
-      box.appendChild(t);
-      pers.forEach(s => box.appendChild(voce(s)));
+  // Cursore largo quanto l'area del grafico (geometria g dell'ultimo disegno, null = grafico
+  // vuoto): il centro del pomello, --pomello in style.css, sta esattamente sul prezzo
+  window.allineaCursorePrezzo = function (g) {
+    const cur = el('simCursore');
+    const ctm = aperto && g && el('payoffChart').getScreenCTM();
+    el('simPista').hidden = !ctm;
+    if (!ctm) return;
+    const pista = el('simPista').getBoundingClientRect();
+    const perc = px => (px / pista.width * 100).toFixed(3) + '%';
+    cur.style.left = 'calc(' + perc(ctm.a * g.padL + ctm.e - pista.left) + ' - var(--pomello) / 2)';
+    cur.style.width = 'calc(' + perc(ctm.a * g.plotW) + ' + var(--pomello))';
+    if (trascina) return;
+    cur.min = g.xMin; cur.max = g.xMax;
+    const spot = numero('prezzoSpot'), S = prezzoScenario() || spot;
+    cur.value = S;
+    cur.setAttribute('aria-valuetext', formatPrezzo(S));
+  };
+
+  // ---- LA PAGINA: COSA CAMBIO ----
+  const aperte = () => {
+    const mondo = mondoAttivo();
+    return (schedaAttiva().opzioni || []).filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA'
+      && mondoOpzione(o) === mondo && o.qta > 0 && o.strike > 0 && o.scadenza);
+  };
+  // Vol con i decimali inseriti (fino a 3), e con il segno dove serve
+  const fmt1 = x => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+  // «24 dic»; con l'anno se non è quello della data di analisi
+  const dataBreve = d => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === dataAnalisiDate().getFullYear() ? undefined : 'numeric' });
+  const conSegno = (v, dec) => (v > 0 ? '+' : (v < 0 ? '−' : '')) + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 2 });
+
+  // Accanto a ogni campo il valore che ne esce, calcolato sui dati veri della scheda: in grigio
+  // quello di adesso, in giallo con la freccia quello della prova
+  function esito(id, testo, variata) {
+    el(id).textContent = testo ? (variata ? '→ ' : '') + testo : '';
+    el(id).classList.toggle('variata', !!(testo && variata));
+  }
+  function campi(sd) {
+    const p = prova(), spot = numero('prezzoSpot');
+    // Se la casella dice già quel numero non si riscrive: mentre si digita («-», «3.») resta com'è
+    Object.keys(VOCI).forEach(nome => {
+      const casella = el('sc' + nome), v = p[VOCI[nome].campo];
+      casella.step = VOCI[nome].passo();
+      if (document.activeElement !== casella || numero('sc' + nome) !== v) casella.value = v;
+    });
+    el('scUnita').value = p.unita;
+    esito('scPrezzoEsito', spot > 0 ? formatPrezzo(window.spotScenarioDati(sd, spot)) : '', p.dPrezzo);
+    const data = giorni => {
+      const d = new Date(dataAnalisiDate());
+      d.setDate(d.getDate() + giorni);
+      return dataBreve(d);
+    };
+    const dte = aperte().map(giorniResiduiOpzione).filter(x => x !== null && isFinite(x));
+    const resta = dte.map(x => x - p.giorni).filter(x => x >= 0);   // conta la scadenza più vicina tra quelle davanti
+    esito('scGiorniEsito', data(p.giorni) + (dte.length ? ' · ' + (resta.length ? Math.min(...resta) + ' DTE' : 'scaduta') : ''), p.giorni);
+    // Barra dei giorni: senza una scadenza davanti (solo futures, 0DTE) non c'è
+    const fine = Math.min(...dte.filter(x => x > 0)), barra = el('scTempoBarra');
+    el('scTempo').hidden = !isFinite(fine);
+    if (isFinite(fine)) {
+      barra.max = fine;
+      barra.value = p.giorni;
+      barra.setAttribute('aria-valuetext', data(p.giorni));
+      el('scTempoDa').textContent = data(0);
+      el('scTempoA').textContent = 'scad. ' + data(fine);
     }
+    // Pomello giallo sulla barra che è stata spostata
+    el('simPista').classList.toggle('variata', !!p.dPrezzo);
+    el('scTempoPista').classList.toggle('variata', !!p.giorni);
+
+    // Volatilità: una scelta sola, la stima l'app (S&P 500) oppure la si scrive
+    const possibile = volAutomaticaPossibile(), auto = window.volAutomaticaAccesa();
+    el('scVolScelta').hidden = !possibile;
+    el('scVolAuto').setAttribute('aria-pressed', auto);
+    el('scVolMano').setAttribute('aria-pressed', !auto);
+    el('scMano').hidden = auto;
+    const f = numero('volAtm'), b = document.body.classList.contains('modo-azioni') ? 0 : numero('volAtmBack');
+    const atm = lato => sd ? window.conDatiScenario(() => volAtmPerLato({ lato })) * 100 : (lato === 'BACK' ? b : f);
+    const parti = con => [f > 0 ? con(f, 'FRONT') : '', b > 0 ? 'back ' + con(b, 'BACK') : ''].filter(Boolean).join(' · ');
+    if (auto) {
+      const stima = (v, lato) => v.toFixed(1) + (Math.abs(atm(lato) - v) >= 0.05 ? ' → ' + atm(lato).toFixed(1) : '');
+      const testo = parti(stima);
+      el('scVolEsito').textContent = testo || 'manca la Vol ATM %';
+      el('scVolEsito').classList.toggle('variata', !testo || testo.includes('→'));
+      return;
+    }
+    esito('scVolEsito', possibile ? '' : 'stima solo sull\'S&P 500', false);
+    const vi = aperte().map(o => parseFloat(o.vol) > 0 ? parseFloat(o.vol) : (o.lato === 'BACK' ? b : f)).filter(v => v > 0)
+      .map(v => p.dvStrike ? Math.max(0.01, v + p.dvStrike) : v);
+    const lo = vi.length ? fmt1(Math.min(...vi)) : '', hi = vi.length ? fmt1(Math.max(...vi)) : '';
+    esito('scViEsito', lo === hi ? lo : lo + '–' + hi, p.dvStrike);
+    esito('scAtmEsito', parti((v, lato) => fmt1(atm(lato))), p.dvAtm);
+    const storica = numero('volStorica');
+    esito('scStoricaEsito', storica > 0 ? fmt1(Math.max(0.01, storica + p.dvStorica)) : '', p.dvStorica);
   }
 
-  function apriMenu() {
-    disegnaMenu();
-    el('whatIfMenu').hidden = false;
-    el('btnWhatIf').setAttribute('aria-expanded', 'true');
+  // ---- LA PAGINA: COSA SUCCEDE ----
+  // Dati della strategia com'è adesso o, dentro conDatiScenario, come sarebbe: gli stessi del riepilogo
+  function foto(tutto) {
+    const s = schedaAttiva(), S = numero('prezzoSpot'), rc = calcolaTutteLeColonne(s);
+    const f = { S, now: S > 0 ? pnlCombinatoAt(s, S, 'now', rc) : NaN, scadenza: firstExpiryOpzioni(s) };
+    if (!tutto || !(S > 0)) return f;
+    const { minS, maxS } = scanRangeForBE(S);
+    f.bes = findBreakevensRobust(s, S, minS, maxS, rc);
+    const pop = calcolaPOP(s, S, f.bes, rc, minS, maxS);
+    f.pop = pop ? pop.total : NaN;
+    f.scad = pnlCombinatoAt(s, S, 'expiry', rc);
+    f.greche = grecheTotaliAt(s, S, rc);
+    f.greche.delta = deltaNettoTotale(s, rc);
+    return f;
   }
-  function chiudiMenu() {
-    if (el('whatIfMenu').hidden) return;
-    el('whatIfMenu').hidden = true;
-    el('btnWhatIf').setAttribute('aria-expanded', 'false');
+  // Variazione in $. Sopra i 100 $ senza centesimi: è una stima, e la riga sta anche sul telefono
+  window.testoVariazione = usd => Math.abs(usd) < 0.005 ? '$0' : (Math.abs(usd) < 100 ? formatDollari(usd)
+    : (usd > 0 ? '+$' : '−$') + Math.round(Math.abs(usd)).toLocaleString('en-US'));
+  const segno = v => v >= 0.005 ? 'green' : (v <= -0.005 ? 'red' : '');
+  const cella = (tr, testo, classe) => { const td = tr.insertCell(); td.textContent = testo; if (classe) td.className = classe; };
+
+  // Una riga per opzione aperta: VI, prezzo teorico e valore in $ prima e dopo. Quello che manca per
+  // arrivare alla variazione del P&L viene dai futures o dalle azioni (differenza = P&L dopo − prima)
+  function tabellaOpzioni(sd, differenza) {
+    const corpo = el('simOpzioniCorpo');
+    const opzioni = (isFinite(differenza) && sd && (sd.pct || sd.pt || sd.giorni || sd.dvStrike)) ? aperte() : [];
+    const scatto = () => opzioni.map(o => {
+      const T = anniAllaScadenza(o.scadenza);
+      return { vi: T > 0 ? volPerOpzione(o, spotOpzione(o), T) * 100 : NaN, prezzo: calcolaGrecheOpzione(o).price };
+    });
+    const prima = scatto(), dopo = window.conDatiScenario(scatto);
+    const dec = v => isFinite(v) ? v.toFixed(1) : '—';
+    corpo.textContent = '';
+    let resto = differenza;
+    opzioni.forEach((o, i) => {
+      const tr = corpo.insertRow(), usd = (dopo[i].prezzo - prima[i].prezzo) * (o.pos === 'SELL' ? -1 : 1) * o.qta * moltOpz(o);
+      resto -= usd;
+      cella(tr, (o.pos === 'SELL' ? 'SELL ' : 'BUY ') + (o.qta > 1 ? o.qta + '× ' : '') + ((o.tipo || 'PUT').toUpperCase() === 'CALL' ? 'CALL ' : 'PUT ') + o.strike
+        + (o.lato === 'BACK' ? ' back' : ''));
+      cella(tr, dec(prima[i].vi) + ' → ' + dec(dopo[i].vi));
+      cella(tr, formatPrezzo(prima[i].prezzo) + ' → ' + formatPrezzo(dopo[i].prezzo));
+      cella(tr, window.testoVariazione(usd), segno(usd));
+    });
+    if (Math.abs(resto) >= 0.01) {
+      const tr = corpo.insertRow();
+      cella(tr, stato.modalita === 'azioni' ? 'Azioni' : 'Futures'); cella(tr, ''); cella(tr, '');
+      cella(tr, window.testoVariazione(resto), segno(resto));
+    }
+    el('simOpzioni').hidden = !corpo.rows.length;
   }
 
-  // Finestra Aggiungi / Modifica
-  let inModifica = null;
-  function apriDialogo(s) {
-    chiudiMenu();
-    inModifica = s || null;
-    el('whatIfTitolo').textContent = s ? 'Modifica scenario' : 'Aggiungi scenario';
-    el('wiSalva').textContent = s ? 'Salva' : 'Aggiungi';
-    const v = s ? eff(s) : null;   // valori della scheda attiva se lì è acceso
-    el('wiGiorni').value = v && v.giorni ? v.giorni : '';
-    el('wiStrike').value = v && v.dvStrike ? v.dvStrike : '';
-    el('wiAtm').value = v && v.dvAtm ? v.dvAtm : '';
-    el('wiStorica').value = v && v.dvStorica ? v.dvStorica : '';
-    el('wiPrezzo').value = v && v.dPrezzo ? v.dPrezzo : '';
-    el('wiPrezzoUnita').value = v && v.unitaPrezzo === 'pt' ? 'pt' : 'pct';
-    el('wiStile').value = s && TRATTI[s.stile] ? s.stile : stileLibero();
-    aggiornaAnteprimeDialogo();
-    const ov = el('whatIfOverlay');
-    ov.style.display = 'flex';
-    ov.setAttribute('aria-hidden', 'false');
-    el('wiGiorni').focus();
-  }
-  // Anteprima sotto ogni campo della finestra, aggiornata mentre si digita
-  function aggiornaAnteprimeDialogo() {
-    const u = el('wiPrezzoUnita').value === 'pt' ? 'pt' : 'pct';
-    [['wiAntGiorni', 'tempo', 'wiGiorni'], ['wiAntStrike', 'vi', 'wiStrike'], ['wiAntAtm', 'atm', 'wiAtm'],
-     ['wiAntStorica', 'storica', 'wiStorica'], ['wiAntPrezzo', 'prezzo', 'wiPrezzo']].forEach(([idOut, dim, idIn]) => {
-      const o = el(idOut);
-      if (o) o.textContent = testoAnteprima(dim, el(idIn).value, u);
+  function tabellaDati(prima, dopo) {
+    const corpo = el('scDatiCorpo');
+    const pronti = !!(dopo && dopo.greche);
+    el('scDati').hidden = !pronti;
+    corpo.textContent = el('scNotaBe').textContent = '';
+    if (!pronti) return;
+    const riga = (nome, testo, colore) => {
+      const tr = corpo.insertRow();
+      cella(tr, nome); cella(tr, testo(prima)); cella(tr, testo(dopo), colore(dopo));
+      return tr;
+    };
+    riga('P&L a scadenza', f => conSegno(f.scad, 2), f => segno(f.scad));
+    riga('Prob. di profitto', f => isFinite(f.pop) ? (f.pop * 100).toFixed(1) + '%' : '—', f => isFinite(f.pop) ? (f.pop >= 0.5 ? 'green' : 'red') : '');
+    const be = f => f.bes.map(formatPrezzo).join(' · ') || '—';
+    const fermo = prima.bes.length === dopo.bes.length && prima.bes.every((b, i) => Math.abs(b - dopo.bes[i]) < 0.005);
+    // Spostato senza superare scadenze: è la VI scritta a mano delle opzioni che restano vive dopo la prima
+    el('scNotaBe').textContent = fermo || !dopo.scadenza || dopo.scadenza !== prima.scadenza ? ''
+      : 'Il breakeven si sposta perché dopo il ' + dataBreve(parseDataLocal(dopo.scadenza))
+        + ' restano opzioni aperte, e il loro valore dipende dalla volatilità.';
+    if (prima.bes.length || dopo.bes.length) {
+      riga('Breakeven', f => f === dopo && fermo ? 'uguale' : be(f), () => fermo ? 'sc-prima' : '').className = 'a-capo';
+    }
+    const usd = grecheDollariAccese();
+    ['Delta', 'Gamma', 'Vega', 'Theta'].forEach(nome => {
+      const k = nome.toLowerCase();
+      riga(nome, f => usd ? grecaInDollari(k, f.greche, f.S).importo : conSegno(f.greche[k], 4),
+        f => Math.abs(f.greche[k]) < 5e-5 ? '' : (f.greche[k] > 0 ? 'green' : 'red'));
     });
   }
-  ['wiGiorni', 'wiStrike', 'wiAtm', 'wiStorica', 'wiPrezzo'].forEach(id => el(id).addEventListener('input', aggiornaAnteprimeDialogo));
-  el('wiPrezzoUnita').addEventListener('change', aggiornaAnteprimeDialogo);
-  function chiudiDialogo() {
-    const ov = el('whatIfOverlay');
-    ov.style.display = 'none';
-    ov.setAttribute('aria-hidden', 'true');
-    inModifica = null;
-  }
-  function salvaDialogo() {
-    const num = id => { const v = parseFloat(el(id).value); return isFinite(v) ? v : 0; };
-    const dati = {
-      giorni: Math.max(0, Math.round(num('wiGiorni'))),
-      dvStrike: num('wiStrike'),
-      dvAtm: num('wiAtm'),
-      dvStorica: num('wiStorica'),
-      dPrezzo: num('wiPrezzo'),
-      unitaPrezzo: el('wiPrezzoUnita').value === 'pt' ? 'pt' : 'pct',
-      stile: el('wiStile').value
-    };
-    if (inModifica) {
-      Object.assign(inModifica, dati); // un preimpostato modificato resta al suo posto
-      // Acceso sulla scheda attiva: prende i nuovi valori (le altre schede non cambiano)
-      const v = corrente().valori[inModifica.id];
-      if (v) Object.assign(v, copiaValori(dati));
-    } else {
-      const nuovo = Object.assign({ id: 'sc-' + Date.now().toString(36), preset: false }, dati);
-      stato_wi.lista.push(nuovo);
-      accendi(nuovo); // appena creato si accende sulla scheda attiva
+
+  function nota(sd, prima, dopo) {
+    const spot = numero('prezzoSpot');
+    if (!(spot > 0)) return 'Scrivi il Prezzo Spot per provare uno scenario.';
+    if (!sd) return 'Cambia prezzo, giorni o volatilità e vedi qui cosa accadrebbe. I dati veri non si toccano.';
+    // Superata la prima scadenza, quello che resta guarda alla successiva
+    if (dopo.scadenza && dopo.scadenza !== prima.scadenza) {
+      return 'Scadenza ' + dataBreve(parseDataLocal(prima.scadenza)) + ' superata: P&L a scadenza, probabilità e breakeven ora guardano alla prossima, '
+        + dataBreve(parseDataLocal(dopo.scadenza)) + '.';
     }
-    chiudiDialogo();
-    ridisegna();
+    if (!sd.auto) return '';
+    if (!(numero('volAtm') > 0 || numero('volAtmBack') > 0)) return 'Per stimare la volatilità serve la Vol ATM %, accanto al Prezzo Spot.';
+    return window.spotScenarioDati(sd, spot) / spot < 0.97 && sd.giorni <= 1
+      ? 'Oltre il −3% in un giorno la stima della volatilità può sbagliare anche del doppio, in più o in meno.' : '';
   }
 
-  el('btnWhatIf').addEventListener('click', ev => {
-    ev.stopPropagation();
-    if (el('whatIfMenu').hidden) apriMenu(); else chiudiMenu();
-  });
-  // × e «Azzera»: spengono lo scenario della scheda attiva (le altre restano come sono)
-  el('btnWhatIfX').addEventListener('click', () => { spegniTutto(); ridisegna(); });
-  el('btnWhatIfAzzera').addEventListener('click', () => { spegniTutto(); ridisegna(); });
-  el('btnWhatIfAggiungi').addEventListener('click', () => apriDialogo(null));
-  el('whatIfMenu').addEventListener('click', ev => ev.stopPropagation());
-  document.addEventListener('click', chiudiMenu);
-  el('wiAnnulla').addEventListener('click', chiudiDialogo);
-  el('wiSalva').addEventListener('click', salvaDialogo);
-  el('whatIfOverlay').addEventListener('click', ev => { if (ev.target === el('whatIfOverlay')) chiudiDialogo(); });
-  document.addEventListener('keydown', ev => {
-    if (ev.key !== 'Escape') return;
-    if (el('whatIfOverlay').style.display === 'flex') chiudiDialogo(); else chiudiMenu();
-  });
-  el('whatIfOverlay').addEventListener('keydown', ev => {
-    if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') salvaDialogo();
-  });
+  // A ogni ricalcolo (calcolaTutto) e a ogni variazione. Trascinando una barra si aggiornano P&L e
+  // opzioni; probabilità, greche e copertura appena ci si ferma, così il movimento resta fluido
+  window.aggiornaSimulazione = function () {
+    if (!aperto) return;
+    const sd = window.scenarioDatiAttivo(), tutto = !trascina;
+    el('scPartenza').textContent = schedaAttiva().nome;
+    campi(sd);
+    const prima = foto(tutto), dopo = sd ? window.conDatiScenario(() => foto(tutto)) : null;
+    const diff = dopo ? dopo.now - prima.now : 0;
+    const euro = v => isFinite(v) ? conSegno(v, 2) : '—';
+    el('scPnlPrima').textContent = dopo ? euro(prima.now) + ' →' : '';
+    el('scPnlDopo').textContent = euro((dopo || prima).now);
+    el('scPnlDopo').className = segno((dopo || prima).now);
+    el('scPnlDiff').textContent = dopo && isFinite(diff) ? '(' + conSegno(diff, 2) + ')' : '';
+    el('scNota').textContent = nota(sd, prima, dopo);
+    tabellaOpzioni(sd, diff);
+    if (!tutto) return;
+    tabellaDati(prima, dopo);
+    el('btnScTieni').disabled = !sd;
+    if (window.copertura) window.copertura.aggiorna();
+  };
 
-  aggiornaPulsante();
+  // ---- I MIEI SCENARI ----
+  // Combinazioni di variazioni da riprovare con un tocco: riempiono i campi della pagina
+  function nomeScenario(s) {
+    const giorni = s.giorni ? 'tra ' + s.giorni + (s.giorni === 1 ? ' giorno' : ' giorni') : '';
+    const parti = [
+      [s.dPrezzo ? 'Prezzo ' + conSegno(s.dPrezzo) + (s.unitaPrezzo === 'pt' ? ' punti' : '%') : '', giorni].filter(Boolean).join(' '),
+      s.dvStrike ? 'implicita ' + conSegno(s.dvStrike) : '', s.dvAtm ? 'ATM ' + conSegno(s.dvAtm) : '',
+      s.dvStorica ? 'storica ' + conSegno(s.dvStorica) : ''
+    ].filter(Boolean).join(' · ');
+    return parti.charAt(0).toUpperCase() + parti.slice(1);
+  }
+  function elencoMiei() {
+    const lista = el('scMieiLista');
+    lista.textContent = '';
+    memoria.miei.forEach(s => {
+      const riga = document.createElement('li'), nome = nomeScenario(s);
+      const tasto = Object.assign(document.createElement('button'), { type: 'button', textContent: nome });
+      tasto.addEventListener('click', () => riprova(s));
+      const via = Object.assign(document.createElement('button'), { type: 'button', textContent: '🗑', title: 'Elimina' });
+      via.setAttribute('aria-label', 'Elimina ' + nome);
+      via.addEventListener('click', () => { memoria.miei = memoria.miei.filter(x => x !== s); salva(); elencoMiei(); });
+      riga.append(tasto, via);
+      lista.appendChild(riga);
+    });
+    el('scMieiSunto').textContent = memoria.miei.length || '';
+  }
+  function riprova(s) {
+    const p = prova();
+    CAMPI.forEach(c => { p[c] = s[c] || 0; });
+    if (s.dPrezzo) p.unita = s.unitaPrezzo === 'pt' ? 'pt' : 'pct';
+    // Con una volatilità scritta vale quella; altrimenti la scelta com'era quando si è tenuto
+    if (volAutomaticaPossibile()) memoria.auto = A_MANO.some(c => p[c]) ? false : (s.auto === undefined ? memoria.auto : s.auto);
+    salva();
+    aggiorna();
+  }
+
+  // ---- COMANDI ----
+  const VOCI = {
+    Prezzo:  { campo: 'dPrezzo', passo: () => prova().unita === 'pt' ? 5 : 0.5 },
+    Giorni:  { campo: 'giorni', passo: () => 1 },
+    Vi:      { campo: 'dvStrike', passo: () => 1 },
+    Atm:     { campo: 'dvAtm', passo: () => 1 },
+    Storica: { campo: 'dvStorica', passo: () => 1 }
+  };
+  Object.keys(VOCI).forEach(nome => {
+    const { campo, passo } = VOCI[nome], casella = el('sc' + nome);
+    const imposta = v => {
+      if (!isFinite(v)) return;
+      prova()[campo] = campo === 'giorni' ? Math.max(0, Math.round(v)) : Math.round(v * 1000) / 1000;
+      aggiorna();
+    };
+    casella.addEventListener('input', () => imposta(parseFloat(casella.value || 0)));
+    // Uscendo dalla casella si rilegge il valore applicato (es. casella svuotata = 0)
+    casella.addEventListener('blur', () => window.aggiornaSimulazione());
+    el('sc' + nome + 'Meno').addEventListener('click', () => imposta(prova()[campo] - passo()));
+    el('sc' + nome + 'Piu').addEventListener('click', () => imposta(prova()[campo] + passo()));
+  });
+  // Cambio di unità: resta lo stesso prezzo simulato
+  el('scUnita').addEventListener('change', () => {
+    const p = prova(), spot = numero('prezzoSpot'), u = el('scUnita').value;
+    const dec = spot > 0 ? decimaliPunti(spot) : 100;
+    if (spot > 0 && u !== p.unita) p.dPrezzo = u === 'pt' ? Math.round(p.dPrezzo * spot / 100 * dec) / dec : Math.round(p.dPrezzo / spot * 1e4) / 100;
+    p.unita = memoria.unita = u;
+    salva();
+    aggiorna();
+  });
+  // Automatica: quello che era scritto a mano si azzera, conta la stima
+  const scegliVol = auto => {
+    memoria.auto = auto;
+    if (auto) A_MANO.forEach(c => { prova()[c] = 0; });
+    salva();
+    aggiorna();
+  };
+  el('scVolAuto').addEventListener('click', () => scegliVol(true));
+  el('scVolMano').addEventListener('click', () => scegliVol(false));
+  el('btnWhatIf').addEventListener('click', () => { if (aperto) chiudi(); else apri(); });
+  el('btnScChiudi').addEventListener('click', chiudi);
+  el('btnScAzzera').addEventListener('click', () => { CAMPI.forEach(c => { prova()[c] = 0; }); aggiorna(); });
+  el('simCursore').addEventListener('input', muoviCursore);
+  el('scTempoBarra').addEventListener('input', muoviGiorni);
+  el('btnScTieni').addEventListener('click', () => {
+    const p = prova(), s = { id: 'sc-' + Date.now().toString(36), preset: false, unitaPrezzo: p.unita, auto: window.volAutomaticaAccesa() };
+    CAMPI.forEach(c => { s[c] = p[c]; });
+    if (!memoria.miei.some(x => nomeScenario(x) === nomeScenario(s))) memoria.miei.push(s);
+    salva();
+    elencoMiei();
+  });
+  elencoMiei();
 })();
