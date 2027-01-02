@@ -114,6 +114,8 @@ sul PC, una pagina sul telefono. Regole:
   sotto i giorni, dalla data di analisi alla scadenza più vicina. Grafico e barre stanno in una schermata.
 - «Cosa succede»: P&L Now, ogni opzione, P&L a scadenza, probabilità e greche, adesso e nello scenario. In fondo
   alla barra dei giorni si è alla chiusura della scadenza, e la probabilità è 0% o 100%.
+- Sotto il P&L Now la variazione è divisa tra tempo, prezzo e volatilità: prima passano i giorni a prezzo e
+  volatilità fermi, poi si muove il prezzo, il resto è la volatilità. Con una parte sola la riga non compare.
 - I numeri sono quelli che darebbe una comparazione con lo stesso prezzo, giorno e volatilità. Con una scadenza
   sola il breakeven non si sposta mai. Con due o più (calendar, diagonali) si sposta in due casi, e una nota lo
   dice: si scrive a mano un'altra VI, e le opzioni che restano vive dopo la prima scadenza valgono di più o di
