@@ -8,6 +8,7 @@
 // - giorni: la data di analisi avanza di N giorni (P&L Now, greche, POP);
 //   diCui e ultimi (solo «Automatica»): quanta parte del calo, in % dello spot, è avvenuta negli ultimi
 //   sedute del periodo (da 1 a 5, una settimana). diCui 0 = calo distribuito su tutto il periodo;
+//   evento (solo «Automatica»): un crollo già successo (crolli.js), con la volatilità vera di allora;
 // - dvStrike: + punti assoluti alla vol di ogni riga (P&L Now e greche);
 // - dvAtm: + punti assoluti alla vol ATM (distribuzione → POP);
 // - dvStorica: + punti assoluti alla «Vol. storica %» (curva POP del grafico).
@@ -51,7 +52,7 @@
   let aperto = false, prove = new WeakMap();
   function prova() {
     const s = schedaAttiva();
-    if (!prove.has(s)) prove.set(s, { dPrezzo: 0, unita: memoria.unita, giorni: 0, diCui: 0, ultimi: 3, dvStrike: 0, dvAtm: 0, dvStorica: 0, curve: null });
+    if (!prove.has(s)) prove.set(s, { dPrezzo: 0, unita: memoria.unita, giorni: 0, diCui: 0, ultimi: 3, evento: null, dvStrike: 0, dvAtm: 0, dvStorica: 0, curve: null });
     return prove.get(s);
   }
 
@@ -73,9 +74,9 @@
     if (!aperto) return null;
     const p = prova();
     if (!CAMPI.some(c => p[c])) return null;
-    const pt = p.unita === 'pt';
+    const pt = p.unita === 'pt', evento = window.volAutomaticaAccesa() && p.evento ? window.crolli.dati(p.evento) : null;
     return {
-      giorni: p.giorni, tratto: trattoFinale(p), dvStrike: p.dvStrike, dvAtm: p.dvAtm, dvStorica: p.dvStorica,
+      giorni: p.giorni, evento, tratto: evento ? null : trattoFinale(p), dvStrike: p.dvStrike, dvAtm: p.dvAtm, dvStorica: p.dvStorica,
       pct: pt ? 0 : p.dPrezzo, pt: pt ? p.dPrezzo : 0,
       // Vol automatica in corso: accesa, e con un movimento di prezzo o di tempo
       auto: window.volAutomaticaAccesa() && !!(p.giorni || p.dPrezzo)
@@ -302,7 +303,7 @@
     // «Di cui»: conta solo per la stima, e con almeno due giorni. Sotto, data e prezzi del tratto da
     // confrontare sul grafico: la chiusura da cui parte, contando le sedute all'indietro (senza tener conto dei festivi)
     const tratto = trattoFinale(p);
-    el('scRigaCalo').hidden = !auto || p.giorni < 2;
+    el('scRigaCalo').hidden = !auto || p.giorni < 2 || !!p.evento;
     [['scDiCui', p.diCui], ['scUltimi', p.ultimi]].forEach(([id, v]) => {
       if (document.activeElement !== el(id) || (numero(id) || 0) !== v) el(id).value = v;
     });
@@ -447,6 +448,11 @@
         + dataBreve(parseDataLocal(dopo.scadenza)) + '.';
     }
     if (!sd.auto) return '';
+    if (sd.evento && (numero('volAtm') > 0 || numero('volAtmBack') > 0)) {
+      const p = prova(), uguale = p.giorni === sd.evento.giorni && Math.abs((window.spotScenarioDati(sd, spot) / spot - 1) * 100 - sd.evento.pct) < 0.02;
+      return uguale ? window.crolli.nome(p.evento, true) + ': volatilità vera di allora.'
+        : 'Prezzo o giorni cambiati: resta la volatilità dell\'evento.';
+    }
     if (!(numero('volAtm') > 0 || numero('volAtmBack') > 0)) return 'Per stimare la volatilità serve la Vol ATM %, accanto al Prezzo Spot.';
     return window.spotScenarioDati(sd, spot) / spot < 0.97 && (sd.tratto ? sd.tratto.sedute : sd.giorni) <= 1
       ? 'Oltre il −3% in un giorno la stima della volatilità può sbagliare anche del doppio, in più o in meno.'
@@ -474,6 +480,15 @@
     tabellaDati(prima, dopo);
     el('btnScTieni').disabled = !sd;
     if (window.copertura) window.copertura.aggiorna();
+    window.crolli.aggiorna(prova().evento, aperte().map(giorniResiduiOpzione).filter(x => x > 0));
+  };
+  // Un crollo già successo (crolli.js) riempie prezzo e giorni e porta la sua volatilità; null = si toglie
+  window.impostaEvento = function (evento) {
+    const p = prova(), d = evento && window.crolli.dati(evento);
+    CAMPI.concat('diCui').forEach(c => { p[c] = 0; });
+    p.evento = d ? evento : null;
+    if (d) { p.unita = 'pct'; p.dPrezzo = d.pct; p.giorni = d.giorni; memoria.auto = true; }
+    aggiorna();
   };
 
   // ---- I MIEI SCENARI ----
@@ -481,6 +496,7 @@
   function nomeScenario(s) {
     const giorni = s.giorni ? 'tra ' + s.giorni + (s.giorni === 1 ? ' giorno' : ' giorni') + (s.diCui ? ', di cui ' + conSegno(-s.diCui) + '% ' + (s.ultimi === 1 ? 'nell\'ultima seduta' : 'nelle ultime ' + s.ultimi + ' sedute') : '') : '';
     const parti = [
+      s.evento ? window.crolli.nome(s.evento) : '',
       [s.dPrezzo ? 'Prezzo ' + conSegno(s.dPrezzo) + (s.unitaPrezzo === 'pt' ? ' punti' : '%') : '', giorni].filter(Boolean).join(' '),
       s.dvStrike ? 'implicita ' + conSegno(s.dvStrike) : '', s.dvAtm ? 'ATM ' + conSegno(s.dvAtm) : '',
       s.dvStorica ? 'storica ' + conSegno(s.dvStorica) : ''
@@ -507,6 +523,7 @@
     CAMPI.forEach(c => { p[c] = s[c] || 0; });
     p.diCui = s.diCui || 0;
     p.ultimi = s.ultimi || 3;
+    p.evento = s.evento && window.crolli.dati(s.evento) ? s.evento : null;
     if (s.dPrezzo) p.unita = s.unitaPrezzo === 'pt' ? 'pt' : 'pct';
     // Con una volatilità scritta vale quella; altrimenti la scelta com'era quando si è tenuto
     if (volAutomaticaPossibile()) memoria.auto = A_MANO.some(c => p[c]) ? false : (s.auto === undefined ? memoria.auto : s.auto);
@@ -552,6 +569,7 @@
   // Automatica: quello che era scritto a mano si azzera, conta la stima
   const scegliVol = auto => {
     memoria.auto = auto;
+    prova().evento = null;   // «Automatica» dopo un evento = torna la stima dal movimento
     if (auto) A_MANO.forEach(c => { prova()[c] = 0; });
     salva();
     aggiorna();
@@ -560,13 +578,14 @@
   el('scVolMano').addEventListener('click', () => scegliVol(false));
   el('btnWhatIf').addEventListener('click', () => { if (aperto) chiudi(); else apri(); });
   el('btnScChiudi').addEventListener('click', chiudi);
-  el('btnScAzzera').addEventListener('click', () => { CAMPI.concat('diCui').forEach(c => { prova()[c] = 0; }); aggiorna(); });
+  el('btnScAzzera').addEventListener('click', () => window.impostaEvento(null));
   el('simCursore').addEventListener('input', muoviCursore);
   el('scTempoBarra').addEventListener('input', muoviGiorni);
   el('btnScTieni').addEventListener('click', () => {
     const p = prova(), s = { id: 'sc-' + Date.now().toString(36), preset: false, unitaPrezzo: p.unita, auto: window.volAutomaticaAccesa() };
     CAMPI.forEach(c => { s[c] = p[c]; });
-    if (s.auto && trattoFinale(p)) { s.diCui = p.diCui; s.ultimi = p.ultimi; }
+    if (s.auto && p.evento) s.evento = p.evento;
+    else if (s.auto && trattoFinale(p)) { s.diCui = p.diCui; s.ultimi = p.ultimi; }
     if (!memoria.miei.some(x => nomeScenario(x) === nomeScenario(s))) memoria.miei.push(s);
     salva();
     elencoMiei();

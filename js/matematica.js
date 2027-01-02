@@ -578,6 +578,35 @@
     return volAtmDopo(meta, finale / (1 + prima / 100), tratto.giorni, dte, rapporto, vix);
   }
 
+  // ---- CROLLI GIÀ SUCCESSI (crolli.js) ----
+  // Qui la vol non si stima dal movimento: si usa quella vera di allora, dagli indici VIX a 30 giorni e a 3, 6 e
+  // 12 mesi. indici = [30, 93, 184, 365 giorni]; tra una scadenza e l'altra si interpola la varianza totale.
+  function indiceVixA(indici, dte) {
+    const gg = [30, 93, 184, 365];
+    if (dte <= gg[0]) return indici[0];
+    for (let i = 1; i < gg.length; i++) {
+      if (dte > gg[i]) continue;
+      const w = (dte - gg[i - 1]) / (gg[i] - gg[i - 1]);
+      return Math.sqrt((indici[i - 1] ** 2 * gg[i - 1] * (1 - w) + indici[i] ** 2 * gg[i] * w) / dte);
+    }
+    return indici[3];
+  }
+  // Vol ATM / indice VIX alla stessa scadenza: da 0.73 a 0.78 in sette letture reali MES dell'estate 2024, in
+  // calma e nel crollo (il VIX conta anche gli strike lontani, che hanno una VI più alta)
+  const QUOTA_ATM_VIX = 0.77;
+  // Vol ATM (%) nell'evento: quella di oggi più i punti che aveva guadagnato allora. A un prezzo diverso da quello
+  // dell'evento (gli altri punti della curva) si aggiunge la differenza stimata dalla regola qui sopra.
+  function volAtmEvento(atm, pct, ev, dtePrima, dteDopo) {
+    const regola = p => volAtmDopo(atm, movimentoPerVol(p), ev.giorni, dtePrima);
+    const punti = QUOTA_ATM_VIX * (indiceVixA(ev.dopo, dteDopo) - indiceVixA(ev.prima, dtePrima));
+    return Math.max(Math.min(atm, 5), atm + punti + regola(pct) - regola(ev.pct));
+  }
+  // Movimento (%) per la curva degli strike: fino a quello dell'evento è quello vero, oltre rallenta
+  function movimentoEvento(pct, ev) {
+    const limite = pct < 0 ? Math.min(ev.pct, 0) : Math.max(ev.pct, 0);
+    return Math.abs(pct) <= Math.abs(limite) ? pct : limite + movimentoPerVol(pct) - movimentoPerVol(limite);
+  }
+
   // Curva degli strike: VI (%) dello strike K con il sottostante a S, vol ATM atm (%) e dte giorni.
   // x = distanza dello strike in deviazioni standard: a sinistra dell'ATM la VI sale, a destra
   // scende e poi risale. Con la vol alta il lato put si appiattisce; a pochi giorni dalla
@@ -609,17 +638,19 @@
     const mondo = mondoAttivo();
     const opzioni = (schedaAttiva().opzioni || []).filter(o => o && o.attivo !== false && o.stato !== 'CHIUSA'
       && o.scadenza && mondoOpzione(o) === mondo);
-    const pct = movimentoPerVol((window.spotScenarioDati(sc, spot) / spot - 1) * 100);
+    const mossa = (window.spotScenarioDati(sc, spot) / spot - 1) * 100, pct = movimentoPerVol(mossa);
     const rapporto = rapportoVix(schedaAttiva()), vix = schedaAttiva().vixOggi;
     // Variazione della Vol ATM scritta in alto: vale per la scadenza più vicina del suo lato
     const variazione = (base, back) => {
       if (!(base > 0)) return 0;
       const dte = opzioni.filter(o => (o.lato === 'BACK') === back)
         .map(o => anniAllaScadenza(o.scadenza) * 365).filter(d => d > 0);
-      return volAtmDopoTratti(base, pct, sc.giorni || 0, dte.length ? Math.min(...dte) : 30, rapporto, vix, sc.tratto) - base;
+      const vicina = dte.length ? Math.min(...dte) : 30;
+      if (sc.evento) return volAtmEvento(base, mossa, sc.evento, vicina, Math.max(vicina - (sc.giorni || 0), 0)) - base;
+      return volAtmDopoTratti(base, pct, sc.giorni || 0, vicina, rapporto, vix, sc.tratto) - base;
     };
     return {
-      spot, atm, atmBack, rapporto, vix, giorni: sc.giorni || 0, tratto: sc.tratto,
+      spot, atm, atmBack, rapporto, vix, giorni: sc.giorni || 0, tratto: sc.tratto, evento: sc.evento,
       basis: parseFloat(schedaAttiva().basis) || 0,
       dvAtm: variazione(atm, false), dvAtmBack: variazione(atmBack, true),
       strike: !sc.dvStrike,   // VI scritta a mano nello scenario: vince sull'automatica
@@ -648,8 +679,8 @@
     if (!(atm > 0) || !(S0 > 0)) return null;
     if (a.dte[opz.scadenza] === undefined) a.dte[opz.scadenza] = anniAllaScadenza(opz.scadenza) * 365 + a.giorni;
     const dtePrima = a.dte[opz.scadenza], dteDopo = T * 365;
-    const pct = movimentoPerVol((S / S0 - 1) * 100);
-    const atmDopo = volAtmDopoTratti(atm, pct, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix, a.tratto);
+    const mossa = (S / S0 - 1) * 100, pct = a.evento ? movimentoEvento(mossa, a.evento) : movimentoPerVol(mossa);
+    const atmDopo = a.evento ? volAtmEvento(atm, mossa, a.evento, dtePrima, dteDopo) : volAtmDopoTratti(atm, pct, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix, a.tratto);
     return Math.max(1, vi + viDaCurva(S0 * (1 + pct / 100), K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
   }
 

@@ -891,6 +891,12 @@
     </div>
     <section class="sc-pannello sc-comandi" id="scComandi" aria-labelledby="scTitolo" hidden>
       <h4>Cosa cambio</h4>
+      <!-- Solo con un crollo già successo in corso (js/crolli.js): quale, e in che momento -->
+      <div class="sc-riga sc-evento" id="scRigaEvento" hidden>
+        <label for="scMomento">Evento</label>
+        <select id="scMomento" title="Il momento dell'evento: dal crollo ai mesi dopo"></select>
+        <button type="button" class="sc-link" id="btnScEventoVia">Togli</button>
+      </div>
       <div class="sc-riga">
         <label for="scPrezzo">Prezzo</label>
         <span class="wi-step">
@@ -990,6 +996,30 @@
       </table>
       <p class="sc-nota" id="scNotaBe"></p>
       <h4>Di più</h4>
+      <!-- Crolli già successi: si richiamano con un tocco, e si prova una put venduta nel mezzo (js/crolli.js) -->
+      <details class="sc-voce" id="crolli" hidden>
+        <summary><span>Crolli già successi<span class="sc-sunto" id="croSunto"></span></span></summary>
+        <p class="sc-nota">Prova la strategia in una discesa vera, con calo, giorni e volatilità di allora</p>
+        <ul class="sc-miei sc-crolli" id="croLista"></ul>
+        <div id="croPut" hidden>
+          <p class="sc-titoletto">Vendere una put ES nel crollo</p>
+          <p class="sc-nota" id="croQuando"></p>
+          <div class="sc-coppia sc-tre">
+            <label>Strike<input type="number" lang="en-US" id="croStrike" step="50" min="1"></label>
+            <label>Giorni<input type="number" lang="en-US" id="croGiorni" step="1" min="1"></label>
+            <label>Contratti<input type="number" lang="en-US" id="croContratti" step="1" min="1"></label>
+            <label>Margine $<input type="number" lang="en-US" id="croMargine" step="50" min="0"></label>
+            <label>Incasso minimo $<input type="number" lang="en-US" id="croMinimo" step="10" min="0"></label>
+          </div>
+          <p class="sc-stima" id="croEsito"></p>
+          <p class="sc-nota" id="croStrikeMin"></p>
+          <table class="sim-opzioni" id="croTabella" hidden>
+            <thead><tr><th scope="col">Dopo</th><th scope="col">S&amp;P 500</th><th scope="col">Prezzo put</th><th scope="col">P&amp;L</th></tr></thead>
+            <tbody id="croCorpo"></tbody>
+          </table>
+          <p class="sc-nota" id="croNota"></p>
+        </div>
+      </details>
       <!-- Volatilità nei rialzi: VIX e future VIX a due mesi, facoltativi, correggono la vol automatica (js/copertura.js) -->
       <details class="sc-voce" id="rimbalzo" hidden>
         <summary><span>Volatilità nei rialzi<span class="sc-sunto" id="rimbalzoSunto"></span></span></summary>
@@ -1057,6 +1087,7 @@
 <script src="js/colonne-visibili.js"></script>
 <script src="js/what-if.js"></script>
 <script src="js/copertura.js"></script>
+<script src="js/crolli.js"></script>
 <script src="js/target.js"></script>
 <script src="js/viste.js"></script>
 <script src="js/main.js"></script>

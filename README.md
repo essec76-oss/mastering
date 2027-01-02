@@ -193,6 +193,16 @@ VIX (1999-2018). Ripartendo dalla lettura reale del 2 agosto la stima è −485:
 Scenario dall'ultima comparazione. Una correzione fissa è stata provata e non messa: sul 2024 recupera 47 $ su 214 e sulle ES
 del 2026 l'errore passa da 11.9 a 12.5.
 
+**Crolli già successi** (`js/crolli.js`): carry trade 2024, Liberation Day 2025, Covid (primo crollo e completo), ribasso del 2022,
+ognuno con il crollo e i mesi dopo. Un tocco riempie prezzo e giorni e usa la volatilità vera di allora: alla Vol ATM si sommano
+i punti guadagnati dagli indici VIX a 30 giorni, 3, 6 e 12 mesi alla stessa scadenza (`volAtmEvento`, × 0.77), poi la curva degli
+strike. Sulle sette letture reali della put MES 4450 dell'estate 2024 (21 coppie) l'errore medio sulla VI è 0.5 punti e sul P&L
+di 2 contratti 28 $; la regola prezzo → vol, sui cali, sbaglia di 1.6 punti e 94 $. I momenti oltre la scadenza più vicina non si
+provano: l'opzione sarebbe scaduta prima, a un altro prezzo. Per aggiungere un evento basta una voce in `CROLLI`.
+«Vendere una put ES nel crollo»: incasso, percentuale sul margine scritto, strike più basso che incassa il minimo voluto e P&L nei
+momenti dopo. È una prova a parte, non entra nella strategia. La curva degli strike è controllata fino al 31% sotto il prezzo e a
+160 giorni: su strike più lontani e scadenze di un anno i valori sono un ordine di grandezza.
+
 Limiti noti: nei rialzi la stima resta prudente (a fine 2026 la vol è scesa ancora di più); nei crolli oltre il
 3% in una sola seduta esagera. Il 5 novembre la vol ATM di gennaio salì di 3.3 punti contro i 6.1 stimati,
 perché in un crollo le opzioni si muovono meno del VIX. Con due soli casi la regola non è stata cambiata.

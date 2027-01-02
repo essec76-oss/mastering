@@ -451,7 +451,8 @@ select:focus {
   color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 0 2px; -moz-appearance: textfield; }
 .wi-step input::-webkit-outer-spin-button, .wi-step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .wi-step input:focus { outline: none; border-color: var(--accent); }
-.wi-step select { width: 60px; height: 34px; font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2);
+.wi-step #scPrezzo { width: 63px; }   /* ci sta «-12.76» */
+.wi-step select { width: 54px; height: 34px; font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2);
   border: 1px solid var(--border); border-radius: 6px; padding: 0 2px; }
 .wi-unita { padding-left: 4px; color: var(--muted); font-size: 12px; }
 @media (max-width: 380px) {
@@ -459,6 +460,7 @@ select:focus {
   .sc-riga > label, .sc-riga > .sc-nome { flex-basis: 60px; }
   .wi-step button { width: 31px; }
   .wi-step input { width: 52px; }
+  .wi-step #scPrezzo { width: 58px; letter-spacing: -0.5px; }
 }
 /* Volatilità: automatica o a mano */
 .sc-scelta { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); padding: 2px; }
@@ -533,6 +535,16 @@ select:focus {
 .sc-miei button:first-child { flex: 1; }
 .sc-miei button:first-child:hover { color: var(--accent); }
 .sc-miei button:last-child { padding: 0 8px; }
+/* Crolli già successi: nome a sinistra, calo e durata a destra */
+.sc-crolli button:only-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 0; }
+.sc-crolli small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-crolli button[aria-pressed="true"] { color: var(--yellow); font-weight: 600; }
+.sc-crolli button:disabled { color: var(--muted); cursor: default; }
+.sc-evento select { flex: 1; min-width: 0; height: 34px; font: inherit; color: var(--yellow); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; }
+.sc-titoletto { margin: 14px 0 0; font-weight: 600; }
+.sc-tre { grid-template-columns: repeat(3, 1fr); margin: 10px 0 0; font-size: 12px; }
+.sc-stima.sotto { color: var(--red); }
+.sc-stima.sopra { color: var(--green); }
 #btnScTieni:disabled { opacity: .45; cursor: default; }
 /* PC: pannello accanto al grafico, che resta fermo mentre si scorre il pannello */
 @media (min-width: 1000px) {
