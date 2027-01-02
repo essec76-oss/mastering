@@ -565,6 +565,19 @@
     return Math.max(Math.min(atm, 5), atm + d);
   }
 
+  // Lo stesso movimento in due tempi: un calo di pct % di cui una parte avviene negli ultimi giorni.
+  // tratto = { quota, totale, giorni } dal prezzo simulato (giorni di calendario = sedute × 7/5): agli altri prezzi della curva il tratto finale
+  // pesa in proporzione; se supera il calo totale (prima il prezzo era salito) la salita resta quella.
+  // La seconda parte riparte dalla vol a cui porta la prima. tratto assente o prezzo che sale = un tempo solo.
+  function volAtmDopoTratti(atm, pct, gg, dte, rapporto, vix, tratto) {
+    if (!tratto || !(pct < 0) || gg <= tratto.giorni) return volAtmDopo(atm, pct, gg, dte, rapporto, vix);
+    const q = tratto.quota;
+    const finale = q <= 1 || pct > tratto.totale ? pct * q : pct + tratto.totale * (q - 1);
+    const prima = pct - finale;
+    const meta = Math.abs(prima) < 1e-9 ? atm : volAtmDopo(atm, prima, gg - tratto.giorni, dte, rapporto, vix);
+    return volAtmDopo(meta, finale / (1 + prima / 100), tratto.giorni, dte, rapporto, vix);
+  }
+
   // Curva degli strike: VI (%) dello strike K con il sottostante a S, vol ATM atm (%) e dte giorni.
   // x = distanza dello strike in deviazioni standard: a sinistra dell'ATM la VI sale, a destra
   // scende e poi risale. Con la vol alta il lato put si appiattisce; a pochi giorni dalla
@@ -603,10 +616,10 @@
       if (!(base > 0)) return 0;
       const dte = opzioni.filter(o => (o.lato === 'BACK') === back)
         .map(o => anniAllaScadenza(o.scadenza) * 365).filter(d => d > 0);
-      return volAtmDopo(base, pct, sc.giorni || 0, dte.length ? Math.min(...dte) : 30, rapporto, vix) - base;
+      return volAtmDopoTratti(base, pct, sc.giorni || 0, dte.length ? Math.min(...dte) : 30, rapporto, vix, sc.tratto) - base;
     };
     return {
-      spot, atm, atmBack, rapporto, vix, giorni: sc.giorni || 0,
+      spot, atm, atmBack, rapporto, vix, giorni: sc.giorni || 0, tratto: sc.tratto,
       basis: parseFloat(schedaAttiva().basis) || 0,
       dvAtm: variazione(atm, false), dvAtmBack: variazione(atmBack, true),
       strike: !sc.dvStrike,   // VI scritta a mano nello scenario: vince sull'automatica
@@ -636,7 +649,7 @@
     if (a.dte[opz.scadenza] === undefined) a.dte[opz.scadenza] = anniAllaScadenza(opz.scadenza) * 365 + a.giorni;
     const dtePrima = a.dte[opz.scadenza], dteDopo = T * 365;
     const pct = movimentoPerVol((S / S0 - 1) * 100);
-    const atmDopo = volAtmDopo(atm, pct, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix);
+    const atmDopo = volAtmDopoTratti(atm, pct, dtePrima - dteDopo, dtePrima, a.rapporto, a.vix, a.tratto);
     return Math.max(1, vi + viDaCurva(S0 * (1 + pct / 100), K, atmDopo, dteDopo) - viDaCurva(S0, K, atm, dtePrima));
   }
 
