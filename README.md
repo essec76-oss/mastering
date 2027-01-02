@@ -140,7 +140,9 @@ la regola non è tarata (in 10 sedute l'S&P 500 non ci è quasi mai arrivato) e 
 impossibili, con la P&L Now a onde e anche sotto il P&L a scadenza. Così ai bordi del grafico le due linee si
 ricongiungono.
 
-Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo. Negli altri asset la vol resta quella
+Ogni punto della P&L Now tratteggiata usa la vol di quel prezzo: muovendo il prezzo il punto scorre sulla
+curva, che cambia forma solo con i giorni, con una VI scritta a mano o con VIX e future VIX. Per questo la
+curva si vede appena si apre Scenario, con il punto sullo spot (`scenarioCurva`, `js/what-if.js`). Negli altri asset la vol resta quella
 inserita, salvo le variazioni scritte a mano.
 
 Sono stime. Regola del prezzo: S&P 500 e VIX dal 2000, movimenti da 1 a 10 sedute; curva degli strike:

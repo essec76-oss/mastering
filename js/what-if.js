@@ -70,6 +70,15 @@
       auto: window.volAutomaticaAccesa() && !!(p.giorni || p.dPrezzo)
     };
   };
+  // Scenario da disegnare sul grafico. Con «Automatica» la tratteggiata c'è già prima di muovere qualcosa:
+  // vale per tutti i prezzi, e il movimento fa scorrere il punto lungo la curva. Serve la Vol ATM e
+  // almeno un'opzione aperta, altrimenti sarebbe uguale alla linea continua.
+  window.scenarioCurva = function () {
+    const sd = window.scenarioDatiAttivo();
+    if (sd || !aperto || !window.volAutomaticaAccesa()) return sd;
+    if (!(numero('prezzoSpot') > 0) || !(numero('volAtm') > 0 || numero('volAtmBack') > 0) || !aperte().length) return null;
+    return { giorni: 0, dvStrike: 0, dvAtm: 0, dvStorica: 0, pct: 0, pt: 0, auto: true };
+  };
   // Spot dello scenario: spot × (1 + %) + punti
   window.spotScenarioDati = function (sd, spot) {
     if (!sd || !(spot > 0)) return spot;
@@ -375,6 +384,7 @@
   function nota(sd, prima, dopo) {
     const spot = numero('prezzoSpot');
     if (!(spot > 0)) return 'Scrivi il Prezzo Spot per provare uno scenario.';
+    if (!sd && window.scenarioCurva()) return 'La tratteggiata è il P&L Now a ogni prezzo, con la sua volatilità: muovi il prezzo e il punto la segue.';
     if (!sd) return 'Cambia prezzo, giorni o volatilità e vedi qui cosa accadrebbe. I dati veri non si toccano.';
     // Superata la prima scadenza, quello che resta guarda alla successiva
     if (dopo.scadenza && dopo.scadenza !== prima.scadenza) {

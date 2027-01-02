@@ -1402,21 +1402,23 @@ let rotellaZoomAttiva = false;
     // originale, sparisce anche quella (le greche seguono i propri pulsanti).
     const pnlScenari = !!vis.corrente.now;
     const TRATTO_SCENARIO = '7,4';
-    const scenari = (window.scenarioDatiAttivo && corrente.scheda && corrente.rc)
-      ? [window.scenarioDatiAttivo()].filter(Boolean).map(sc => window.conScenarioWhatIf(sc, () => {
+    const scenari = (window.scenarioCurva && corrente.scheda && corrente.rc)
+      ? [window.scenarioCurva()].filter(Boolean).map(sc => window.conScenarioWhatIf(sc, () => {
           // Curve proprie solo se cambiano davvero: VI (strike) o tempo. VI ATM e prezzo
           // non spostano la P&L Now: cambiano il POP (e il prezzo ha il suo segno sul grafico).
           // Con la vol automatica cambia sempre: ogni prezzo della curva ha la sua VI.
           const curva = !!(sc.dvStrike || sc.giorni > 0 || sc.auto);
           const sPrezzo = (sc.pct || sc.pt) ? window.spotScenarioDati(sc, spot) : null;
+          // Punto sulla curva: al prezzo simulato; a prezzo fermo sullo spot, se la tratteggiata c'è
+          const sPunto = sPrezzo || (curva && spot > 0 ? spot : null);
           // Curva POP dello scenario (vol storica: le VI non la toccano): cambia con lo
           // scostamento temporale, con il movimento di prezzo (la S parte dal nuovo prezzo)
           // e con la variazione della vol storica (voce «Storica»)
           const curvaPop = conPop && !!(sc.giorni > 0 || sPrezzo || sc.dvStorica);
           return {
-            dash: TRATTO_SCENARIO, sPrezzo,
+            dash: TRATTO_SCENARIO, sPrezzo, sPunto,
             pnl: (curva && pnlScenari) ? pts.map(p => pnlCombinatoAt(corrente.scheda, p.S, 'now', corrente.rc)) : null,
-            pnlPrezzo: (sPrezzo && pnlScenari) ? pnlCombinatoAt(corrente.scheda, sPrezzo, 'now', corrente.rc) : null,
+            pnlPunto: (sPunto && pnlScenari) ? pnlCombinatoAt(corrente.scheda, sPunto, 'now', corrente.rc) : null,
             greche: ((curva && conGreche) || curvaPop)
               ? pts.map(p => valoriAt(p.S, curva && conGreche, curvaPop, sPrezzo || spot)) : null
           };
@@ -1677,15 +1679,15 @@ let rotellaZoomAttiva = false;
       }
     }
 
-    // Scenario con movimento di prezzo: linea sul nuovo prezzo (tratteggiata, colore del
-    // P&L Now) e punto sulla P&L Now dello scenario con il valore (il prezzo si legge nei comandi).
+    // Scenario: punto sulla P&L Now dello scenario con il valore (il prezzo si legge nei comandi) e,
+    // con un movimento di prezzo, linea sul nuovo prezzo (tratteggiata, colore del P&L Now).
     // Segue il pulsante «Now (teorico)» come la curva dello scenario.
     if (pnlScenari) scenari.forEach(sc => {
-      if (!sc.sPrezzo || !isFinite(sc.pnlPrezzo) || sc.sPrezzo < xMin || sc.sPrezzo > xMax) return;
-      const px = xPix(sc.sPrezzo), py = Math.max(padT, Math.min(H - padB, yPix(sc.pnlPrezzo)));
-      svgContent += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="${corrente.colore}" stroke-width="1.2" stroke-dasharray="${sc.dash}" opacity="0.8"/>`;
+      if (!sc.sPunto || !isFinite(sc.pnlPunto) || sc.sPunto < xMin || sc.sPunto > xMax) return;
+      const px = xPix(sc.sPunto), py = Math.max(padT, Math.min(H - padB, yPix(sc.pnlPunto)));
+      if (sc.sPrezzo) svgContent += `<line x1="${px.toFixed(1)}" y1="${padT}" x2="${px.toFixed(1)}" y2="${H - padB}" stroke="${corrente.colore}" stroke-width="1.2" stroke-dasharray="${sc.dash}" opacity="0.8"/>`;
       svgContent += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#0d1117" stroke="${corrente.colore}" stroke-width="2"/>`;
-      const testo = `P&amp;L ${sc.pnlPrezzo >= 0 ? '+' : ''}${sc.pnlPrezzo.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const testo = `P&amp;L ${sc.pnlPunto >= 0 ? '+' : ''}${sc.pnlPunto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       // La scritta va dove non passano le curve: sopra o sotto il punto, prima dal lato con più spazio
       const larg = testo.replace('&amp;', '&').length * 6;
       const curve = [corrente.pts.map((p, i) => [p.S, sc.pnl ? sc.pnl[i] : p.pnlNow])];
